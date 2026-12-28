@@ -94,6 +94,7 @@ pub const SPECS: &[Spec] = &[
         global: true, // one community-wide store, member-writable via policy.write
         owner_only: false,
         open_auth: false, // membership cert required (normal member ACL path)
+        evict: false,
         ops: &["set", "delete"],
         fixed_id: None,
         data_max: 8192,
@@ -105,6 +106,7 @@ pub const SPECS: &[Spec] = &[
         global: false, // per-channel store; channel id is the scope slot
         owner_only: false,
         open_auth: false,
+        evict: false,
         ops: &["set", "delete"],
         fixed_id: None,
         data_max: 8192,

@@ -34,6 +34,8 @@ pub struct Spec {
     /// Max `data` bytes (hard cap 100000).
     pub data_max: usize,
     pub hook: Option<Hook>,
+    /// Evict the oldest rows by (t, sig) instead of rejecting over-cap merges.
+    pub evict: bool,
 }
 impl Spec {
     pub const BASE: Spec = Spec {
@@ -46,6 +48,7 @@ impl Spec {
         fixed_id: None,
         data_max: 100000,
         hook: None,
+        evict: false,
     };
 }
 

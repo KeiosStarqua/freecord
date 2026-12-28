@@ -180,8 +180,11 @@ impl Entry {
 }
 impl Doc {
     fn check(&self, s: &Scope) -> ResultOf<()> {
+        let sp = kinds::find(&s.2).ok_or(ContractError::InvalidUpdate)?;
         self.p.check(s)?;
-        require(self.rows.len() <= max_rows(&s.2))?;
+        if !sp.evict {
+            require(self.rows.len() <= sp.rows)?;
+        }
         let keep = self.p.carry.iter().map(|x| x.as_str()).collect();
         let mut certs = BTreeSet::new();
         let mut keys = BTreeSet::new();
@@ -215,8 +218,20 @@ fn merge(a: Doc, b: Doc, s: &Scope) -> ResultOf<Doc> {
         }
         map.insert(k, r);
     }
-    let rows: Vec<_> = map.into_values().collect();
-    require(rows.len() <= max_rows(&s.2))?;
+    let sp = kinds::find(&s.2).ok_or(ContractError::InvalidUpdate)?;
+    let mut rows: Vec<_> = map.into_values().collect();
+    if sp.evict {
+        if rows.len() > sp.rows {
+            // Newest first by (t, sig); (who, id) breaks ties deterministically.
+            rows.sort_by(|x, y| {
+                (y.t, &y.sig, &y.who, &y.id).cmp(&(x.t, &x.sig, &x.who, &x.id))
+            });
+            rows.truncate(sp.rows);
+            rows.sort_by(|x, y| (&x.who, &x.id).cmp(&(&y.who, &y.id)));
+        }
+    } else {
+        require(rows.len() <= sp.rows)?;
+    }
     let out = Doc { p, rows };
     require(bytes(&out)?.len() <= MAX_STATE)?;
     Ok(out)

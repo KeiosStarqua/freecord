@@ -330,6 +330,7 @@ pub const SPECS: &[Spec] = &[
         global: true,
         owner_only: true,
         open_auth: false,
+        evict: false,
         ops: &["set"],
         fixed_id: Some("identity"),
         data_max: 2048,
@@ -341,6 +342,7 @@ pub const SPECS: &[Spec] = &[
         global: true,
         owner_only: true,
         open_auth: false,
+        evict: false,
         ops: &["set", "revoke"],
         fixed_id: None,
         data_max: 512,
@@ -352,6 +354,7 @@ pub const SPECS: &[Spec] = &[
         global: true,
         owner_only: false, // guardians must also write approvals
         open_auth: true,   // guardians are writers, identified by key, no cert
+        evict: false,
         ops: &["rotate", "approve"],
         fixed_id: None,
         data_max: 2048,
@@ -363,6 +366,7 @@ pub const SPECS: &[Spec] = &[
         global: true,
         owner_only: true,
         open_auth: false,
+        evict: false,
         ops: &["set"],
         fixed_id: None,
         data_max: 256,
@@ -374,6 +378,7 @@ pub const SPECS: &[Spec] = &[
         global: true,
         owner_only: false, // non-owners must be able to send
         open_auth: true,   // any sender may drop a message, no membership cert
+        evict: true,
         ops: &["msg", "ack", "purge"],
         fixed_id: None,
         data_max: 4096,
@@ -385,6 +390,7 @@ pub const SPECS: &[Spec] = &[
         global: false, // one scope per group; channel = group id
         owner_only: false,
         open_auth: true, // members are write-list keys, no community cert
+        evict: true,
         ops: &["create", "msg", "add", "remove", "leave", "rename"],
         fixed_id: None,
         data_max: 4096,
@@ -396,6 +402,7 @@ pub const SPECS: &[Spec] = &[
         global: true,
         owner_only: true,
         open_auth: false,
+        evict: false,
         ops: &["mark"],
         fixed_id: None,
         data_max: 256,
@@ -407,6 +414,7 @@ pub const SPECS: &[Spec] = &[
         global: true,
         owner_only: true,
         open_auth: false,
+        evict: false,
         ops: &["set"],
         fixed_id: Some("prefs"),
         data_max: 1024,
@@ -555,6 +563,63 @@ mod tests {
         let add = format!(r#"{{"key":"{m}","epoch":1}}"#);
         assert!(group_dm_hook(&entry(&owner, &m, "add", &add), &s).is_ok());
         assert!(group_dm_hook(&entry(&m, &m, "add", &add), &s).is_err());
+    }
+
+    #[test]
+    fn only_mailbox_and_group_dm_evict() {
+        for s in SPECS {
+            assert_eq!(
+                s.evict,
+                matches!(s.name, "mailbox" | "group_dm"),
+                "{}",
+                s.name
+            );
+        }
+    }
+
+    #[test]
+    fn mailbox_ack_purge_rows_evict_like_other_entries() {
+        use crate::{merge, Doc, Policy};
+        use std::collections::BTreeMap;
+        let owner = key43();
+        let s: Scope = ("freecord.v2".into(), owner.clone(), "mailbox".into(), "main".into());
+        let p = Policy {
+            v: 1,
+            epoch: 1,
+            write: vec!["*".into()],
+            deny: vec![],
+            carry: vec![],
+            boxes: BTreeMap::new(),
+            sig: "p".into(),
+        };
+        let cap = SPECS.iter().find(|x| x.name == "mailbox").unwrap().rows;
+        let mk = |id: &str, op: &str, t: u64, sig: &str| Entry {
+            who: owner.clone(),
+            id: id.into(),
+            op: op.into(),
+            t,
+            rev: 1,
+            data: "{}".into(),
+            auth: vec![],
+            policy: "p".into(),
+            sig: sig.into(),
+        };
+        let mut rows = vec![mk("a1", "ack", 1, "s0001"), mk("p1", "purge", 2, "s0002")];
+        for i in 0..cap - 2 {
+            rows.push(mk(&format!("m{i:04}"), "msg", 10 + i as u64, &format!("m{i:04}")));
+        }
+        let d = Doc { p: p.clone(), rows };
+        let incoming = Doc {
+            p,
+            rows: vec![
+                mk("new1", "msg", 9998, "s9998"),
+                mk("new2", "msg", 9999, "s9999"),
+            ],
+        };
+        let merged = merge(d, incoming, &s).unwrap();
+        assert_eq!(merged.rows.len(), cap);
+        assert!(merged.rows.iter().any(|r| r.id == "new2"));
+        assert!(merged.rows.iter().all(|r| r.id != "a1" && r.id != "p1"));
     }
 
     #[test]
