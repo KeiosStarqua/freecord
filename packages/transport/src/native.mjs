@@ -1,5 +1,6 @@
 import {Transport,enc,dec} from './transport.mjs'
 import {Registry,compat} from './resolver.mjs'
+import {refreshRegistry} from './release.mjs'
 import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,row} from '@freecord/crypto'
 import {defaults,pack,unpack,validId,canPost} from '@freecord/web/model'
 export const check=(ok,why='Invalid request')=>{if(!ok)throw Error(why)}
@@ -39,7 +40,8 @@ function cleanSpace(x){
  return x
 }
 export class Native {
- constructor({wasm,url,store,legacy=[],registry=null,opts=null}){
+ constructor({wasm,url,store,legacy=[],registry=null,releaseWasm=null,opts=null}){
+   this.url=url;this.releaseWasm=releaseWasm
    this.registry=registry?Registry(registry):null
    const hashes=this.registry?this.registry.legacy.map(x=>x.hash):legacy
    const loaded=store?.load?.()
@@ -57,6 +59,15 @@ export class Native {
    }})
  }
  compat(){return this.registry?compat(this.registry):{status:'ok'}}
+ // Ask the release-registry contract for a newer signed pointer than the one
+ // bundled with this build. Best-effort: offline/unpublished keeps the bundled
+ // pointer. Returns the (possibly updated) compat() result.
+ async refreshRelease(){
+   if(this.registry&&this.releaseWasm){
+     this.registry=await refreshRegistry({url:this.url,wasm:this.releaseWasm,registry:this.registry})
+   }
+   return this.compat()
+ }
  changed(fn){this.listeners.add(fn);return ()=>this.listeners.delete(fn)}
  close(){this.net.close()}
  call(op,p={}){

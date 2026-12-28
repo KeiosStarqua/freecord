@@ -33,7 +33,25 @@ export function Registry(json){
     .map(x=>({hash:x.hash.toLowerCase(),note:typeof x.note==='string'?x.note:'',protocol:Number.isInteger(x.protocol)?x.protocol:undefined})):[]
   const publisher=(typeof r.publisher==='string'&&r.publisher)?r.publisher:null
   const pointer=(r.pointer&&typeof r.pointer==='object'&&r.pointer.body&&typeof r.pointer.body==='object')?r.pointer:null
-  return {protocol:num(r.protocol,1),minProtocol:num(r.minProtocol,1),schema:num(r.schema,1),current,legacy,publisher,pointer}
+  // `release.hash` is the blake3 of the frozen release-registry wasm; together
+  // with `publisher` it fixes the registry contract address.
+  const release=(r.release&&typeof r.release==='object'&&isHash(r.release.hash))?{hash:r.release.hash.toLowerCase()}:null
+  return {protocol:num(r.protocol,1),minProtocol:num(r.minProtocol,1),schema:num(r.schema,1),current,legacy,publisher,pointer,release}
+}
+
+// Fold a pointer fetched from the release-registry contract into a registry.
+// Only a pointer that verifies against `publisher` AND is strictly newer
+// (`issued`) than the one we hold is adopted; anything else returns the
+// registry unchanged, so a stale peer or forged record can never downgrade it.
+export function adopt(registry,pointer){
+  const p=(pointer&&typeof pointer==='object'&&pointer.body&&typeof pointer.body==='object')?pointer:null
+  if(!p||!registry.publisher)return registry
+  const b=p.body
+  if(!Number.isSafeInteger(b.issued)||!Number.isSafeInteger(b.protocol)||!Number.isSafeInteger(b.minProtocol)||!isHash(b.current))return registry
+  if(!verifyPointer({...registry,pointer:p}).valid)return registry
+  const held=registry.pointer?.body?.issued
+  if(Number.isSafeInteger(held)&&held>=b.issued)return registry
+  return {...registry,pointer:{body:{current:b.current,protocol:b.protocol,minProtocol:b.minProtocol,issued:b.issued},sig:p.sig}}
 }
 
 // Physical addresses for a scope: current first, then legacy newest-first.

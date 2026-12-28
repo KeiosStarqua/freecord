@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Registry, logicalId, keys, verifyPointer, compat } from '@freecord/transport/resolver';
+import { Registry, logicalId, keys, verifyPointer, compat, adopt } from '@freecord/transport/resolver';
 import { Transport, reconcilePlan } from '@freecord/transport/transport';
 import { secret, pub, sign } from '@freecord/crypto';
 import { enc } from '@freecord/crypto/codec';
@@ -236,4 +236,42 @@ test('checkpoint store caps scopes at 2000, dropping the oldest', () => {
   assert.ok(data.scopes['scope2099'], 'newest kept');
   assert.ok(data.scopes['scope100'], 'boundary kept');
   assert.equal(data.scopes['scope99'], undefined, 'oldest dropped');
+});
+
+test('adopt takes only a verified, strictly newer pointer', () => {
+  const seed = secret();
+  const publisher = pub(seed);
+  const mk = (current, issued, key = seed) => {
+    const body = { current, protocol: 2, minProtocol: 2, issued };
+    return { body, sig: sign(key, body) };
+  };
+  const base = Registry({ current: H1, protocol: 2, minProtocol: 2, publisher, pointer: mk(H1, 10) });
+
+  // newer verified pointer is adopted and flips compat to upgrade-available
+  const up = adopt(base, mk(H2, 20));
+  assert.equal(up.pointer.body.current, H2);
+  assert.equal(compat(up).status, 'upgrade-available');
+
+  // older or equal `issued` never replaces what we hold (no rollback)
+  assert.equal(adopt(up, mk(H1, 15)), up);
+  assert.equal(adopt(up, mk(H1, 20)), up);
+
+  // forged (other key), tampered, malformed and publisher-less input are ignored
+  assert.equal(adopt(base, mk(H2, 99, secret())), base);
+  const t = mk(H2, 99);
+  assert.equal(adopt(base, { body: { ...t.body, current: H1 }, sig: t.sig }), base);
+  assert.equal(adopt(base, { body: { current: 'x' }, sig: 'y' }), base);
+  assert.equal(adopt(base, null), base);
+  const anon = Registry({ current: H1, protocol: 2, minProtocol: 2, publisher: null, pointer: null });
+  assert.equal(adopt(anon, mk(H2, 99)), anon);
+
+  // a registry with no pointer yet accepts the first valid one
+  const bare = Registry({ current: H1, protocol: 2, minProtocol: 2, publisher, pointer: null });
+  assert.equal(adopt(bare, mk(H2, 1)).pointer.body.issued, 1);
+});
+
+test('Registry reads release.hash and ignores a malformed one', () => {
+  assert.equal(Registry({ release: { hash: H2.toUpperCase() } }).release.hash, H2);
+  assert.equal(Registry({ release: { hash: 'nope' } }).release, null);
+  assert.equal(Registry({}).release, null);
 });

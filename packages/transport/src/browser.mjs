@@ -3,6 +3,7 @@
 // fragment, so the fragment holds a random vault key (or legacy data) and the
 // encrypted identity vault itself lives in a Freenet contract.
 import wasm from '../../contract-artifacts/dist/freecord.wasm'
+import releaseWasm from '../../contract-artifacts/dist/freecord-registry.wasm'
 import contracts from '../../contract-artifacts/contracts.json'
 import {Native} from './native.mjs'
 const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/v1/contract/command'
@@ -20,7 +21,7 @@ if(location.hash.startsWith('#vault=')&&!auto&&!salt){
     if(out&&typeof out==='object'&&!Array.isArray(out))data=out
   }catch{}
 }
-const client=new Native({wasm,url,registry:contracts,store:{load:()=>data,save:v=>{data=v}}})
+const client=new Native({wasm,releaseWasm,url,registry:contracts,store:{load:()=>data,save:v=>{data=v}}})
 if(auto)client.vaultToken=auto[1]
 else if(salt)client.vaultSalt=salt[1]
 client.onVaultToken=token=>{

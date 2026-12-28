@@ -153,6 +153,20 @@ export class FreecordController {
     return compatBanner(this.compatStatus, this.compatDismissed)
   }
   checkCompat() {
+    this.applyCompat()
+    // Ask the release-registry contract for a newer signed pointer in the
+    // background (never blocks the UI); re-evaluate if it changed anything.
+    if (this.releaseChecking || !this.native?.refreshRelease) return
+    this.releaseChecking = true
+    this.native
+      .refreshRelease()
+      .then(() => this.applyCompat())
+      .catch(() => {})
+      .finally(() => {
+        this.releaseChecking = false
+      })
+  }
+  applyCompat() {
     let status = 'ok'
     try {
       status = this.native?.compat?.().status || 'ok'

@@ -16,7 +16,7 @@ export class Client extends Native{
      save(v){writeFileSync(path+'.new',JSON.stringify(v),{mode:0o600});renameSync(path+'.new',path)}
    }
    const registry=JSON.parse(readFileSync(new URL('../../contract-artifacts/contracts.json',import.meta.url),'utf8'))
-   super({registry,wasm:new Uint8Array(readFileSync(new URL('../../contract-artifacts/dist/freecord.wasm',import.meta.url))),url:'ws://127.0.0.1:'+port+'/v1/contract/command',store})
+   super({registry,releaseWasm:new Uint8Array(readFileSync(new URL('../../contract-artifacts/dist/freecord-registry.wasm',import.meta.url))),wasm:new Uint8Array(readFileSync(new URL('../../contract-artifacts/dist/freecord.wasm',import.meta.url))),url:'ws://127.0.0.1:'+port+'/v1/contract/command',store})
    this.dir=dir
  }
 }
