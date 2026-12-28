@@ -16,6 +16,7 @@
     "test": "node --test ../../tests/model.test.mjs ../../tests/vault.test.mjs"
   },
   "dependencies": {
+    "@freecord/design-tokens": "workspace:*",
     "@freecord/sdk": "workspace:*",
     "@freecord/transport": "workspace:*",
     "@scure/bip39": "2.5.0",

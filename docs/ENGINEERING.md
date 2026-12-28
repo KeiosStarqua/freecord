@@ -13,7 +13,7 @@
 | `packages/crypto/` | Keys, signatures, encryption, scope/policy/row signing and shared JSON codec |
 | `packages/contract-artifacts/` | Build output `dist/freecord.wasm` from the Rust contract; exported for transport/website builds |
 | `packages/config/` | Shared TypeScript/workspace config surface |
-| `packages/design-tokens/` | TypeScript design system source (`src/tokens.ts`), CSS generator (`src/css.ts`) and generated `tokens.css` copied to `apps/web/src/tokens.css` |
+| `packages/design-tokens/` | TypeScript design system source (`src/tokens.ts`), CSS generator (`src/css.ts`) and generated `tokens.css` and Tailwind theme `tailwind.css` (`src/tailwind.ts`), both consumed by `apps/web` through package exports |
 | `contracts/freecord/` | Rust contract WASM source and unit tests (Cargo workspace member) |
 | `tools/dev-server/` | HTTP loopback server that serves the built SPA shell/assets and forwards `/api`, `/session` and `/changes` to the Start server entry with per-server request context, session token, origin/host checks and conditional snapshots |
 | `tools/lab/` | Isolated local peer, multiple independent profiles, sample content, loopback STUN and website bundler |

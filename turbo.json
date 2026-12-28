@@ -13,7 +13,7 @@
     "@freecord/design-tokens#build": {
       "outputs": [
         "tokens.css",
-        "$TURBO_ROOT$/apps/web/src/tokens.css"
+        "tailwind.css"
       ]
     },
     "@freecord/web#build": {
@@ -22,6 +22,9 @@
         "dist-container/**",
         "dist-website/**",
         "src/tailwind.css"
+      ],
+      "dependsOn": [
+        "@freecord/design-tokens#build"
       ]
     },
     "dev": {

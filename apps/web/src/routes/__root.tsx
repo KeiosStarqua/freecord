@@ -1,6 +1,6 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import tokensCss from '../tokens.css?url'
+import tokensCss from '@freecord/design-tokens/css?url'
 import tailwindCss from '../tailwind.css?url'
 import uiCss from '../ui.css?url'
 

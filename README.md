@@ -15,7 +15,7 @@ tests/      model, contract, integration, network, browser, container
 docs/       ENGINEERING, COVERAGE, VERIFICATION, giấy phép
 ```
 
-Quan hệ package chính: `@freecord/crypto` (keys/codec) → `@freecord/transport` (native/transport/browser) → `@freecord/sdk` (client/integrations) → `@freecord/cli`, `@freecord/bot`; `apps/web` export model qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm` mà transport và website dùng. `@freecord/design-tokens` viết hoàn toàn bằng TypeScript, lưu design system hiện tại và sinh CSS theme cho `apps/web/src/tokens.css` (`pnpm --filter @freecord/design-tokens build`).
+Quan hệ package chính: `@freecord/crypto` (keys/codec) → `@freecord/transport` (native/transport/browser) → `@freecord/sdk` (client/integrations) → `@freecord/cli`, `@freecord/bot`; `apps/web` export model qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm` mà transport và website dùng. `@freecord/design-tokens` viết hoàn toàn bằng TypeScript, lưu design system hiện tại và sinh `tokens.css` (biến theme/layout) cùng `tailwind.css` (theme Tailwind v4, variant, utility) mà `apps/web` import trực tiếp (`pnpm --filter @freecord/design-tokens build`).
 
 ## Chạy thử trên Ubuntu x86-64
 

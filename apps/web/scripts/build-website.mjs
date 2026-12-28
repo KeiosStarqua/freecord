@@ -52,7 +52,11 @@ html = html.replace(/<link\b[^>]*>/gi, tag => {
 if (!styles) {
   const css = (
     await Promise.all(
-      ['tokens.css', 'tailwind.css', 'ui.css'].map(name => readFile(join(web, 'src', name), 'utf8')),
+      [
+        new URL('../../../packages/design-tokens/tokens.css', import.meta.url),
+        join(web, 'src', 'tailwind.css'),
+        join(web, 'src', 'ui.css'),
+      ].map(file => readFile(file, 'utf8')),
     )
   ).join('\n')
   html = html.replace(/<\/head>/i, `<style>${css.replace(/<\/style/gi, '<\\/style')}</style></head>`)

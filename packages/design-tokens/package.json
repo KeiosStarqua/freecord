@@ -6,11 +6,21 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./css": "./tokens.css"
+    "./css": "./tokens.css",
+    "./tailwind": {
+      "style": "./tailwind.css",
+      "default": "./tailwind.css"
+    }
   },
   "scripts": {
     "build": "node --experimental-strip-types scripts/build.ts",
     "build:check": "node --experimental-strip-types scripts/build.ts --check",
     "test": "node --experimental-strip-types --test test/tokens.test.ts"
-  }
+  },
+  "files": [
+    "src",
+    "scripts",
+    "tokens.css",
+    "tailwind.css"
+  ]
 }
