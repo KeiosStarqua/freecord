@@ -90,7 +90,7 @@ interface LocalState {
   dest?: string
   fold?: string[]
 }
-interface SessionState { mode: string; profile: string; ice?: RTCIceServer[]; token?: string }
+interface SessionState { mode: string; profile: string; ice?: RTCIceServer[]; token?: string; websiteKey?: string }
 interface StorageLike { getItem(k: string): string | null; setItem(k: string, v: string): void }
 type Listener = () => void
 type KeyLike = {
@@ -1419,8 +1419,9 @@ export class FreecordController {
 
   inviteLink(code: string): string {
     const query = '?invitation=' + encodeURIComponent(code)
-    const contract = location.pathname.match(/^\/v1\/contract\/web\/([^/]+)(?:\/|$)/)
-    return contract ? 'https://freenet.org/open#' + contract[1] + '/' + query : location.origin + '/' + query
+    const key =
+      location.pathname.match(/^\/v1\/contract\/web\/([^/]+)(?:\/|$)/)?.[1] || this.session?.websiteKey
+    return key ? 'https://freenet.org/open#' + key + '/' + query : ''
   }
   validInvite(code: any): string {
     return typeof code === 'string' && code.startsWith('FC2.') && code.length <= 20000 ? code : ''

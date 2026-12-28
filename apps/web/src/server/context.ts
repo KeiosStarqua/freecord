@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +11,28 @@ export type FreecordServerContext = {
   mode: string
   ice: any[]
   label: string
+  websiteKey?: string
+}
+
+let resolvedWebsiteKey: string | undefined
+
+export function websiteKey(ctx?: FreecordServerContext): string {
+  if (ctx?.websiteKey) return ctx.websiteKey
+  if (resolvedWebsiteKey !== undefined) return resolvedWebsiteKey
+  resolvedWebsiteKey = process.env.FREECORD_WEBSITE_KEY || ''
+  if (!resolvedWebsiteKey) {
+    try {
+      const line = execFileSync('fdev', ['website', 'list'], {
+        encoding: 'utf8',
+        timeout: 5000,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+        .split('\n')
+        .find((row) => row.trim().startsWith('freecord '))
+      resolvedWebsiteKey = line?.trim().split(/\s+/)[1] || ''
+    } catch {}
+  }
+  return resolvedWebsiteKey
 }
 
 let fallback: FreecordServerContext | undefined

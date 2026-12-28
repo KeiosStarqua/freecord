@@ -174,11 +174,11 @@ async function forward(req, res, ctx, entry, pathname) {
   }
 }
 
-export async function serve({ client, port = 8788, mode = 'Peer', ice = [], label = 'Freecord' }) {
+export async function serve({ client, port = 8788, mode = 'Peer', ice = [], label = 'Freecord', websiteKey }) {
   const build = await ensureBuild();
   const token = randomBytes(32).toString('hex');
   const profile = createHash('sha256').update(client.dir).digest('hex').slice(0, 16);
-  const ctx = { client, token, profile, mode, ice, label };
+  const ctx = { client, token, profile, mode, ice, label, ...(websiteKey ? { websiteKey } : {}) };
   const server = createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port;
     sendHeaders(res, build.csp);

@@ -173,7 +173,7 @@ try {
   const clean = [],
     origins = [];
   for (const i of [0, 1]) {
-    const s = await serve({ client: new Client(join(dir, 'fresh' + i), port), port: 0 });
+    const s = await serve({ client: new Client(join(dir, 'fresh' + i), port), port: 0, websiteKey: 'testsitekey' });
     servers.push(s);
     const p = await browser.newPage({ viewport: { width: 1300, height: 850 } });
     p.setDefaultTimeout(12000);
@@ -191,7 +191,7 @@ try {
   await click(owner, 'invite', '#side');
   const code = await owner.locator('[role="dialog"] textarea').inputValue();
   const link = await owner.locator('[role="dialog"] [name=link]').inputValue();
-  assert.equal(link, origins[0] + '/?invitation=' + encodeURIComponent(code));
+  assert.equal(link, 'https://freenet.org/open#testsitekey/?invitation=' + encodeURIComponent(code));
   await closeDialog(owner);
   await guest.goto(origins[1] + new URL(link).search);
   await guest.locator('[role="dialog"] textarea').waitFor();

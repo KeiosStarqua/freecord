@@ -78,15 +78,19 @@ export const communityAccessForm = (room: string): ReactNode => (
 export const invitePeopleForm = ({ code, link }: { code: string; link: string }): ReactNode => (
   <>
     <AreaField label="Freecord invite · reusable until revoked" name="code" value={code} max={20000} />
-    <label>
-      Invite link
-      <input type="text" name="link" defaultValue={link} readOnly />
-    </label>
+    {link ? (
+      <>
+        <label>
+          Invite link
+          <input type="text" name="link" defaultValue={link} readOnly />
+        </label>
+        <ActionButton act="copy-invite-link" label="Copy invite link" icon="Link" id={link} className="primary" />
+      </>
+    ) : null}
     <small>
       Share privately. The link opens Freecord with this invitation prefilled. Every recipient who joins creates their
       own member identity.
     </small>
-    <ActionButton act="copy-invite-link" label="Copy invite link" icon="Link" id={link} className="primary" />
     <ActionButton act="copy-invite" label="Copy code" icon="Copy" id={code} />
   </>
 )
