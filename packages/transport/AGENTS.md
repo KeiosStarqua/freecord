@@ -26,7 +26,7 @@ Cầu nối giữa UI/Node client và contract Freenet WASM (`@freecord/transpor
 
 ## Work Guidance
 
-- Sửa wire format/ACL phải phối hợp `crates/freecord-contract/` và test `tests/contract.mjs` + `tests/model.test.mjs`.
+- Sửa wire format/ACL phải phối hợp `contracts/freecord/` và test `tests/contract.mjs` + `tests/model.test.mjs`.
 - Không thêm `op` thực thi CLI chung hay xuất khóa; allowlist rõ ràng từng thao tác.
 - Sửa `Native.create`: chạy `tests/native-create.test.mjs` qua `pnpm test`.
 
