@@ -1093,12 +1093,12 @@ async function handle(op, id = '', el = null) {
   if(op==='invite'&&!m.admin)return dialog('Community access','<p>Ask the owner to generate a signed invitation.</p>'+action('copy-key','Copy community key','Copy',room))
   if (op === 'invite') {
     const { code } = await api('invite');
-    const link = location.origin + '/#invite=' + encodeURIComponent(code);
+    const link = inviteLink(code);
     return dialog(
       'Invite people',
       area('Freecord invite · reusable until revoked', 'code', code, 20000) +
         `<label>Invite link<input type="text" name="link" value="${esc(link)}" readonly></label>` +
-        '<small>Share privately. The link opens Freecord with this code prefilled on this instance; anyone with the code can join.</small>' +
+        '<small>Share privately. The link opens Freecord with this invitation prefilled. Every recipient who joins creates their own member identity.</small>' +
         action('copy-invite-link', 'Copy invite link', 'Link', link, 'primary') +
         action('copy-invite', 'Copy code', 'Copy', code),
     );
@@ -1615,20 +1615,37 @@ document.onkeydown = (e) => {
     handle('close-side');
   }
 };
-function readInviteHash() {
+function inviteLink(code) {
+  const query = '?invitation=' + encodeURIComponent(code);
+  const contract = location.pathname.match(/^\/v1\/contract\/web\/([^/]+)\//);
+  return contract ? 'https://freenet.org/open#' + contract[1] + '/' + query : location.origin + '/' + query;
+}
+const validInvite = (code) => (typeof code === 'string' && code.startsWith('FC2.') && code.length <= 20000 ? code : '');
+function readInviteUrl() {
+  const params = new URLSearchParams(location.search);
+  const fromQuery = params.get('invitation');
+  if (fromQuery !== null) {
+    params.delete('invitation');
+    const query = params.toString();
+    try {
+      history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
+    } catch {}
+    const code = validInvite(fromQuery);
+    if (code) return code;
+  }
   const match = location.hash.match(/^#invite=(.+)$/);
   if (!match) return '';
-  history.replaceState(null, '', location.pathname + location.search);
-  let code = '';
   try {
-    code = decodeURIComponent(match[1]);
+    history.replaceState(null, '', location.pathname + location.search);
+  } catch {}
+  try {
+    return validInvite(decodeURIComponent(match[1]));
   } catch {
     return '';
   }
-  return code.startsWith('FC2.') && code.length <= 20000 ? code : '';
 }
 async function follow() {
-  const invite = readInviteHash();
+  const invite = readInviteUrl();
   if (invite) {
     pendingInvite = invite;
     return handle('join');
@@ -1640,7 +1657,7 @@ async function follow() {
   }
 }
 window.onhashchange = () => follow().catch(error);
-pendingInvite = readInviteHash();
+pendingInvite = readInviteUrl();
 await boot();
 if (m) {
   if (isDM()) {

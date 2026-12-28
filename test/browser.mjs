@@ -185,12 +185,12 @@ try {
   await click(owner, 'invite', '#side');
   const code = await owner.locator('dialog textarea').inputValue();
   const link = await owner.locator('dialog [name=link]').inputValue();
-  assert.equal(link, origins[0] + '/#invite=' + encodeURIComponent(code));
+  assert.equal(link, origins[0] + '/?invitation=' + encodeURIComponent(code));
   await click(owner, 'close', 'dialog');
-  await guest.goto(origins[1] + new URL(link).hash);
+  await guest.goto(origins[1] + new URL(link).search);
   await guest.locator('dialog textarea').waitFor();
   assert.equal(await guest.locator('dialog textarea').inputValue(), code);
-  assert.equal(await guest.evaluate(() => location.hash), '');
+  assert.equal(await guest.evaluate(() => location.search), '');
   await guest.fill('[name=nick]', 'Guest');
   await submit(guest);
   await guest.locator('#side .hero').getByText('First room').waitFor();

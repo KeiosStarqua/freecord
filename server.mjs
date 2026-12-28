@@ -71,7 +71,8 @@ export async function serve({ client, port = 8788, mode = 'Peer', ice = [], labe
         res.end(encoded);
         return;
       }
-      const path = req.url === '/' ? '/index.html' : req.url.split('?')[0];
+      const pathname = req.url.split('?')[0];
+      const path = pathname === '/' ? '/index.html' : pathname;
       if (
         req.method !== 'GET' ||
         !/^\/[A-Za-z0-9_-]+\.(mjs|css|html|svg|webp|webmanifest)$/.test(path)

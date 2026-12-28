@@ -11,6 +11,7 @@ import { Client } from '../lib/client.mjs';
 import { Bot, webhook } from '../lib/integrations.mjs';
 import { serve } from '../server.mjs';
 import { build, defaults, pack } from '../app/model.mjs';
+import { pub } from '../src/keys.mjs';
 // Delivery is asynchronous even when both clients share a loopback peer.
 async function waitForPost(read, text) {
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -123,7 +124,16 @@ try {
   assert.equal((await snap(b)).byKey.get(target).deputized_by.length, 0);
   console.log('✓ DM, purge, nickname, delegated moderation and revocation');
   const botClient = new Client(join(path, 'bot'), port);
-  await botClient.call('accept', { ...(await act(a, 'invite')), nick: 'Helper' });
+  const sharedGrant = await act(a, 'invite');
+  await botClient.call('accept', { ...sharedGrant, nick: 'Helper' });
+  const twinClient = new Client(join(path, 'twin'), port);
+  await twinClient.call('accept', { ...sharedGrant, nick: 'Helper' });
+  assert.notEqual(pub(botClient.users[room].seed), pub(twinClient.users[room].seed));
+  await twinClient.call('send', { room, text: 'Second identity' });
+  const sharedSnap = await snap(a);
+  assert.equal(sharedSnap.members.filter((x) => x.nickname === 'Helper').length, 2);
+  assert.ok(sharedSnap.posts.some((x) => x.text === 'Second identity'));
+  console.log('✓ Reusing one invite creates a distinct member identity per acceptance');
   const bot = new Bot(botClient, room).on('ping', () => 'Pong!');
   await bot.poll();
   await act(a, 'send', { text: '/ping' });
