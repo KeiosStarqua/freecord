@@ -98,6 +98,14 @@ Freecord là ứng dụng cộng đồng chạy cục bộ trên Freenet (bản 
 ### Subagent
 
 - Luôn spawn subagent OpenCode (công cụ subagent/session gốc, không dùng `hc`) cho phần việc có thể tách rời, và dùng model DeepSeek cho subagent đó (truyền `model` dạng `providerID/modelID` của DeepSeek, tra bằng công cụ models). Agent chính chỉ điều phối, xác minh diff và tích hợp.
+- Quy trình chia việc cho nhiều subagent song song:
+  1. **Dựng khung trước, chia sau.** Nếu nhiều agent sẽ cùng chạm một file (ví dụ `lib.rs`), agent chính tự refactor trước để mỗi agent sở hữu đúng một file riêng (ví dụ registry `kinds/*.rs` của contract), chạy test xanh và commit khung đó, rồi mới spawn.
+  2. **Mỗi subagent một worktree riêng** (`git worktree add -b <nhánh> /tmp/opencode/<tên> HEAD`) để file dở của agent này không làm hỏng build của agent khác. Mỗi agent chỉ sửa file được giao, không đụng file dùng chung, commit atomic trên nhánh của mình, không push, không đổi nhánh, và xóa `target/` của worktree khi xong.
+  3. **Brief ghi ra file** trong `/tmp/opencode/briefs/` (một file `common.md` cho luật chung và một file riêng mỗi domain). Prompt spawn chỉ nói "đọc brief rồi làm đúng như vậy". Brief nêu: file được sửa, danh sách việc, luật cứng (không dependency mới, không panic trên dữ liệu không tin cậy), yêu cầu test, cách build qua pueue và định dạng báo cáo cuối.
+  4. **Dùng công cụ `subagent` với agent `general`** (không dùng `session.create`: agent `general` không chạy được session). Spawn các agent độc lập trong cùng một lượt gọi, rồi kết thúc lượt, không sleep hay poll; kết quả tự trả về.
+  5. **Chọn đúng provider DeepSeek.** Tra bằng công cụ models. Nếu `deepseek/...` báo `Insufficient Balance`, spawn lại cùng model qua `opencode-go/deepseek-v4-pro#high` (hoặc `opencode/deepseek-v4.1-flash-free`) với cùng brief; không đổi sang model khác DeepSeek.
+  6. **Build Rust của subagent đi qua pueue group `rust`** (submit, `pueue wait`, đọc log); agent không chạy cargo trực tiếp, không build wasm, không chạy pnpm/node.
+  7. **Agent chính tích hợp:** merge các nhánh, chạy lại test/clippy trên bản đã merge, build wasm, chạy test contract, đọc diff từng agent, cập nhật AGENTS.md/docs, dọn worktree (`git worktree remove`, xóa nhánh) và `target/`, rồi commit atomic và push cả `origin` lẫn `tangled`.
 
 ### Lệnh thường dùng
 

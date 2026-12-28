@@ -34,6 +34,17 @@
 | Sản phẩm thương mại | Chưa có | Nitro, Basic, Boost, Shop, quà tặng, trang trí hồ sơ thương mại, Orbs, Quests, quảng cáo, subscription, payout, hóa đơn, thuế và hoàn tiền |
 | Vận hành công cộng | Chưa có | Dịch vụ danh tính, xử lý khiếu nại lạm dụng, SLA, kiểm toán bảo mật, phân phối đa vùng, thử tải, tương thích API Discord và quy trình khôi phục sự cố |
 
+## Kind contract mới (v0.3, mức contract)
+
+Contract WASM đã có thêm 32 kind kiểm tra dữ liệu và quyền ghi, nhưng **chưa có client/UI/SDK nối vào**; chỉ có unit test hook trong `crates/freecord-contract/src/kinds/`. Chưa kiểm e2e qua peer. Hook chỉ thấy một entry nên các ràng buộc xuyên nhiều dòng (ai là guardian/thành viên thật, role không trùng vị trí, `uses` chỉ tăng, người dùng có sở hữu vật phẩm khi `equip`, quyền sửa sự kiện của tác giả khác, tham chiếu case/role tồn tại) vẫn phải do lớp model phía client kiểm.
+
+| Miền | Kind | Ghi chú giới hạn |
+| --- | --- | --- |
+| Danh tính | `identity`, `devices`, `recovery`, `contacts`, `mailbox`, `group_dm`, `read_state`, `preferences` | `mailbox` mở cho người ngoài (policy write/deny vẫn áp dụng); `purge` chỉ là marker; guardian/nhóm DM chưa được ép ở contract |
+| Quản trị | `permissions`, `invites`, `automod`, `appeals`, `onboarding`, `discovery`, `directory`, `case_log` | `uses` của invite do chủ phòng tự khai; `directory` cần khóa bootstrap quyết định ai được ghi |
+| Nội dung | `threads`, `forum`, `attachments`, `blob`, `archive`, `emoji`, `stickers`, `soundboard` | `blob` kiểm id = SHA-256 nhưng một instance bị trần 6 MB (~4 MB dữ liệu); `attachments` liệt kê tối đa 256 chunk (~16 MB) mỗi entry; sticker lottie không kiểm script ở contract |
+| Ứng dụng | `applications`, `bots`, `app_directory`, `calendar`, `subscriptions`, `marketplace`, `entitlements`, `activities_app` | Không có thanh toán; `price_credits` là điểm phi tiền tệ; `verified` chỉ chủ directory đặt được |
+
 ## Rủi ro quan trọng nhất trước khi mở thử nghiệm công cộng
 
 1. Tách cấu hình cộng đồng khỏi vòng lưu tin. Dùng trạng thái lâu dài có phiên bản, quy tắc hợp nhất có kiểm thử khi phân vùng mạng và khả năng phục hồi cho người mới tham gia.

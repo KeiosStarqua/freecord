@@ -2,6 +2,8 @@
 
 > Ghi chú: bảng dưới là lần chạy đầy đủ trước khi chuyển sang pnpm. Sau khi chuyển sang pnpm migration, đã chạy lại `pnpm install --frozen-lockfile`, `pnpm test` (16 passed) và `pnpm run build:web`; các bước `test:contracts`/`test:integration`/`test:network`/`test:browser`/`test:container` chưa chạy lại.
 
+> Cập nhật kind contract v0.3: sau khi thêm registry `kinds/` và 32 kind mới (identity, governance, content, apps), đã chạy lại `cargo test -p freecord --locked` (45 passed), `cargo clippy -p freecord --locked -- -D warnings` (sạch cho lib), build lại wasm (SHA-256 `f19a2809e6825660c933c82fb709578317000b6824e188a3be20792a9e460ffe`; hash đổi nên mọi contract ID cũ đổi) và `pnpm run test:contracts` (passed: 18 họ contract cũ không hồi quy). Chưa có test e2e qua peer cho 32 kind mới (chỉ unit test hook), và `test:integration`/`test:network`/`test:browser`/`test:container` chưa chạy lại với wasm mới. Bảng "Contract identity" bên dưới là hash trước thay đổi này.
+
 Executed on Linux x86-64 using Node 24.22.2, pnpm 12.30.1 (migrated from npm 11.19.1), Turborepo 2.11.17, Cargo 1.100.1 (Rust host target plus `wasm32-unknown-unknown`), freenet-core 1.0.0 and fdev 1.0.0. Rust builds used the shared pueue `rust` group; browser tests used Playwright 1.62.1 with the locally installed Chromium 157. The environment had loopback networking for application processes. Binaries are not redistributed in the source tree.
 
 ## Monorepo migration checks
