@@ -1,0 +1,65 @@
+/* Tailwind entry for apps/web. Build with `pnpm --filter @freecord/web run build:css`.
+   Preflight is omitted while legacy ui.css is migrated gradually; add it once ui.css is gone. */
+@layer theme, base, legacy, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@source '../index.html';
+@source '../src/*.mjs';
+
+@theme inline {
+  --font-sans: Inter, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --text-base: 15px;
+  --text-xl: 16px;
+  --text-2xl: 18px;
+  --text-3xl: 20px;
+  --text-emoji: 23px;
+
+  --spacing: 1px;
+
+  --radius-xs: 4px;
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 7px;
+  --radius-xl: 8px;
+  --radius-2xl: 9px;
+  --radius-3xl: 10px;
+  --radius-4xl: 11px;
+  --radius-5xl: 12px;
+  --radius-6xl: 13px;
+  --radius-7xl: 14px;
+  --radius-8xl: 15px;
+  --radius-dialog: 18px;
+  --radius-round: 50%;
+
+  --shadow-floating: 0 2px 7px #0002;
+  --shadow-panel: -15px 0 30px #0001;
+  --shadow-notice: 0 10px 40px #0004;
+  --shadow-dialog: 0 25px 110px #0007;
+
+  --breakpoint-mobile: 760px;
+  --breakpoint-compact: 1100px;
+  --breakpoint-medium: 1250px;
+  --breakpoint-wide: 1550px;
+
+  --color-bg: var(--bg);
+  --color-side: var(--side);
+  --color-rail: var(--rail);
+  --color-text: var(--text);
+  --color-sub: var(--sub);
+  --color-body: var(--body);
+  --color-border: var(--border);
+  --color-surface: var(--surface);
+  --color-field: var(--field);
+  --color-accent: var(--accent);
+  --color-purple: var(--purple);
+  --color-tint: var(--tint);
+  --color-red: var(--red);
+  --color-green: var(--green);
+}

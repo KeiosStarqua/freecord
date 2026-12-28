@@ -139,7 +139,10 @@ function dialog(title, html, callback, submit = 'Save') {
     } catch (e) {
       // Keep the message next to the form so it cannot vanish before it is read.
       if (modal.open && modal.contains(f)) {
-        const box = Object.assign(document.createElement('p'), { className: 'form-error', role: 'alert' });
+        const box = Object.assign(document.createElement('p'), {
+          className: 'form-error text-red border border-red rounded-2xl px-12 py-10 text-md',
+          role: 'alert',
+        });
         box.textContent = e?.message || String(e);
         f.querySelector('.form').append(box);
         box.scrollIntoView({ block: 'nearest' });

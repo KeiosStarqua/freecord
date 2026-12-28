@@ -31,6 +31,11 @@
         "$TURBO_ROOT$/apps/web/src/tokens.css"
       ]
     },
+    "@freecord/web#build": {
+      "outputs": [
+        "src/tailwind.css"
+      ]
+    },
     "@freecord/website#build": {
       "dependsOn": [
         "^build",
