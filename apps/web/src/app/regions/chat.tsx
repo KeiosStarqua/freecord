@@ -10,7 +10,6 @@ import {
   type PollData,
 } from '@freecord/ui/freecord/chat'
 import { Results } from '@freecord/ui/freecord/panel'
-import { FriendsRegion } from './friends.tsx'
 import { Screen } from '../../features/welcome/Screen.tsx'
 import { canPost } from '../../model.ts'
 import { avatarIndex, cIcon, day, hue, nick, rich, role, time } from '../../view.ts'
@@ -71,7 +70,6 @@ function bubbleProps(controller: FreecordController, p: any) {
 
 export function ChatRegion({ controller }: { controller: FreecordController }) {
   if (controller.screen || !controller.m) return controller.screen ? <Screen /> : null
-  if (controller.friendsView) return <FriendsRegion controller={controller} />
   const m = controller.m
   const c = controller.current()
   const call = ['voice', 'stage'].includes(c.type)
@@ -121,7 +119,7 @@ export function ChatRegion({ controller }: { controller: FreecordController }) {
 
 export function ContextRegion({ controller }: { controller: FreecordController }) {
   const m = controller.m
-  if (!m || controller.friendsView) return null
+  if (!m || controller.home) return null
   const c = controller.current()
   const outdated = controller.compat().blockSend
   const locked = !controller.isDM() && !canPost(m.space, c, m.self, m.owner)

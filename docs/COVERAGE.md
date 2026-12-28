@@ -13,8 +13,8 @@
 | Thảo luận | Một phần | Thread một cấp, forum theo bài và số phản hồi. Chưa có thread riêng, tag forum, khóa bài hoặc tự lưu trữ |
 | Phương tiện | Một phần | Tệp chia mảnh, ảnh, xem trước, dán từ clipboard, tải về và giọng nói ngắn. Thiếu CDN, video nhúng tổng quát, lịch sử tệp lâu dài và quét malware |
 | Emoji | Một phần | Emoji Unicode, reaction và emoji ảnh do chủ phòng thêm. Thiếu cửa hàng sticker và tìm GIF trực tuyến |
-| Tin riêng | Một phần | DM mã hóa với người chung phòng, xóa tin nhận bằng purge. Hub DM/ Friends giống Discord: tìm hội thoại, danh sách DM có avatar/trạng thái, bạn bè (Online/All/Pending/Add Friend), Active Now cho voice; nhóm riêng qua phòng mã hóa mới. Chưa có hộp thư toàn cục, group DM theo mô hình Discord hoặc yêu cầu nhắn tin từ người ngoài cộng đồng |
-| Quan hệ | Một phần | Gửi, đồng ý và rút yêu cầu qua DM, danh sách bạn trong phòng, chặn cục bộ. Chưa có danh bạ toàn mạng, gợi ý bạn hay đồng bộ điện thoại |
+| Tin riêng | Một phần | Home toàn cục từ logo ở rail (không phụ thuộc phòng, dùng được khi chưa có cộng đồng): Friends (Online/All/Pending/Add Friend, tra User ID, hồ sơ toàn cục), danh sách DM có tìm kiếm, hội thoại với composer giới hạn 2.000 byte, số chưa đọc. DM toàn cục chỉ văn bản (chưa có tệp/đính kèm), chưa có group DM; Active Now chưa dùng vì chưa có dữ liệu hiện diện toàn cục. DM trong phòng cũ vẫn còn trong dữ liệu nhưng không còn hub riêng |
+| Quan hệ | Một phần | Bạn bè toàn cục qua contacts + mailbox (gửi, đồng ý, từ chối, rút yêu cầu, trạng thái blocked), lời mời từ popup thành viên phòng chỉ khi uid đã được xác minh chữ ký, chặn cục bộ trong phòng. Chưa có gợi ý bạn hay đồng bộ điện thoại |
 | Tìm kiếm | Một phần | Tìm văn bản, from, in, has:file, hộp thư nhắc tên và DM trong lịch sử đang có. Chưa có chỉ mục toàn mạng |
 | Thông báo | Một phần | Số chưa đọc theo kênh, đánh dấu đã đọc, tắt thông báo, notification trình duyệt khi tab ở nền. Chỉ phòng đang mở, không có push khi đã đóng |
 | Sự kiện | Một phần | Thời gian địa phương, lịch sắp tới, RSVP và bỏ phiếu có hạn. Chưa có nhắc lịch, lặp định kỳ, thống kê tham dự |

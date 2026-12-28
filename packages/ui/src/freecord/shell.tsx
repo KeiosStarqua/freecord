@@ -40,7 +40,7 @@ export interface RailRoom {
 export function RailView({ rooms }: { rooms: RailRoom[] }) {
   return (
     <>
-      <button data-act="dm-list" title="Direct messages" aria-label="Direct messages" className="brand">
+      <button data-act="home" title="Home" aria-label="Home" className="brand">
         <img src="/logo.svg" width="42" />
       </button>
       <hr />
@@ -233,7 +233,6 @@ export function SideView({ name, showBackup, dm, dmSidebar, groups, statusText, 
         {showBackup ? <ActionButton act="backup" label="Save identity before closing" icon="KeyRound" className="wide" /> : null}
         <div className="shorts">
           <ActionButton act="invite" label="Invite people" icon="UserRoundPlus" className="" />
-          <ActionButton act="dm-list" label={dm ? 'Channels' : 'Direct messages'} icon={dm ? 'Hash' : 'MessageCircle'} className="" />
           <ActionButton act="events" label="Events" icon="CalendarDays" className="" />
         </div>
         {dm ? (

@@ -6,6 +6,17 @@ import { esc, cIcon, time, day, emoji, color, face, avatarIndex, nick, role, hue
 import { Voice } from '../voice.ts'
 import type { ReactNode } from 'react'
 import {
+  MAX_DM_BYTES,
+  bytesLength,
+  conversationFor,
+  normalizeHome,
+  peerName,
+  shortKey,
+  type HomeTab,
+  type HomeView,
+} from '../features/home/model.ts'
+import { homeProfileForm } from '../features/home/ProfileForm.tsx'
+import {
   addCommunityForm,
   applyCommunityForm,
   backupForm,
@@ -38,7 +49,6 @@ import {
   memberProfileForm,
   messageMenuForm,
   newGroupForm,
-  newDmForm,
   pollEventForm,
   preferencesForm,
   previewForm,
@@ -119,9 +129,24 @@ export class FreecordController {
   scroll = true
   online = false
   search = ''
-  friendTab: 'online' | 'all' | 'pending' | 'add' = 'online'
+  friendTab: HomeTab = 'online'
   friendSearch = ''
   dmQuery = ''
+  home = false
+  g: HomeView | null = null
+  gEtag = ''
+  gLoading = false
+  gError = ''
+  gActionError = ''
+  gRefreshing: Promise<void> | null = null
+  gPeer = ''
+  gDraft = ''
+  gDrafts: Record<string, string> = {}
+  gSending = false
+  gBusy: Record<string, boolean> = {}
+  gRead: Record<string, number> = {}
+  gLookupKey = ''
+  gLookup: { key: string; loading: boolean; error: string; result: any } | null = null
   pendingInvite = ''
   lastSnapshot = 0
   local: LocalState = { blocked: [], saved: [], mute: [], read: {} }
@@ -416,22 +441,31 @@ export class FreecordController {
         ])
         if (cache && this.etag === tag) return null
         value.tag = tag
+      } else if (op === 'g-snapshot') {
+        const tag = JSON.stringify(value)
+        if (cache && this.gEtag === tag) return null
+        Object.defineProperty(value, 'tag', { value: tag })
       }
       return value
     }
+    const cachedTag = op === 'snapshot' ? this.etag : op === 'g-snapshot' ? this.gEtag : ''
     const res = await fetch('/api', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-freecord': this.session!.token ?? '',
-        ...(cache && this.etag ? { 'If-None-Match': this.etag } : {}),
+        ...(cache && cachedTag ? { 'If-None-Match': cachedTag } : {}),
       },
       body: JSON.stringify({ op, room: this.room, ...args }),
     })
     if (res.status === 304) return null
     const out = await res.json()
     if (!res.ok) throw Error(out.error)
-    if (op === 'snapshot') Object.defineProperty(out, 'tag', { value: res.headers.get('etag') })
+    if (op === 'snapshot' || op === 'g-snapshot') {
+      const tag = res.headers.get('etag')
+      if (op === 'g-snapshot' && cache && tag && tag === this.gEtag) return null
+      Object.defineProperty(out, 'tag', { value: tag })
+    }
     return out
   }
 
@@ -489,7 +523,24 @@ export class FreecordController {
       )
       if (!this.rooms.length) {
         if (this.voice?.sid) await this.voice.leave(false)
-        this.welcome()
+        // A native client without any identity yet still needs the welcome flow
+        // to create, unlock, or restore its vault. Everything else opens Home.
+        if (this.native && !this.native.vaultCtx && !this.native.vaultToken && !this.native.vaultSalt) {
+          this.welcome()
+          return
+        }
+        this.room = ''
+        this.m = null
+        this.etag = ''
+        this.home = true
+        this.gPeer = ''
+        this.draftValue = ''
+        this.screen = null
+        this.splash = false
+        this.showSide = false
+        this.titleState()
+        this.emit()
+        await this.refreshGlobal(true)
         return
       }
       const target =
@@ -498,6 +549,7 @@ export class FreecordController {
         ) || this.rooms[0].owner_key
       if (target !== this.room || !this.m) {
         if (this.voice?.sid) await this.voice.leave(this.rooms.some((r: any) => r.owner_key === this.room))
+        this.home = false
         this.room = target
         this.etag = ''
         this.set('last', this.room)
@@ -508,7 +560,10 @@ export class FreecordController {
         this.dest = this.local.dest || 'general'
         this.draftValue = this.get(this.draftKey(), '')
         await this.refresh(true)
-      } else await this.refresh(true)
+      } else {
+        this.home = false
+        await this.refresh(true)
+      }
     } catch (e: any) {
       if (strict) {
         if (!this.m) this.welcome()
@@ -590,6 +645,220 @@ export class FreecordController {
       this.refreshing = null
     }
   }
+  // ---- global Home (room-independent) -----------------------------------
+  async refreshGlobal(force = false): Promise<void> {
+    if (this.gRefreshing) {
+      if (!force) return this.gRefreshing
+      await this.gRefreshing.catch(() => {})
+      return this.refreshGlobal(true)
+    }
+    if (!this.g) {
+      this.gLoading = true
+      this.emit()
+    }
+    this.gRefreshing = (async () => {
+      try {
+        const raw = await this.api('g-snapshot', {}, !force)
+        if (!raw) return
+        this.gEtag = raw.tag || this.gEtag
+        this.g = normalizeHome(raw)
+        this.gError = ''
+        if (this.home && this.gPeer && !document.hidden) this.markRead(this.gPeer)
+        this.titleState()
+        this.emit()
+      } catch (e: any) {
+        this.gError = e?.message || String(e)
+        this.emit()
+      } finally {
+        this.gLoading = false
+        this.gRefreshing = null
+      }
+    })()
+    await this.gRefreshing
+  }
+  openHome(peer = ''): void {
+    if (this.record) {
+      this.record.cancelled = true
+      this.record.stop()
+    }
+    this.reset()
+    this.home = true
+    this.showSide = false
+    this.showPeople = false
+    this.gPeer = peer
+    this.gActionError = ''
+    this.gDraft = peer && this.gDrafts[peer] ? this.gDrafts[peer] : ''
+    if (peer && !document.hidden) this.markRead(peer)
+    this.titleState()
+    this.emit()
+    if (!this.g && !this.gLoading) this.refreshGlobal(true).catch(() => {})
+    if (peer) requestAnimationFrame(() => document.getElementById('g-draft')?.focus())
+  }
+  markRead(peer: string): void {
+    if (!peer) return
+    let at = Date.now()
+    const conversation = conversationFor(this.g, peer)
+    if (conversation) for (const m of conversation.messages) at = Math.max(at, m.t + 1)
+    this.gRead[peer] = at
+    try {
+      if (this.storage) this.set('gread', this.gRead)
+    } catch {}
+  }
+  setDmQuery(value: string): void {
+    this.dmQuery = value
+    this.emit()
+  }
+  setLookupKey(value: string): void {
+    this.gLookupKey = value
+    if (this.gLookup && this.gLookup.key !== value.trim()) this.gLookup = null
+    this.emit()
+  }
+  setGlobalDraft(value: string): void {
+    this.gDraft = value
+    if (this.gPeer) {
+      this.gDrafts[this.gPeer] = value
+      try {
+        if (this.storage) this.set('gdrafts', this.gDrafts)
+      } catch {}
+    }
+    this.emit()
+  }
+  contactState(peer: string): string {
+    return this.g?.contacts.find((c) => c.peer === peer)?.state || ''
+  }
+  homePeerName(peer: string): string {
+    if (!this.g) return peerName(this.g, peer)
+    const conversation = this.g.conversations.find((c) => c.peer === peer)
+    const label = this.g.contacts.find((c) => c.peer === peer)?.label
+    return conversation?.name || label || peerName(this.g, peer)
+  }
+  labelForPeer(peer: string): string {
+    const contact = this.g?.contacts.find((c) => c.peer === peer)
+    if (contact?.label) return contact.label
+    if (this.gLookup?.result && (this.gLookup.result.key || this.gLookup.key) === peer) {
+      const display = this.gLookup.result.display_name || this.gLookup.result.name
+      if (typeof display === 'string' && display.trim()) return display.trim().slice(0, 80)
+    }
+    if (this.m) {
+      const member = this.m.members.find((x: any) => x?.uid === peer)
+      if (member) return nick(this.m, member.verifying_key)
+    }
+    return ''
+  }
+  async lookupFriend(): Promise<void> {
+    const key = this.gLookupKey.trim()
+    if (!key) {
+      this.gLookup = { key, loading: false, error: 'Paste a User ID first.', result: null }
+      this.emit()
+      return
+    }
+    if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
+      this.gLookup = { key, loading: false, error: 'That does not look like a Freecord User ID.', result: null }
+      this.emit()
+      return
+    }
+    if (this.g?.selfKey && key === this.g.selfKey) {
+      this.gLookup = { key, loading: false, error: 'That is your own User ID.', result: null }
+      this.emit()
+      return
+    }
+    this.gLookup = { key, loading: true, error: '', result: null }
+    this.emit()
+    try {
+      const res: any = await this.api('g-lookup', { key })
+      const ok =
+        !!res &&
+        typeof res === 'object' &&
+        !Array.isArray(res) &&
+        res.found !== false &&
+        !!(res.key || res.peer || res.uid || res.display_name || res.name || res.bio)
+      const resultKey = [res?.key, res?.peer, res?.uid].find(
+        (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(v),
+      )
+      this.gLookup = {
+        key,
+        loading: false,
+        error: ok ? '' : 'No Freecord user found for that User ID.',
+        result: ok ? { ...res, key: resultKey || key } : null,
+      }
+    } catch (e: any) {
+      this.gLookup = { key, loading: false, error: e?.message || 'Lookup failed.', result: null }
+    }
+    this.emit()
+  }
+  async homeContact(peer: string, state: 'requested' | 'friend' | 'blocked' | 'none', label?: string): Promise<void> {
+    if (!peer || this.gBusy[peer]) return
+    this.gBusy = { ...this.gBusy, [peer]: true }
+    this.gActionError = ''
+    this.emit()
+    try {
+      await this.api('g-contact', { peer, state, label: label ?? (state === 'none' ? '' : this.labelForPeer(peer)) })
+      await this.refreshGlobal(true)
+      if (state === 'requested') this.notice('Friend request sent')
+      else if (state === 'friend') this.notice('Friend request accepted')
+      else if (state === 'none') this.notice('Request removed')
+    } catch (e: any) {
+      this.gActionError = e?.message || String(e)
+      this.error(e)
+    } finally {
+      delete this.gBusy[peer]
+      this.gBusy = { ...this.gBusy }
+      this.emit()
+    }
+  }
+  async sendGlobal(): Promise<void> {
+    if (this.gSending || !this.gPeer) return
+    const to = this.gPeer
+    const text = this.gDraft.trim()
+    if (!text) return
+    if (bytesLength(text) > MAX_DM_BYTES) {
+      this.gActionError = 'Messages can be at most 2,000 bytes.'
+      this.emit()
+      return
+    }
+    if (this.g?.blocked.has(to)) {
+      this.gActionError = 'You blocked this user.'
+      this.emit()
+      return
+    }
+    this.gSending = true
+    this.gActionError = ''
+    this.composerState()
+    this.emit()
+    try {
+      await this.api('g-send', { to, text })
+      if (this.gPeer === to) {
+        this.gDraft = ''
+        delete this.gDrafts[to]
+        try {
+          if (this.storage) this.set('gdrafts', this.gDrafts)
+        } catch {}
+      }
+      await this.refreshGlobal(true)
+      if (this.home && this.gPeer === to && !document.hidden) {
+        this.markRead(to)
+        this.emit()
+      }
+    } catch (e: any) {
+      this.gActionError = e?.message || String(e)
+      this.error(e)
+    } finally {
+      this.gSending = false
+      this.composerState()
+      this.emit()
+    }
+  }
+  profileHome(): void {
+    const g = this.g
+    this.dialog(
+      'Global profile',
+      homeProfileForm({ displayName: g?.displayName || '', bio: g?.bio || '' }),
+      async (v: any) => {
+        await this.api('g-profile', { display_name: String(v.display_name || '').trim(), bio: String(v.bio || '').trim() })
+        await this.refreshGlobal(true)
+      },
+    )
+  }
   async write(op: string, p: any = {}): Promise<any> {
     const out = await this.api(op, p)
     try {
@@ -654,29 +923,25 @@ export class FreecordController {
       (x: any) => x.who === k && x.status === 'Online' && Math.abs(Date.now() - Date.parse(x.at)) < 95000,
     )
   }
-  relation(k: string): { sent: boolean; received: boolean; friends: boolean } {
-    const f = this.m.friends.get(k) || {}
-    return { sent: !!f.sent, received: !!f.received, friends: !!(f.sent && f.received) }
-  }
-  get friendsView(): boolean {
-    return this.mode === 'friends' && !!this.m
-  }
-  pendingCount(): number {
-    return this.m.members.filter((x: any) => {
-      if (x.verifying_key === this.m.self || this.local.blocked.includes(x.verifying_key)) return false
-      const r = this.relation(x.verifying_key)
-      return r.received && !r.sent
-    }).length
-  }
   titleState(): void {
+    if (this.home) {
+      this.pageTitle =
+        (this.gPeer ? peerName(this.g, this.gPeer) + ' · Direct message' : 'Friends') + ' · Freecord'
+      return
+    }
+    if (!this.m) {
+      this.pageTitle = 'Freecord'
+      return
+    }
     const c = this.current()
     const r = this.rooms.find((x: any) => x.owner_key === this.room)
     const name = this.m.space.name || r?.name || 'Community'
-    this.pageTitle = (this.friendsView ? 'Friends' : c.name) + ' · ' + name + ' · Freecord'
+    this.pageTitle = c.name + ' · ' + name + ' · Freecord'
   }
   composerState(): void {
-    if (this.friendsView) {
+    if (this.home) {
       this.draftDisabled = true
+      this.sendIcon = this.sendBusy ? 'Clock' : 'Send'
       return
     }
     const c = this.current()
@@ -720,13 +985,16 @@ export class FreecordController {
     this.panelTitle = label || ''
   }
   compute(): void {
-    if (!this.m) return
+    if (!this.m) {
+      this.titleState()
+      return
+    }
     this.titleState()
-    this.composerState()
+    if (!this.home) this.composerState()
     this.panelState()
   }
   update(): void {
-    if (!this.m) {
+    if (!this.m && !this.home) {
       this.emit()
       return
     }
@@ -813,19 +1081,22 @@ export class FreecordController {
     if (id === m.self) return this.profile()
     const p = m.byKey.get(id)
     if (!p) return this.notice('Member is no longer here')
-    const f = m.friends.get(id)
     const blocked = this.local.blocked.includes(id)
-    const list = [
-      ['dm', 'Direct message', 'MessageCircle', id],
-      [
-        'friend',
-        f?.sent ? 'Withdraw friendship' : f?.received ? 'Accept friend request' : 'Send friend request',
-        'Heart',
-        id,
-      ],
-      ['block', blocked ? 'Unblock' : 'Block locally', 'Ban', id],
-      ['copy-key', 'Copy full verifying key', 'KeyRound', id],
-    ]
+    const list: string[][] = []
+    // Only a signature-verified global uid (exposed by the room projection) may
+    // open a global DM or send a global friend request; unverified => no buttons.
+    const uid = typeof p.uid === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(p.uid) ? p.uid : ''
+    if (uid) {
+      list.push(['g-open', 'Message', 'MessageCircle', uid])
+      const state = this.contactState(uid)
+      if (this.g?.incoming.includes(uid)) list.push(['g-accept', 'Accept friend request', 'UserCheck', uid])
+      else if (this.g?.outgoing.includes(uid) || state === 'requested')
+        list.push(['g-cancel', 'Cancel friend request', 'UserMinus', uid])
+      else if (state === 'blocked') list.push(['g-unblock', 'Unblock user', 'UserCheck', uid])
+      else if (state !== 'friend') list.push(['g-add-friend', 'Add friend', 'UserPlus', uid])
+    }
+    list.push(['block', blocked ? 'Unblock' : 'Block locally', 'Ban', id])
+    list.push(['copy-key', 'Copy full verifying key', 'KeyRound', id])
     if (this.rooms.length > 1) list.push(['share-room', 'Send invitation via DM', 'UserPlus', id])
     if (m.admin) {
       list.push(
@@ -1295,9 +1566,76 @@ export class FreecordController {
     }
     if (op === 'room') {
       this.showSide = false
-      if (id === this.room) return this.selectDest('general')
+      this.home = false
+      if (id === this.room && this.m) return this.selectDest('general')
       return this.boot(id)
     }
+    if (op === 'home') return this.openHome('')
+    if (op === 'g-open') return this.openHome(id)
+    if (op === 'g-friends') {
+      this.home = true
+      this.gPeer = ''
+      this.gDraft = ''
+      this.titleState()
+      this.emit()
+      if (!this.g && !this.gLoading) this.refreshGlobal(true).catch(() => {})
+      return
+    }
+    if (op === 'g-add') {
+      this.home = true
+      this.gPeer = ''
+      this.friendTab = 'add'
+      this.update()
+      return
+    }
+    if (op === 'friend-tab') {
+      if (['online', 'all', 'pending', 'add'].includes(id)) {
+        this.home = true
+        this.friendTab = id as HomeTab
+        this.gPeer = ''
+        this.gDraft = ''
+        this.update()
+      }
+      return
+    }
+    if (op === 'g-retry') return this.refreshGlobal(true)
+    if (op === 'g-copy-id') return this.copy(this.g?.selfKey || '')
+    if (op === 'g-lookup') return this.lookupFriend()
+    if (op === 'g-add-friend') return this.homeContact(id, 'requested')
+    if (op === 'g-accept') return this.homeContact(id, 'friend')
+    if (op === 'g-decline' || op === 'g-cancel' || op === 'g-unblock') return this.homeContact(id, 'none')
+    if (op === 'g-send') return this.sendGlobal()
+    if (op === 'g-profile') return this.profileHome()
+    if (op === 'mobile') {
+      this.showSide = !this.showSide
+      this.emit()
+      return
+    }
+    if (op === 'close-side') {
+      this.showSide = false
+      this.showPeople = false
+      this.emit()
+      return
+    }
+    if (op === 'prefs')
+      return this.dialog(
+        'Preferences',
+        preferencesForm(this.pref),
+        async (v: any) => {
+          if (v.alerts && (!window.Notification || (await Notification.requestPermission()) !== 'granted'))
+            throw Error('Allow notifications in the browser first.')
+          Object.assign(this.pref, {
+            theme: v.theme,
+            density: !!v.density,
+            presence: !!v.presence,
+            alerts: !!v.alerts,
+            private: !!v.private,
+          })
+          this.set('prefs', this.pref)
+          this.heartbeat()
+          this.apply()
+        },
+      )
     if (!m) return
     if (op === 'contracts')
       return this.dialog('Native Freenet contracts', contractsForm(m.topics))
@@ -1367,17 +1705,6 @@ export class FreecordController {
       requestAnimationFrame(() => document.querySelector<HTMLElement>('#panel input')?.focus())
       return
     }
-    if (op === 'mobile') {
-      this.showSide = !this.showSide
-      this.emit()
-      return
-    }
-    if (op === 'close-side') {
-      this.showSide = false
-      this.showPeople = false
-      this.emit()
-      return
-    }
     if (op === 'people') {
       if (matchMedia('(max-width: 1100px)').matches) this.showPeople = !this.showPeople
       else this.hidePeople = !this.hidePeople
@@ -1385,18 +1712,6 @@ export class FreecordController {
       return
     }
     if (op === 'channel') return this.selectDest(id)
-    if (op === 'dm') {
-      if (this.local.blocked.includes(id)) throw Error('Unblock the member to chat.')
-      return this.selectDest('@' + id)
-    }
-    if (op === 'dm-list') {
-      if (this.mode === 'dm' || this.mode === 'friends' || this.isDM()) return this.selectDest('general')
-      this.mode = 'dm'
-      this.update()
-      this.showSide = true
-      this.emit()
-      return
-    }
     if (op === 'thread') return this.selectDest(this.dest, this.recordOf(id)?.root || id)
     if (op === 'back') return this.selectDest(this.dest)
     if (op === 'jump') return this.go(id)
@@ -1567,25 +1882,6 @@ export class FreecordController {
           warning: m.warning || '',
         }),
       )
-    if (op === 'prefs')
-      return this.dialog(
-        'Preferences',
-        preferencesForm(this.pref),
-        async (v: any) => {
-          if (v.alerts && (!window.Notification || (await Notification.requestPermission()) !== 'granted'))
-            throw Error('Allow notifications in the browser first.')
-          Object.assign(this.pref, {
-            theme: v.theme,
-            density: !!v.density,
-            presence: !!v.presence,
-            alerts: !!v.alerts,
-            private: !!v.private,
-          })
-          this.set('prefs', this.pref)
-          this.heartbeat()
-          this.apply()
-        },
-      )
     if (op === 'help')
       return this.dialog('Shortcuts & commands', shortcutsForm())
     if (op === 'read-all') {
@@ -1637,35 +1933,6 @@ export class FreecordController {
           if (failed.length) this.error('Group created. Invite manually · ' + failed.join(', '))
         },
         'Create & invite',
-      )
-    }
-    if (op === 'friend')
-      return this.write('dm', { target: id, text: pack({ k: 'friend', add: !m.friends.get(id)?.sent }) })
-    if (op === 'friends') {
-      this.edit = ''
-      this.reply = ''
-      this.file = null
-      this.thread = ''
-      this.drawer = ''
-      this.search = ''
-      this.mode = 'friends'
-      this.showSide = false
-      this.showPeople = false
-      this.update()
-      return
-    }
-    if (op === 'friend-tab') {
-      if (['online', 'all', 'pending', 'add'].includes(id)) this.friendTab = id as any
-      this.update()
-      return
-    }
-    if (op === 'new-dm') {
-      const candidates = m.members.filter(
-        (x: any) => x.verifying_key !== m.self && !this.local.blocked.includes(x.verifying_key),
-      )
-      return this.dialog(
-        'Start a conversation',
-        newDmForm(candidates.map((x: any) => ({ key: x.verifying_key, name: nick(m, x.verifying_key) }))),
       )
     }
     if (op === 'share-room')
@@ -1917,6 +2184,11 @@ export class FreecordController {
       this.key = 'freecord-' + this.session!.profile
     }
     this.loadStored()
+    const storedRead = this.get('gread', null)
+    this.gRead = storedRead && typeof storedRead === 'object' && !Array.isArray(storedRead) ? storedRead : {}
+    const storedDrafts = this.get('gdrafts', null)
+    this.gDrafts =
+      storedDrafts && typeof storedDrafts === 'object' && !Array.isArray(storedDrafts) ? storedDrafts : {}
     this.voice = new Voice(
       (op, args, cache) => this.api(op, args, cache),
       (msg, bad) => this.notice(msg, bad),
@@ -1936,7 +2208,9 @@ export class FreecordController {
     this.onBlur = () => this.blur()
     this.onKeyDown = (e: KeyboardEvent) => this.keydown(e)
     this.onVisibility = () => {
-      if (!document.hidden && this.m) this.refresh(true).catch((err: any) => this.error(err))
+      if (document.hidden) return
+      if (this.home) this.refreshGlobal(true).catch(() => {})
+      if (this.m) this.refresh(true).catch((err: any) => this.error(err))
     }
     this.onHashChange = () => {
       this.follow().catch((err: any) => this.error(err))
@@ -1990,6 +2264,7 @@ export class FreecordController {
       clearTimeout(pendingPush)
       pendingPush = setTimeout(async () => {
         if (this.refreshing) await this.refreshing.catch(() => {})
+        if (this.home) await this.refreshGlobal().catch(() => {})
         if (this.m) this.refresh().catch((err: any) => this.error(err))
       }, 125)
     }
@@ -2004,6 +2279,10 @@ export class FreecordController {
     setInterval(() => {
       if (this.m && this.voice?.sid) this.voice.update(this.m, this.local.blocked)
     }, 8000)
+    setInterval(() => {
+      if (!this.home || document.hidden || this.gRefreshing) return
+      this.refreshGlobal().catch(() => {})
+    }, 1800)
     setInterval(() => {
       if (this.m) this.refresh().catch(() => {})
     }, 60000)
