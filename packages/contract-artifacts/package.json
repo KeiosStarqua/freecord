@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "contracts.json"
   ],
   "exports": {
-    "./freecord.wasm": "./dist/freecord.wasm"
+    "./freecord.wasm": "./dist/freecord.wasm",
+    "./contracts.json": "./contracts.json"
   },
   "scripts": {
     "build": "bash ../../tools/scripts/contract.sh"

@@ -28,6 +28,7 @@
     "build:wasm": "bash tools/scripts/contract.sh",
     "test:integration": "node tests/integration.mjs",
     "test:contracts": "node tests/contract.mjs",
+    "test:migrate": "node tests/migrate.mjs",
     "test:network": "node tests/network.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:container": "bash tools/scripts/run-website.sh --test",

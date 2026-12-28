@@ -19,6 +19,7 @@ Cầu nối giữa UI/Node client và contract Freenet WASM (`@freecord/transpor
 - Invite bắt đầu `FC2.`, receipt đơn `FCA2.`; từ chối chữ ký/khóa sai hoặc tự tham gia trùng. Mã mời chứa voucher + grant của owner, không chứa khóa riêng thành viên; mỗi lần `accept` sinh seed mới nên cùng một mã mời không tạo trùng danh tính (xem River #1308).
 - `snapshot` cache 45 giây, xóa cache khi contract đổi; phải giữ tương thích với shape `build()` trong `apps/web/src/model.mjs` (import qua `@freecord/web/model`).
 - Vault danh tính container: `openAutoVault`/`createAutoVault` dùng token 43 ký tự trong fragment (`#vault=k.<token>`) với salt cố định, dẫn xuất seed ký và khóa AES qua PBKDF2 600.000, lưu blob AES-GCM trong contract `audit` riêng do owner ký và tự cập nhật mỗi lần `persist`; reload tự mở không hỏi passphrase. `createAutoVault(token)` nhận token dẫn xuất từ BIP-39 recovery phrase ở tầng web nên khôi phục phrase tìm lại đúng vault contract; tuyệt đối không đưa phrase/seed vào URL, log hay contract state. Vẫn giữ `openVault`/`createVault` cho vault passphrase cũ; sai khóa hoặc thiếu contract báo lỗi.
+- Migration contract: `Transport(url,wasm,notify,legacy)` nhận danh sách hash wasm cũ (từ `packages/contract-artifacts/contracts.json`, newest first). Khi `fetch` hoặc `update` gặp "not found" ở key hiện tại, `migrate` lấy state từ key của từng hash cũ, `put` sang key mới (chỉ khi cũ trả "not found" mới thử hash kế; timeout/disconnect được ném lên để không chép state cũ do peer chập chờn), chạy một lần cho mỗi contract và nhớ kết quả "không có" 30 giây. `Native` nhận `legacy` qua constructor; `browser.mjs` và `@freecord/sdk` truyền từ `contracts.json`. `net.migrated(id)` là hook quan sát (test).
 - Không log khóa, seed, invite hay vault.
 
 ## Work Guidance
@@ -31,6 +32,7 @@ Cầu nối giữa UI/Node client và contract Freenet WASM (`@freecord/transpor
 
 - `pnpm test` (`tests/native-create.test.mjs` qua `@freecord/transport`).
 - `pnpm run test:contracts` (ACL, mã hóa, invite/apply).
+- `pnpm run test:migrate` (`tests/migrate.mjs`: vault + cộng đồng tạo bằng wasm commit `0d9e7a3` tự xuất hiện dưới wasm hiện tại).
 - `pnpm run test:integration`.
 
 ## Child DOX Index

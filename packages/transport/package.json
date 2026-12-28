@@ -9,7 +9,7 @@
     "./transport": "./src/transport.mjs"
   },
   "scripts": {
-    "test": "node --test ../../tests/native-create.test.mjs"
+    "test": "node --test ../../tests/native-create.test.mjs ../../tests/contracts-registry.test.mjs"
   },
   "dependencies": {
     "@freenetorg/freenet-stdlib": "0.4.0",

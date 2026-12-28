@@ -1,0 +1,74 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import assert from 'node:assert/strict';
+import { blake3 } from '@noble/hashes/blake3.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import { peer } from '../tools/lab/peer.mjs';
+import { Native } from '@freecord/transport';
+import { build, pack } from '@freecord/web/model';
+
+// A community and its identity vault created under the previous contract (the
+// wasm at git commit 0d9e7a3) must reappear, read and accept writes under the
+// current one, with no user action beyond opening the same vault key.
+const OLD_COMMIT = '0d9e7a3';
+const old = new Uint8Array(
+  execFileSync('git', ['show', `${OLD_COMMIT}:packages/contract-artifacts/dist/freecord.wasm`], {
+    maxBuffer: 16 << 20,
+  }),
+);
+const oldHash = bytesToHex(blake3(old));
+const home = mkdtempSync(join(tmpdir(), 'freecord-migrate-'));
+const port = Number(process.env.TEST_PEER_PORT || 18607);
+const url = 'ws://127.0.0.1:' + port + '/v1/contract/command';
+const proc = await peer(home, port);
+const memory = () => {
+  let data = {};
+  return { load: () => data, save: (v) => (data = v) };
+};
+const wasmNow = new Uint8Array((await import('node:fs')).readFileSync(new URL('../packages/contract-artifacts/dist/freecord.wasm', import.meta.url)));
+const opened = [];
+try {
+  const before = new Native({ wasm: old, url, store: memory() });
+  const token = await before.createAutoVault();
+  const { room } = await before.call('create', { name: 'Legacy', nick: 'Owner' });
+  await before.call('send', { room, text: pack({ k: 'post', c: 'general', text: 'written under the old contract' }) });
+  before.close();
+
+  const registry = JSON.parse((await import('node:fs')).readFileSync(new URL('../packages/contract-artifacts/contracts.json', import.meta.url)));
+  assert.ok(registry.legacy.some((x) => x.hash === oldHash), 'contracts.json must list ' + oldHash);
+
+  // Without legacy hashes the new contract cannot see the old vault.
+  const blind = new Native({ wasm: wasmNow, url, store: memory() });
+  await assert.rejects(blind.openAutoVault(token), /No identity vault found/);
+  blind.close();
+  console.log('✓ New contract alone cannot find the old vault (keys differ)');
+
+  const after = new Native({ wasm: wasmNow, url, store: memory(), legacy: registry.legacy.map((x) => x.hash) });
+  after.net.migrated = (id) => opened.push(id);
+  await after.openAutoVault(token);
+  const rooms = await after.call('rooms');
+  assert.equal(rooms.length, 1);
+  assert.equal(rooms[0].owner_key, room);
+  console.log('✓ Vault migrated and the community reappears');
+
+  const snap = async () => build(await after.call('snapshot', { room }));
+  assert.ok((await snap()).posts.some((x) => x.text === 'written under the old contract'));
+  console.log('✓ Messages written under the old contract survive (' + opened.length + ' contracts copied)');
+
+  await after.call('send', { room, text: pack({ k: 'post', c: 'general', text: 'written under the new contract' }) });
+  after.cache.clear();
+  assert.ok((await snap()).posts.some((x) => x.text === 'written under the new contract'));
+  console.log('✓ New writes land on the current contract');
+
+  const count = opened.length;
+  after.cache.clear();
+  await snap();
+  assert.equal(opened.length, count, 'already-migrated scopes must not be copied again');
+  after.close();
+  console.log('✓ Migration is one-time per contract');
+} finally {
+  proc.kill();
+  rmSync(home, { recursive: true, force: true });
+}

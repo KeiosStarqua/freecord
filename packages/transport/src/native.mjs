@@ -35,13 +35,13 @@ function cleanSpace(x){
  return x
 }
 export class Native {
- constructor({wasm,url,store}){
+ constructor({wasm,url,store,legacy=[]}){
    this.storage=store;this.users=store.load()||{};this.listeners=new Set();this.cache=new Map();this.changes=new Map();this.tail=Promise.resolve()
    this.net=new Transport(url,wasm,id=>{
      if(id)this.cache.delete(id);else this.cache.clear()
      this.changes.set(id,(this.changes.get(id)||0)+1)
      for(const cb of this.listeners)cb(id)
-   })
+   },legacy)
  }
  changed(fn){this.listeners.add(fn);return ()=>this.listeners.delete(fn)}
  close(){this.net.close()}
