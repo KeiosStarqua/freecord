@@ -21,6 +21,17 @@
       "note": "v0.2 contract built on an unpinned toolchain (040d594)"
     }
   ],
-  "publisher": null,
-  "pointer": null
+  "publisher": "xYF9ewxVtZ5PtIJLn7i4nbCP-ixLvy6c7viRB171brg",
+  "pointer": {
+    "body": {
+      "current": "dcb023452b57b0650d16117c37593c76bc0e7c8a6fb2b23580a31860d18700c7",
+      "protocol": 1,
+      "minProtocol": 1,
+      "issued": 1798479231
+    },
+    "sig": "RftQNY4dbIJMJQ2wqq-twvcSrBqyTT7Sz5ICnQMNLYOEjF0zxroWoJFElJoAN7-x62ktmuD7TehyZdD4zZ26CQ"
+  },
+  "release": {
+    "hash": "2a2196067e5a8efe9be0691d51ab29c7ee0e882f3f74d48365f83523e3f2972d"
+  }
 }
