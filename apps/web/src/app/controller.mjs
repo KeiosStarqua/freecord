@@ -1203,8 +1203,11 @@ export class FreecordController {
         area('Recovery phrase · 24 words', 'phrase', '', 1000) +
           '<small>Your identity is restored from your encrypted vault on Freenet. Never share these words.</small>',
         async (v) => {
+          this.modalProgress({ done: null, text: 'Deriving your keys…' }, 'Restoring…')
           const { vaultToken } = await deriveRecovery(v.phrase)
+          this.modalProgress({ done: null, text: 'Looking for your vault on Freenet… this can take up to a minute.' }, 'Restoring…')
           await this.native.openAutoVault(vaultToken)
+          this.modalProgress({ done: null, text: 'Loading your communities…' }, 'Restoring…')
           await this.boot()
         },
         'Restore',
@@ -1218,8 +1221,10 @@ export class FreecordController {
         async (v) => {
           if (!v.vault?.size) {
             if (!String(v.phrase || '').trim()) throw Error('Choose a backup file or enter your recovery phrase.')
+            this.modalProgress({ done: null, text: 'Looking for your vault on Freenet… this can take up to a minute.' }, 'Restoring…')
             const { vaultToken } = await deriveRecovery(v.phrase)
             await this.native.openAutoVault(vaultToken)
+            this.modalProgress({ done: null, text: 'Loading your communities…' }, 'Restoring…')
             await this.boot()
             return
           }

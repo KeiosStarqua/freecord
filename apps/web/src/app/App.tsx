@@ -63,7 +63,11 @@ function Modal({ controller, dialogRef }) {
             <div dangerouslySetInnerHTML={{ __html: modal.html }} />
             {modal.progress && (
               <div className="progress" role="status">
-                <progress max={modal.progress.total} value={modal.progress.done} />
+                {modal.progress.done == null ? (
+                  <progress />
+                ) : (
+                  <progress max={modal.progress.total} value={modal.progress.done} />
+                )}
                 <span>{modal.progress.text}</span>
               </div>
             )}
