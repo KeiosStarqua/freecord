@@ -18,7 +18,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/ui.test.mjs"
+    "test": "node --test test/ui.test.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0",

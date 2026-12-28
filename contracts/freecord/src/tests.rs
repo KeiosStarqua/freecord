@@ -1,7 +1,7 @@
 //! Algebra tests for the post-validation merge and wire summaries, plus a
 //! full-path authorization test for the generic `ext` kind (real signatures).
 //! Live authorization and cryptographic verification are exercised separately
-//! by test/contract.mjs against freenet-core's WebAssembly runtime.
+//! by tests/contract.ts against freenet-core's WebAssembly runtime.
 use super::*;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64, Engine};
 use ed25519_compact::{KeyPair, Seed};

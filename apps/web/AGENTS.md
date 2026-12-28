@@ -17,7 +17,7 @@ Chứa ứng dụng web loopback (`@freecord/web`) viết bằng TanStack Start 
 - `src/voice.ts`: class `Voice` WebRTC mesh, signaling qua record contract, âm thanh/camera/chia sẻ màn hình.
 - `src/vault.ts`: vault hồ sơ dùng BIP-39 24 từ (`@scure/bip39`, 256-bit entropy), dẫn xuất khóa theo domain bằng HKDF-SHA256 từ BIP-39 seed; backup `version: 4` (`freecord-encrypted-vault`) dùng Argon2id (`@noble/hashes`) + AES-256-GCM, không chứa passphrase/mnemonic/seed/private key. `migrateV3` giải mã backup v3 cũ rồi đóng gói v4 mà giữ nguyên khóa công khai; `restore` từ chối ciphertext bị sửa hoặc sai recovery phrase.
 - `src/tailwind.css`, `src/ui.css`, `src/icons.ts`, `public/*.svg`, `public/install.webmanifest`: CSS/tài nguyên (`src/tailwind.css`, `src/ui.css`); `src/icons.ts` là bộ Lucide nhúng sẵn. Biến CSS và theme Tailwind đến từ `@freecord/design-tokens` (`/css` và `/tailwind`; không còn `src/tokens.css`; sửa `packages/design-tokens/src/tokens.ts` rồi chạy `pnpm --filter @freecord/design-tokens build`). `styles/tailwind.css` là nguồn Tailwind chỉ `@import` theme token (không khai báo giá trị), scan `src/**/*.{jsx,ts,tsx}` (không còn `index.html`); chạy `pnpm --filter @freecord/web build:css` (hoặc `dev:css` để watch) để sinh `src/tailwind.css` đã commit, không sửa tay output. CSS nạp theo thứ tự `tokens` → `tailwind` → `ui` trong `src/routes/__root.tsx`; `ui.css` nằm trong `@layer legacy` (thấp hơn `utilities`) nên utility Tailwind thắng luật cũ, còn preflight tạm bỏ cho tới khi `ui.css` được chuyển hết. WASM artifact nằm ở `packages/contract-artifacts/dist/freecord.wasm`, không sửa tay.
-- `package.json`: tên `@freecord/web`, export `./model`, script `dev` (`vite dev`, host `127.0.0.1`, cổng mặc định 8788 hoặc `PORT`), `build` (`build:css` + `vite build`), `build:css`/`dev:css` (Tailwind) và `test` (`tests/model.test.mjs`, `tests/vault.test.mjs`).
+- `package.json`: tên `@freecord/web`, export `./model`, script `dev` (`vite dev`, host `127.0.0.1`, cổng mặc định 8788 hoặc `PORT`), `build` (`build:css` + `vite build`), `build:css`/`dev:css` (Tailwind) và `test` (`tests/model.test.ts`, `tests/vault.test.ts`).
 
 ## Local Contracts
 
@@ -41,7 +41,7 @@ Chứa ứng dụng web loopback (`@freecord/web`) viết bằng TanStack Start 
 
 ## Work Guidance
 
-- Sửa model/chiếu dữ liệu: chạy `tests/model.test.mjs` trước; không nhân bản logic giữa `src/model.ts` và `packages/transport/src/native.mjs`.
+- Sửa model/chiếu dữ liệu: chạy `tests/model.test.ts` trước; không nhân bản logic giữa `src/model.ts` và `packages/transport/src/native.mjs`.
 - Sửa UI/voice: kiểm bằng `pnpm run test:browser`; sửa luồng website shell thì thêm `pnpm run test:container`.
 - Đổi class Tailwind trong `src/**/*.{jsx,ts,tsx}`: chạy `pnpm --filter @freecord/web build:css` và commit `src/tailwind.css`; `pnpm run build:web` build container SPA (`FREECORD_CONTAINER=1`) rồi nội tuyến `apps/web/dist-website/index.html` (gitignored; `scripts/build-website.ts`).
 

@@ -13,7 +13,7 @@ Package `@freecord/ui` chứa component React dùng lại trong monorepo: bộ s
 - `src/styles/globals.css`: entry CSS đầy đủ cho app dùng riêng package (Tailwind + `tw-animate-css` + `shadcn/tailwind.css` + design tokens + `theme.css` + `arc/foundation.css`).
 - `src/lib/`: `utils.ts` re-export `cn`; helper `highlighter.tsx` cho code block. `src/hooks/`: hook dùng bởi component.
 - `components.json`: style `radix-nova`, alias `@freecord/ui/*`, registry `@uiarc` và `@uiarc-pro` (đọc `ARC_PRO_TOKEN` từ env, không commit token).
-- `test/ui.test.mjs`: kiểm export/file tồn tại và ràng buộc map token.
+- `test/ui.test.ts`: kiểm export/file tồn tại và ràng buộc map token.
 
 ## Local Contracts
 

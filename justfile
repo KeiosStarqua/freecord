@@ -123,8 +123,8 @@ publish-web:
 test-registry:
     id=$(pueue add --group rust --print-task-id --working-directory "$PWD" -- cargo test -p freecord-registry); \
     rc=0; pueue wait --quiet --status success "$id" || rc=$?; pueue log --full "$id" | tail -8; [ $rc -eq 0 ]
-    node --test tests/transport-resolver.test.mjs tests/contracts-registry.test.mjs
-    node tests/release.mjs
+    node --test tests/transport-resolver.test.ts tests/contracts-registry.test.ts
+    node tests/release.ts
 
 # Sign, then publish pointer + website. Commit contracts.json afterwards.
 release: sign publish-registry publish-web

@@ -146,7 +146,7 @@ Không chạy test trên thư mục hồ sơ người dùng thật. Test tự t�
 
 ### Bất biến bảo mật và wire format
 
-- Mọi thay đổi logic chiếu dữ liệu / phân quyền / wire format / file / DM / bot phải giữ test trong `tests/model.test.mjs` và `tests/contract.mjs` (về hành vi ACL phía contract).
+- Mọi thay đổi logic chiếu dữ liệu / phân quyền / wire format / file / DM / bot phải giữ test trong `tests/model.test.ts` và `tests/contract.ts` (về hành vi ACL phía contract).
 - **Record/space:** object Freecord là JSON có `k`; `space` (layout snapshot) chỉ chủ phòng đăng được, version cao hơn thắng, không có đồng thuận khi chủ phòng sửa đồng thời. `apps/web/src/model.ts` (export `@freecord/web/model`) là điểm chiếu trạng thái dùng chung cho server và contract binding.
 - **File:** data URL ảnh/audio/octet-stream an toàn (không SVG/JS/URL ngoài), URL < 710000 ký tự; record `part` tối đa 16 mảnh, đủ bộ và cùng khóa tác giả đầy đủ. Mọi bản tải về là dữ liệu không tin cậy.
 - **Không cho bài public giả làm DM.** Kiểm tra kênh DM phải bị từ chối ở phía model/contract.
@@ -159,7 +159,7 @@ Không chạy test trên thư mục hồ sơ người dùng thật. Test tự t�
 
 ### Kiểm thử
 
-- Thay đổi logic chiếu dữ liệu / phân quyền / wire format / file / DM / bot: thêm hoặc sửa test trong `tests/model.test.mjs` (và `tests/contract.mjs` cho ACL contract) trước.
+- Thay đổi logic chiếu dữ liệu / phân quyền / wire format / file / DM / bot: thêm hoặc sửa test trong `tests/model.test.ts` (và `tests/contract.ts` cho ACL contract) trước.
 - Thay đổi HTTP/API/adapter: chạy `pnpm run test:integration` (cần `.bin` hoặc PATH có `freenet`).
 - Thay đổi contract/wasm: `pnpm run build:contract` rồi `pnpm run test:contracts`, thêm `pnpm run check:freeze`.
 - Thay đổi peer/invite/network: `pnpm run test:network` (chậm, hai peer cô lập; đừng bỏ qua lỗi).

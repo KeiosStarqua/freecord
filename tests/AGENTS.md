@@ -6,17 +6,17 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 
 ## Ownership
 
-- `model.test.mjs`: unit test `node:test` cho `apps/web/src/model.ts` (layout owner key, vote, attachment parts, canPost, DM giả public, xác minh link `member.uid` của thành viên phòng).
-- `native-create.test.mjs`: unit test `node:test` cho `Native.create` với transport giả (giới hạn song song, retry timeout, resume, đổi biểu mẫu).
-- `vault.test.mjs`: unit test `node:test` cho BIP-39 24 từ, dẫn xuất khóa nhất quán giữa thiết bị, backup v4 Argon2id/AES-GCM không lộ khóa, sai phrase/ciphertext bị sửa phải fail, và migrate v3→v4 giữ nguyên public key.
-- `contracts-registry.test.mjs`: unit test `node:test` cho `packages/contract-artifacts/contracts.json` schema v2 — `current` khớp blake3 wasm, `protocol`/`minProtocol`/`schema` là số nguyên, `legacy` hợp lệ (có thể rỗng), `publisher`/`pointer` null hoặc hợp lệ và chữ ký pointer khớp khóa publisher.
-- `release.mjs`: release registry contract trên peer cục bộ (khóa publisher tạm): bản ghi ký bằng JS được WASM chấp nhận, `issued` mới nhất thắng và bản cũ không rollback, bản giả bị từ chối, client cũ với pointer bundle lỗi thời thấy `upgrade-available` qua contract. Unit `adopt`/`release.hash` nằm trong `transport-resolver.test.mjs`.
-- `contract.mjs`: ACL/chữ ký/mã hóa/apply/receipt qua peer cục bộ và `Client`.
-- `integration.mjs`: HTTP server/token/origin, bot, webhook, peer local; CLI qua `apps/cli/src/index.mjs`; danh tính toàn cục giữa hai client ở hai cộng đồng khác nhau (kết bạn, nhắn tin toàn cục, chặn, link `member.uid` hợp lệ).
-- `network.mjs`: hai peer `freenet local` cô lập nối nhau qua loopback, kiểm tạo phòng/mời/tin.
-- `browser.mjs`: Playwright + Chromium + peer cục bộ + STUN loopback cho luồng UI, file, voice.
-- `e2e/`: E2E UI theo tính năng. `harness.mjs` (`spec(name, fn)`: peer cô lập + lab seed Orbit Studio + STUN loopback + Chromium; `lab.open(i)` trang cho profile seed i, `lab.fresh()` profile trống, `lab.step()`, helper `click/channel/submit/send`, lỗi `pageerror` làm spec fail), `run.mjs` (chạy tuần tự mọi `*.spec.mjs`, mỗi file một process/cổng riêng, lọc theo đối số), và các `NN-<domain>.spec.mjs`. Chạy `pnpm run test:e2e [filter]`. `browser.mjs` cũ giữ nguyên.
-- `container.mjs`: kiểm `apps/web/dist-website/index.html` đã publish trên Freenet website bằng Chromium hai trang, gồm vault danh tính trong contract tự mở lại sau reload (`#vault=k.<token>`), backup tự động BIP-39 24 từ + file v4 không chứa phrase/pass, khôi phục từ file v4 + phrase, khôi phục chỉ bằng recovery phrase, di chuyển fragment danh tính cũ sang contract vault, và khôi phục vault ở trang mới.
+- `model.test.ts`: unit test `node:test` cho `apps/web/src/model.ts` (layout owner key, vote, attachment parts, canPost, DM giả public, xác minh link `member.uid` của thành viên phòng).
+- `native-create.test.ts`: unit test `node:test` cho `Native.create` với transport giả (giới hạn song song, retry timeout, resume, đổi biểu mẫu).
+- `vault.test.ts`: unit test `node:test` cho BIP-39 24 từ, dẫn xuất khóa nhất quán giữa thiết bị, backup v4 Argon2id/AES-GCM không lộ khóa, sai phrase/ciphertext bị sửa phải fail, và migrate v3→v4 giữ nguyên public key.
+- `contracts-registry.test.ts`: unit test `node:test` cho `packages/contract-artifacts/contracts.json` schema v2 — `current` khớp blake3 wasm, `protocol`/`minProtocol`/`schema` là số nguyên, `legacy` hợp lệ (có thể rỗng), `publisher`/`pointer` null hoặc hợp lệ và chữ ký pointer khớp khóa publisher.
+- `release.ts`: release registry contract trên peer cục bộ (khóa publisher tạm): bản ghi ký bằng JS được WASM chấp nhận, `issued` mới nhất thắng và bản cũ không rollback, bản giả bị từ chối, client cũ với pointer bundle lỗi thời thấy `upgrade-available` qua contract. Unit `adopt`/`release.hash` nằm trong `transport-resolver.test.ts`.
+- `contract.ts`: ACL/chữ ký/mã hóa/apply/receipt qua peer cục bộ và `Client`.
+- `integration.ts`: HTTP server/token/origin, bot, webhook, peer local; CLI qua `apps/cli/src/index.mjs`; danh tính toàn cục giữa hai client ở hai cộng đồng khác nhau (kết bạn, nhắn tin toàn cục, chặn, link `member.uid` hợp lệ).
+- `network.ts`: hai peer `freenet local` cô lập nối nhau qua loopback, kiểm tạo phòng/mời/tin.
+- `browser.ts`: Playwright + Chromium + peer cục bộ + STUN loopback cho luồng UI, file, voice.
+- `e2e/`: E2E UI theo tính năng. `harness.ts` (`spec(name, fn)`: peer cô lập + lab seed Orbit Studio + STUN loopback + Chromium; `lab.open(i)` trang cho profile seed i, `lab.fresh()` profile trống, `lab.step()`, helper `click/channel/submit/send`, lỗi `pageerror` làm spec fail), `run.ts` (chạy tuần tự mọi `*.spec.ts`, mỗi file một process/cổng riêng, lọc theo đối số), và các `NN-<domain>.spec.ts`. Chạy `pnpm run test:e2e [filter]`. `browser.ts` cũ giữ nguyên.
+- `container.ts`: kiểm `apps/web/dist-website/index.html` đã publish trên Freenet website bằng Chromium hai trang, gồm vault danh tính trong contract tự mở lại sau reload (`#vault=k.<token>`), backup tự động BIP-39 24 từ + file v4 không chứa phrase/pass, khôi phục từ file v4 + phrase, khôi phục chỉ bằng recovery phrase, di chuyển fragment danh tính cũ sang contract vault, và khôi phục vault ở trang mới.
 
 ## Local Contracts
 
@@ -24,11 +24,12 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 - Port mặc định chỉnh qua `TEST_PEER_PORT`, `LAB_PORT`, `LAB_PEER_PORT`, `WEBSITE_PORT` khi bận; `CHROMIUM` trỏ trình duyệt tương thích.
 - Test phải chịu được delivery bất đồng bộ qua peer loopback (poll có giới hạn thời gian, không sleep cố định dài).
 - Mọi stub/peer mạng bind loopback; đóng process/browser/server trong `finally` để không để lại tiến trình mồ côi.
+- Mọi file kiểm thử viết bằng TypeScript (`.ts`), chạy trực tiếp bằng Node type stripping; không dùng `.mjs` cho test.
 - Unit test được chạy qua script `test` của package tương ứng (`@freecord/web`, `@freecord/transport`) dưới Turborepo; các file test ở root `tests/` không phải workspace package.
 
 ## Work Guidance
 
-- Bug logic/wire format/ACL: thêm test fail trước ở `model.test.mjs` hoặc `contract.mjs`, rồi sửa tối thiểu.
+- Bug logic/wire format/ACL: thêm test fail trước ở `model.test.ts` hoặc `contract.ts`, rồi sửa tối thiểu.
 - Không sửa test thành "pass giả" khi thiếu binary/Playwright; báo rõ chưa kiểm.
 
 ## Verification

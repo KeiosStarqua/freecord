@@ -30,7 +30,7 @@ UI Home toàn cục giống Discord, mở từ logo Freecord trên rail và khô
 ## Verification
 
 - `pnpm --filter @freecord/web exec tsc --noEmit`
-- `pnpm run test:e2e dm` (cần transport g-* và peer; `tests/e2e/10-dm.spec.mjs`)
+- `pnpm run test:e2e dm` (cần transport g-* và peer; `tests/e2e/10-dm.spec.ts`)
 
 ## Child DOX Index
 

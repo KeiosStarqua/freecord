@@ -19,7 +19,7 @@ Cung cấp nguyên hàm mật mã dùng chung (`@freecord/crypto`) cho transport
 
 ## Work Guidance
 
-- Sửa wire format/ACL phải phối hợp `contracts/freecord/` và test `tests/contract.mjs` + `tests/model.test.mjs`.
+- Sửa wire format/ACL phải phối hợp `contracts/freecord/` và test `tests/contract.ts` + `tests/model.test.ts`.
 
 ## Verification
 

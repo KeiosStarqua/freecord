@@ -1,4 +1,4 @@
-// Runs every tests/e2e/*.spec.mjs (or those matching argv filters) one after
+// Runs every tests/e2e/*.spec.ts (or those matching argv filters) one after
 // another, each in its own process with its own peer port. Exits non-zero if
 // any spec fails; prints a summary.
 import { spawn } from 'node:child_process';
@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const filters = process.argv.slice(2);
 const base = Number(process.env.TEST_PEER_PORT || 18800);
 const specs = readdirSync(here)
-  .filter((f) => f.endsWith('.spec.mjs'))
+  .filter((f) => f.endsWith('.spec.ts'))
   .filter((f) => !filters.length || filters.some((x) => f.includes(x)))
   .sort();
 if (!specs.length) {

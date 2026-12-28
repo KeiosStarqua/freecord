@@ -48,7 +48,7 @@ touch "$base/published"
 url=$(awk '/^URL: /{print $2}' "$base/publication.log")
 if [[ -z "$url" ]]; then echo 'No website URL in fdev output.' >&2; exit 1; fi
 if [[ "${1:-}" == --test ]]; then
-  node tests/container.mjs "$url"
+  node tests/container.ts "$url"
 else
   echo 'Open the local URL above. Export your encrypted identity before closing the tab.'
   echo 'Press Ctrl+C to stop the isolated peer.'

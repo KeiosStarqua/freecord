@@ -28,15 +28,15 @@ Cầu nối giữa UI/Node client và contract Freenet WASM (`@freecord/transpor
 
 ## Work Guidance
 
-- Sửa wire format/ACL phải phối hợp `contracts/freecord/` và test `tests/contract.mjs` + `tests/model.test.mjs`.
+- Sửa wire format/ACL phải phối hợp `contracts/freecord/` và test `tests/contract.ts` + `tests/model.test.ts`.
 - Không thêm `op` thực thi CLI chung hay xuất khóa; allowlist rõ ràng từng thao tác.
-- Sửa `Native.create`: chạy `tests/native-create.test.mjs` qua `pnpm test`.
+- Sửa `Native.create`: chạy `tests/native-create.test.ts` qua `pnpm test`.
 
 ## Verification
 
-- `pnpm test` (`tests/native-create.test.mjs` qua `@freecord/transport`).
+- `pnpm test` (`tests/native-create.test.ts` qua `@freecord/transport`).
 - `pnpm run test:contracts` (ACL, mã hóa, invite/apply).
-- `pnpm run test:migrate` (`tests/migrate.mjs`: vault + cộng đồng tạo bằng wasm commit `0d9e7a3` tự xuất hiện dưới wasm hiện tại).
+- `pnpm run test:migrate` (`tests/migrate.ts`: vault + cộng đồng tạo bằng wasm commit `0d9e7a3` tự xuất hiện dưới wasm hiện tại).
 - `pnpm run test:integration`.
 
 ## Child DOX Index

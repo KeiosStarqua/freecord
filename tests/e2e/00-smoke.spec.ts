@@ -1,4 +1,4 @@
-import { spec, assert, channel, send, click } from './harness.mjs';
+import { spec, assert, channel, send, click } from './harness.ts';
 
 await spec('smoke', async (lab) => {
   const { page } = await lab.open(0);

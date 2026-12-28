@@ -13,7 +13,7 @@ Nơi duy nhất giữ artifact WASM đã build (`dist/freecord.wasm`) và regist
 
 ## Local Contracts
 
-- `current` luôn bằng `blake3(dist/freecord.wasm)`; `check-freeze.mjs` và `tests/contracts-registry.test.mjs` bắt lệch.
+- `current` luôn bằng `blake3(dist/freecord.wasm)`; `check-freeze.mjs` và `tests/contracts-registry.test.ts` bắt lệch.
 - Hash không được vừa là `current` vừa nằm trong `legacy[]`; legacy không trùng lặp, newest first.
 - `pointer.body` giữ thứ tự key cố định `current, protocol, minProtocol, issued` để `verify` khớp `enc` (chữ ký trên JSON text).
 - Nếu `release` có mặt thì `release.hash` phải khớp `dist/freecord-registry.wasm` và `publisher` phải hợp lệ (`check-freeze.mjs` bắt lệch).
@@ -26,7 +26,7 @@ Nơi duy nhất giữ artifact WASM đã build (`dist/freecord.wasm`) và regist
 
 ## Verification
 
-- `pnpm run check:freeze`; `node --test tests/contracts-registry.test.mjs`.
+- `pnpm run check:freeze`; `node --test tests/contracts-registry.test.ts`.
 
 ## Child DOX Index
 

@@ -1,4 +1,4 @@
-import { spec, assert, click } from './harness.mjs';
+import { spec, assert, click } from './harness.ts';
 
 async function openHome(page) {
   await click(page, 'home', '#rail');
