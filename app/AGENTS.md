@@ -21,6 +21,7 @@ Chứa ứng dụng web loopback: chiếu trạng thái từ snapshot contract, 
 - Chỉ nhận file an toàn qua `attachment`: data URL ảnh/audio/octet-stream (không SVG/JS/URL ngoài), độ dài < 710000; `resolveFile` ráp `part` tối đa 16 mảnh cùng khóa tác giả đầy đủ.
 - Quyền: `canPost` xét owner, timeout, announcement, `c.write`; không dùng member ID ngắn cho quyết định bảo mật (DM trùng ID bị bỏ).
 - UI tiếng Anh, không inline script, không tài nguyên ngoài (CSP của `server.mjs`); route tĩnh cố định `/[A-Za-z0-9_-]+\.(mjs|css|html|svg|webp|webmanifest)`.
+- Liên kết mời là `location.origin + '/#invite=' + encodeURIComponent(code)`: hash chỉ ở client, `readInviteHash` kiểm tra `FC2.`/độ dài rồi xóa hash và mở hộp thoại Join điền sẵn mã. Không đưa mã mời vào query/path để không lộ trong log HTTP và để website container dùng được.
 - Mọi chỗ render nội dung người dùng phải qua `esc`/`rich` của `view.mjs`.
 - Tuân thủ Apple HIG khi thêm/sửa màn hình; icon mới giữ Lucide cho tới khi có yêu cầu chuyển Phosphor.
 

@@ -36,7 +36,7 @@ Lab dùng một tiến trình freenet-core thật ở chế độ local và nhi�
 node server.mjs
 ```
 
-Mở [http://127.0.0.1:8788](http://127.0.0.1:8788). Chọn **Create community** để tạo phòng mặc định mã hóa hoặc **Join with code** để dán mã mời River. **Invite people** tạo mã dùng một lần. Gửi mã qua kênh riêng cho người bạn muốn mời. Chỉ người nhận mới nên dùng mã đó. Mỗi người chạy Freecord và peer của mình. Không chia sẻ URL 127.0.0.1 làm liên kết mời.
+Mở [http://127.0.0.1:8788](http://127.0.0.1:8788). Chọn **Create community** để tạo phòng mặc định mã hóa hoặc **Join with code** để dán mã mời River. **Invite people** tạo mã dùng một lần và liên kết `/#invite=...` mở sẵn hộp thoại tham gia với mã đã điền. Gửi mã hoặc liên kết qua kênh riêng cho người bạn muốn mời. Chỉ người nhận mới nên dùng mã đó. Mỗi người chạy Freecord và peer của mình; liên kết mời chỉ mở được trên đúng origin đã tạo (URL 127.0.0.1 của bạn không mở được trên máy người khác).
 
 Không gửi dữ liệu nhạy cảm trong giai đoạn thử nghiệm. Chỉ tạo phòng public khi đồng ý công khai nội dung. Tên phòng trong danh sách CLI có thể cũ sau khi đổi tên. Giao diện ưu tiên tên trong bản cập nhật do chủ phòng ký.
 

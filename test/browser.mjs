@@ -164,7 +164,8 @@ try {
       .locator('a[download="hello.txt"]')
       .evaluate((x) => [...atob(x.href.split(',')[1])].every((v) => v.charCodeAt(0) === 42)),
   );
-  const clean = [];
+  const clean = [],
+    origins = [];
   for (const i of [0, 1]) {
     const s = await serve({ client: new Client(join(dir, 'fresh' + i), port), port: 0 });
     servers.push(s);
@@ -172,7 +173,8 @@ try {
     p.setDefaultTimeout(12000);
     p.on('pageerror', (e) => errors.push(e));
     clean.push(p);
-    await p.goto('http://127.0.0.1:' + s.address().port);
+    origins.push('http://127.0.0.1:' + s.address().port);
+    await p.goto(origins[i]);
     await p.locator('[data-act=new]').waitFor();
   }
   const [owner, guest] = clean;
@@ -182,16 +184,20 @@ try {
   await submit(owner);
   await click(owner, 'invite', '#side');
   const code = await owner.locator('dialog textarea').inputValue();
+  const link = await owner.locator('dialog [name=link]').inputValue();
+  assert.equal(link, origins[0] + '/#invite=' + encodeURIComponent(code));
   await click(owner, 'close', 'dialog');
-  await click(guest, 'join');
+  await guest.goto(origins[1] + new URL(link).hash);
+  await guest.locator('dialog textarea').waitFor();
+  assert.equal(await guest.locator('dialog textarea').inputValue(), code);
+  assert.equal(await guest.evaluate(() => location.hash), '');
   await guest.fill('[name=nick]', 'Guest');
-  await guest.fill('dialog textarea', code);
   await submit(guest);
   await guest.locator('#side .hero').getByText('First room').waitFor();
   await send(guest, 'Joined from scratch');
   await owner.bringToFront();
   await owner.getByText('Joined from scratch').waitFor();
-  console.log('✓ Fresh onboarding, UI invitation and first private community message');
+  console.log('✓ Fresh onboarding, invite link and first private community message');
   assert.deepEqual(errors, []);
 } catch (e) {
   for (const p of pages)

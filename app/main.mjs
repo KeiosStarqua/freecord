@@ -65,6 +65,7 @@ let m,
   recordTimer,
   refreshing,
   search = '',
+  pendingInvite = '',
   lastSnapshot = 0;
 let local = {};
 const save = () => set('.' + room, local);
@@ -982,7 +983,9 @@ async function handle(op, id = '', el = null) {
         ['join', 'Join with invite code', 'UserPlus'],
       ]),
     );
-  if (op === 'new' || op === 'join')
+  if (op === 'new' || op === 'join') {
+    const invite = op === 'join' ? pendingInvite : '';
+    pendingInvite = '';
     return dialog(
       op === 'new' ? 'Create community' : 'Join community',
       input('Your nickname', 'nick', m ? nick(m, m.self) : '', 25) +
@@ -990,7 +993,7 @@ async function handle(op, id = '', el = null) {
           ? input('Community name', 'name') +
             check('Public room · anyone with the key may read', 'public') +
             '<small>Encrypted by default. Each community is a Freecord room.</small>'
-          : area('Portable Freecord invite code', 'code', '', 20000)),
+          : area('Portable Freecord invite code', 'code', invite, 20000)),
       async (v) => {
         const submitBtn = modal.querySelector('[type=submit]');
         if (op === 'new' && submitBtn) submitBtn.textContent = 'Creating…';
@@ -1006,6 +1009,7 @@ async function handle(op, id = '', el = null) {
       },
       op === 'new' ? 'Create' : 'Join',
     );
+  }
   if (op === 'room') {
     root.classList.remove('show-side');
     if (id === room) return selectDest('general');
@@ -1089,11 +1093,14 @@ async function handle(op, id = '', el = null) {
   if(op==='invite'&&!m.admin)return dialog('Community access','<p>Ask the owner to generate a signed invitation.</p>'+action('copy-key','Copy community key','Copy',room))
   if (op === 'invite') {
     const { code } = await api('invite');
+    const link = location.origin + '/#invite=' + encodeURIComponent(code);
     return dialog(
       'Invite people',
       area('Freecord invite · reusable until revoked', 'code', code, 20000) +
-        '<small>Share privately. Another person can paste this code into Join community.</small>' +
-        action('copy-invite', 'Copy invite', 'Copy', code, 'primary'),
+        `<label>Invite link<input type="text" name="link" value="${esc(link)}" readonly></label>` +
+        '<small>Share privately. The link opens Freecord with this code prefilled on this instance; anyone with the code can join.</small>' +
+        action('copy-invite-link', 'Copy invite link', 'Link', link, 'primary') +
+        action('copy-invite', 'Copy code', 'Copy', code),
     );
   }
   if (op === 'leave')
@@ -1388,7 +1395,7 @@ async function handle(op, id = '', el = null) {
       'Join',
     );
   }
-  if (op === 'copy-invite' || op === 'copy-key') return copy(id);
+  if (op === 'copy-invite' || op === 'copy-invite-link' || op === 'copy-key') return copy(id);
   if (op === 'copy') return copy(recordOf(id).text);
   if (op === 'link') return copy(location.origin + '/' + link(recordOf(id)));
   if (op === 'reveal') return el.classList.toggle('revealed');
@@ -1608,7 +1615,24 @@ document.onkeydown = (e) => {
     handle('close-side');
   }
 };
+function readInviteHash() {
+  const match = location.hash.match(/^#invite=(.+)$/);
+  if (!match) return '';
+  history.replaceState(null, '', location.pathname + location.search);
+  let code = '';
+  try {
+    code = decodeURIComponent(match[1]);
+  } catch {
+    return '';
+  }
+  return code.startsWith('FC2.') && code.length <= 20000 ? code : '';
+}
 async function follow() {
+  const invite = readInviteHash();
+  if (invite) {
+    pendingInvite = invite;
+    return handle('join');
+  }
   const [r, c, id] = location.hash.slice(1).split('/');
   if (id && rooms.some((x) => x.owner_key === r)) {
     if (r !== room) await boot(r);
@@ -1616,6 +1640,7 @@ async function follow() {
   }
 }
 window.onhashchange = () => follow().catch(error);
+pendingInvite = readInviteHash();
 await boot();
 if (m) {
   if (isDM()) {
@@ -1624,6 +1649,7 @@ if (m) {
   }
   await follow();
 }
+if (pendingInvite) handle('join').catch(error);
 function heartbeat(){
  if(m&&pref.presence&&!document.hidden&&m.statuses.get(m.self)?.status!=='Invisible')api('presence',{status:'Online'}).catch(error)
 }
