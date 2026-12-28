@@ -1,0 +1,54 @@
+# Bảng đối chiếu Freecord 0.1
+
+Đây là bảng đối chiếu theo nhóm hành vi, không có mẫu số đủ tin cậy để tính phần trăm tương đương Discord. “Có” là có đường sử dụng trong mã. Xem VERIFICATION.md để biết đường nào đã được chạy thử. “Một phần” chỉ rõ giới hạn. “Chưa có” là phần chưa triển khai. Các dịch vụ tài chính, quảng cáo, đối tác cần cả hạ tầng và thỏa thuận thương mại. Không có nút thanh toán hoặc giao dịch giả.
+
+| Nhóm | Trạng thái | Freecord 0.1 |
+| --- | --- | --- |
+| Danh tính | Một phần | Hồ sơ River theo phòng, nickname, 8 avatar dựng sẵn, giới thiệu, trạng thái thủ công. Không có tài khoản toàn cục, MFA, QR, quản lý phiên hoặc khôi phục qua email |
+| Cộng đồng | Có | Tạo phòng mã hóa hoặc công khai, chuyển phòng, cấu hình tên, luật và giới hạn lịch sử, rời phòng cho thành viên |
+| Mời thành viên | Một phần | Mã mời River, lời mời qua DM. Chưa có URL tùy chỉnh, giới hạn lượt dùng theo chính sách hoặc thống kê người mời |
+| Kênh | Một phần | Danh mục, thu gọn, tạo, sửa, xóa khỏi bố cục, text, forum, announcement, voice và stage. Chưa có quyền đọc từng kênh, sắp xếp kéo thả hay follow announcement liên server |
+| Nhắn tin | Có | Đăng tin, trả lời, sửa, xóa tin của mình, phản ứng, bỏ phản ứng, ghim bởi chủ phòng, lưu cục bộ, sao chép, liên kết trên máy |
+| Định dạng | Một phần | Đậm, nghiêng, gạch ngang, spoiler, liên kết, code, nhắc tên bằng văn bản và liên kết kênh. Thiếu Markdown đầy đủ, xem trước URL và mention role |
+| Thảo luận | Một phần | Thread một cấp, forum theo bài và số phản hồi. Chưa có thread riêng, tag forum, khóa bài hoặc tự lưu trữ |
+| Phương tiện | Một phần | Tệp chia mảnh, ảnh, xem trước, dán từ clipboard, tải về và giọng nói ngắn. Thiếu CDN, video nhúng tổng quát, lịch sử tệp lâu dài và quét malware |
+| Emoji | Một phần | Emoji Unicode, reaction và emoji ảnh do chủ phòng thêm. Thiếu cửa hàng sticker và tìm GIF trực tuyến |
+| Tin riêng | Một phần | DM mã hóa với người chung phòng, xóa tin nhận bằng purge. Nhóm riêng qua phòng mã hóa mới. Chưa có hộp thư toàn cục, group DM theo mô hình Discord hoặc yêu cầu nhắn tin từ người ngoài |
+| Quan hệ | Một phần | Gửi, đồng ý và rút yêu cầu qua DM, danh sách bạn trong phòng, chặn cục bộ. Chưa có danh bạ toàn mạng, gợi ý bạn hay đồng bộ điện thoại |
+| Tìm kiếm | Một phần | Tìm văn bản, from, in, has:file, hộp thư nhắc tên và DM trong lịch sử đang có. Chưa có chỉ mục toàn mạng |
+| Thông báo | Một phần | Số chưa đọc theo kênh, đánh dấu đã đọc, tắt thông báo, notification trình duyệt khi tab ở nền. Chỉ phòng đang mở, không có push khi đã đóng |
+| Sự kiện | Một phần | Thời gian địa phương, lịch sắp tới, RSVP và bỏ phiếu có hạn. Chưa có nhắc lịch, lặp định kỳ, thống kê tham dự |
+| Voice | Một phần | WebRTC mesh, micro, mute/deafen, giữ V để nói, điều chỉnh âm lượng từng người, 4 âm thanh tổng hợp, khử nhiễu theo khả năng trình duyệt. Chưa có SFU, vùng máy chủ, tự chuyển tuyến hoặc thử tải lớn |
+| Video | Một phần | Camera hoặc chia sẻ màn hình thông qua thay track, phóng to video. Chưa có đồng phát camera và màn hình, âm thanh hệ thống, nền ảo, Go Live quy mô lớn hoặc clip |
+| Stage | Một phần | Chủ phòng và vai trò được chọn phát sau khi vào, người nghe giơ tay. Chưa có hàng chờ duyệt diễn giả, kiểm soát phát ở SFU hoặc ghi hình |
+| Quản trị River | Có | Danh tính bằng khóa đầy đủ cho quyết định chủ phòng, cấp và thu hồi deputy, ban theo quan hệ mời của River, xem danh sách ban |
+| Quy tắc Freecord | Một phần | Một vai trò hiển thị mỗi người, màu, giới hạn đăng, timeout, lọc cụm từ, chế độ chậm, ẩn tin. Client khác có thể bỏ qua. Chưa có ma trận permission, kế thừa, nhiều role hay chuyển ownership |
+| An toàn và kiểm toán | Một phần | Xem thay đổi do chủ phòng đăng còn trong cửa sổ lịch sử. Thiếu nhật ký bất biến, chống raid, AutoMod đầy đủ, khiếu nại, kiểm duyệt hình ảnh, bảo vệ trẻ em và Family Center |
+| Bot và webhook | Một phần | Lớp Bot dùng danh tính River riêng, lệnh mẫu và webhook POST loopback giới hạn một kênh. Thiếu OAuth2, gateway Discord, app directory, lệnh có UI, thanh toán và sandbox cho bên thứ ba |
+| Cài đặt | Một phần | 3 theme, mật độ tin, phím tắt, bố cục nhỏ, giao diện tiếng Anh, xuất JSON tin phòng. Thiếu bản địa hóa đa ngôn ngữ và kiểm định accessibility |
+| Khả năng lưu trữ | Một phần | Hợp đồng River và localStorage. Hết cửa sổ lịch sử có thể làm mất cả bố cục khi chủ phòng vắng lâu. Chưa có sao lưu nhiều thiết bị hoặc phục hồi toàn bộ |
+| Hiện diện | Một phần | Thông báo cuộc gọi có hạn và trạng thái tự đặt. Thiếu typing indicator toàn mạng, hiện diện chính xác và Rich Presence |
+| Discovery và onboarding | Chưa có | Thư mục công cộng toàn mạng, đề xuất server, mẫu đăng ký, câu hỏi onboarding, Server Guide và Server Insights |
+| Game và ứng dụng chung | Chưa có | Activities, overlay trò chơi, xem chung, nghe chung, tích hợp console, Spotify, Twitch, YouTube và liên kết tài khoản |
+| Client native | Chưa có | Ứng dụng Windows/macOS/Linux đóng gói, iOS, Android, tự cập nhật ứng dụng, phím tắt toàn hệ thống và đồng bộ push |
+| Sản phẩm thương mại | Chưa có | Nitro, Basic, Boost, Shop, quà tặng, trang trí hồ sơ thương mại, Orbs, Quests, quảng cáo, subscription, payout, hóa đơn, thuế và hoàn tiền |
+| Vận hành công cộng | Chưa có | Dịch vụ danh tính, xử lý khiếu nại lạm dụng, SLA, kiểm toán bảo mật, phân phối đa vùng, thử tải, tương thích API Discord và quy trình khôi phục sự cố |
+
+## Rủi ro quan trọng nhất trước khi mở thử nghiệm công cộng
+
+1. Tách cấu hình cộng đồng khỏi vòng lưu tin. Dùng trạng thái lâu dài có phiên bản, quy tắc hợp nhất có kiểm thử khi phân vùng mạng và khả năng phục hồi cho người mới tham gia.
+2. Tách phòng theo miền truy cập và buộc quyền tại hợp đồng. Kiểm tra thu hồi, đổi khóa và lịch sử cũ. Không dùng một role giao diện làm biên riêng tư.
+3. Thay việc gọi CLI cho mỗi snapshot bằng subscription lâu dài, có xử lý reconnect và cách đối soát sau mất kết nối. Đo CPU, độ trễ, độ mất tin và chi phí dữ liệu.
+4. Kiểm thử hai mạng thật, nhiều NAT, TURN, lỗi thiết bị và mức tải cuộc gọi. Kiểm tra an toàn nội dung và quy trình báo cáo trước khi mở discovery.
+5. Đánh giá quyền riêng tư, lưu trữ khóa, nội dung tệp và các dịch vụ thanh toán riêng trước khi bật tính năng thương mại.
+
+## Tài liệu nền
+
+- [Discord Beginner’s Guide](https://support.discord.com/hc/en-us/articles/360045138571)
+- [Server Settings, Roles, Integrations, Discovery and Invites](https://support.discord.com/hc/en-us/categories/200404378)
+- [Discord Forum Channels](https://support.discord.com/hc/en-us/articles/6208479917079)
+- [Soundboard](https://support.discord.com/hc/en-us/articles/12612888127767)
+- [Nitro and Basic](https://support.discord.com/hc/en-us/articles/115000435108)
+- [Quests](https://support.discord.com/hc/en-us/articles/22225719947543)
+- [River CLI](https://github.com/freenet/river/blob/main/cli/README.md)
+- [Freenet Quickstart](https://freenet.org/quickstart/)

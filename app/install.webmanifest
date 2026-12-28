@@ -1,0 +1,9 @@
+{
+  "name": "Freecord",
+  "short_name": "Freecord",
+  "icons": [{ "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#17171f",
+  "theme_color": "#17171f"
+}
