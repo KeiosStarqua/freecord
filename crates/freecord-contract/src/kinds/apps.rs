@@ -580,8 +580,8 @@ mod tests {
         assert!(super::applications(&e(&owner(), "a1", "register", http), &s).is_err());
         let userinfo = r#"{"name":"A","description":"d","public":true,"perms":0,"redirects":["https://u@a.example"]}"#;
         assert!(super::applications(&e(&owner(), "a1", "register", userinfo), &s).is_err());
-        let many = format!(r#"{{"name":"A","description":"d","public":true,"perms":0,"redirects":{} }}"#,
-            format!("[{}]", vec!["\"https://a.example\""; 6].join(",")));
+        let list = ["\"https://a.example\""; 6].join(",");
+        let many = format!(r#"{{"name":"A","description":"d","public":true,"perms":0,"redirects":[{list}] }}"#);
         assert!(super::applications(&e(&owner(), "a1", "register", &many), &s).is_err());
     }
 

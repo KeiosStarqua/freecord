@@ -383,14 +383,14 @@ fn attachments_hook(e: &Entry, _s: &Scope) -> ResultOf<()> {
             }
             if let Some(b) = &d.blobs {
                 require(b.len() as u64 <= MAX_CHUNKS && b.iter().all(|x| hex64(x)))?;
-                require(b.len() as u64 <= d.chunk_count.unwrap())?;
+                require(d.chunk_count.is_some_and(|n| b.len() as u64 <= n))?;
             }
         }
         "complete" => {
             require(d.state.as_deref() == Some("complete"))?;
             require(d.chunk_count.is_some_and(|c| (1..=MAX_CHUNKS).contains(&c)))?;
             let blobs = d.blobs.as_deref().unwrap_or(&[]);
-            require(!blobs.is_empty() && blobs.len() as u64 == d.chunk_count.unwrap())?;
+            require(!blobs.is_empty() && d.chunk_count.is_some_and(|n| blobs.len() as u64 == n))?;
             require(blobs.iter().all(|x| hex64(x)))?;
             require(
                 d.name.is_none()
@@ -837,7 +837,7 @@ mod tests {
         assert!(attachments_hook(&entry(WHO, "f1", "declare", &bad), &s).is_err());
         // bad sha256 length
         let bad = r#"{"file":"f1","name":"a.png","mime":"image/png","size":1,"sha256":"deadbeef","chunk_size":1,"chunk_count":1}"#;
-        assert!(attachments_hook(&entry(WHO, "f1", "declare", &bad), &s).is_err());
+        assert!(attachments_hook(&entry(WHO, "f1", "declare", bad), &s).is_err());
         // path traversal in name
         let bad = format!(
             r#"{{"file":"f1","name":"../etc/passwd","mime":"text/plain","size":1,"sha256":"{H64}","chunk_size":1,"chunk_count":1}}"#
