@@ -6,6 +6,8 @@ use freenet_stdlib::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod kinds;
+
 type ResultOf<T> = Result<T, ContractError>;
 type Scope = (String, String, String, String);
 const MAX_STATE: usize = 6_000_000;
@@ -68,33 +70,11 @@ struct Doc {
     rows: Vec<Entry>,
 }
 fn max_rows(kind: &str) -> usize {
-    match kind {
-        "guild" | "listing" => 1,
-        "members" | "calls" | "presence" | "requests" | "admissions" => 256,
-        "files" => 80,
-        "signals" => 96,
-        "social" | "audit" | "events" | "activity" | "reports" | "moderation" => 512,
-        "chat" | "votes" | "dm" => 2048,
-        _ => 0,
-    }
+    kinds::find(kind).map_or(0, |k| k.rows)
 }
 fn scope(p: &[u8]) -> ResultOf<Scope> {
     let s: Scope = parse(p)?;
-    let global = matches!(
-        s.2.as_str(),
-        "guild"
-            | "members"
-            | "audit"
-            | "dm"
-            | "social"
-            | "signals"
-            | "presence"
-            | "requests"
-            | "admissions"
-            | "listing"
-            | "reports"
-            | "moderation"
-    );
+    let global = kinds::find(&s.2).is_some_and(|k| k.global);
     require(global == (s.3 == "main"))?;
     require(s.0 == "freecord.v2" && s.1.len() == 43 && id(&s.1) && max_rows(&s.2) > 0 && id(&s.3))?;
     Ok(s)
@@ -144,29 +124,17 @@ impl Entry {
                 && self.policy.len() == 86,
         )?;
         let owner = self.who == s.1;
-        let op = self.op.as_str();
-        require(match s.2.as_str() {
-            "guild" => owner && op == "space" && self.id == "space",
-            "listing" => owner && op == "listing" && self.id == "listing",
-            "audit" => owner && op == "audit",
-            "reports" => op == "report" && self.data.len() <= 8192,
-            "moderation" => op == "hide" && self.data.len() <= 2048,
-            "members" => op == "profile" && self.id == "profile",
-            "presence" => op == "presence" && self.id == "presence",
-            "requests" => op == "apply" && self.id == "apply" && self.data.len() <= 4096,
-            "admissions" => owner && op == "decision" && self.data.len() <= 4096,
-            "chat" => matches!(op, "post" | "reaction" | "delete"),
-            "files" => op == "part",
-            "events" => matches!(op, "event" | "poll" | "delete"),
-            "votes" => op == "vote" && self.data.len() <= 2048,
-            "calls" => op == "call" && self.id == "call",
-            "signals" => op == "rtc" && self.data.len() < 40000,
-            "dm" => matches!(op, "dm" | "purge" | "invite"),
-            "social" => op == "friend",
-            "activity" => matches!(op, "move" | "score"),
-            _ => false,
-        })?;
-        if owner || s.2 == "requests" {
+        let sp = kinds::find(&s.2).ok_or(ContractError::InvalidUpdate)?;
+        require(
+            sp.ops.contains(&self.op.as_str())
+                && self.data.len() <= sp.data_max
+                && sp.fixed_id.is_none_or(|f| f == self.id)
+                && (owner || !sp.owner_only),
+        )?;
+        if let Some(hook) = sp.hook {
+            hook(self, s)?;
+        }
+        if owner || sp.open_auth {
             require(self.auth.is_empty())?;
         } else {
             require(self.auth.len() == 3)?;
