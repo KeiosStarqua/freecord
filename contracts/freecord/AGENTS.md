@@ -1,4 +1,4 @@
-# crates/freecord-contract/ — Rust contract WASM
+# contracts/freecord/ — Rust contract WASM
 
 ## Purpose
 
@@ -17,7 +17,7 @@ Contract Freenet (Rust, `freenet-stdlib` 0.8) lưu trạng thái cộng đồng 
 - Mọi thay đổi trạng thái do owner/member ký phải xác minh chữ ký với owner key hoặc khóa tác giả đầy đủ; không tin dữ liệu client.
 - Policy scope là nơi thực thi quyền đọc/ghi/deny/epoch; secret key theo epoch được bọc (box) cho từng thành viên được phép.
 - Không thêm dependency mới nếu `freenet-stdlib` + std làm được; giữ `opt-level="s"`, `lto`, `strip` ở root Cargo profile để wasm nhỏ.
-- Root `Cargo.toml` là workspace chứa `crates/*`; `Cargo.lock` duy nhất ở root.
+- Root `Cargo.toml` là workspace chứa `contracts/*`; `Cargo.lock` duy nhất ở root.
 - Contract ID sinh từ hash WASM, nên giữ artifact byte-for-byte: dùng `rust-toolchain.toml` (Rust 1.101.0) và để `tools/scripts/contract.sh` remap `CARGO_HOME`; đừng đổi toolchain/remap khi không chủ đích đổi contract ID.
 
 - Thêm kind mới chỉ bằng một dòng `Spec` + hook trong file miền tương ứng của `kinds/`; hook parse `data` bằng serde `deny_unknown_fields`, giới hạn độ dài, không panic/unwrap trên dữ liệu không tin cậy. Mọi thay đổi bảng kind đổi hash wasm và contract ID. Hook chỉ thấy một entry: ràng buộc xuyên dòng thuộc lớp model client.
@@ -28,7 +28,7 @@ Contract Freenet (Rust, `freenet-stdlib` 0.8) lưu trạng thái cộng đồng 
 ## Work Guidance
 
 - Chạy Rust build theo luật toàn cục (justrust/pueue), không tự compile nặng cục bộ.
-- Sau khi sửa: build lại wasm bằng `bash tools/scripts/contract.sh` (hoặc `pnpm run build:wasm`) và commit artifact `packages/contract-artifacts/dist/freecord.wasm` cùng thay đổi trong `crates/`.
+- Sau khi sửa: build lại wasm bằng `bash tools/scripts/contract.sh` (hoặc `pnpm run build:wasm`) và commit artifact `packages/contract-artifacts/dist/freecord.wasm` cùng thay đổi trong `contracts/`.
 
 ## Verification
 

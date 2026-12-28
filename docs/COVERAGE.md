@@ -36,7 +36,7 @@
 
 ## Kind contract mới (v0.3, mức contract)
 
-Contract WASM đã có thêm 32 kind kiểm tra dữ liệu và quyền ghi, nhưng **chưa có client/UI/SDK nối vào**; chỉ có unit test hook trong `crates/freecord-contract/src/kinds/`. Chưa kiểm e2e qua peer. Hook chỉ thấy một entry nên các ràng buộc xuyên nhiều dòng (ai là guardian/thành viên thật, role không trùng vị trí, `uses` chỉ tăng, người dùng có sở hữu vật phẩm khi `equip`, quyền sửa sự kiện của tác giả khác, tham chiếu case/role tồn tại) vẫn phải do lớp model phía client kiểm.
+Contract WASM đã có thêm 32 kind kiểm tra dữ liệu và quyền ghi, nhưng **chưa có client/UI/SDK nối vào**; chỉ có unit test hook trong `contracts/freecord/src/kinds/`. Chưa kiểm e2e qua peer. Hook chỉ thấy một entry nên các ràng buộc xuyên nhiều dòng (ai là guardian/thành viên thật, role không trùng vị trí, `uses` chỉ tăng, người dùng có sở hữu vật phẩm khi `equip`, quyền sửa sự kiện của tác giả khác, tham chiếu case/role tồn tại) vẫn phải do lớp model phía client kiểm.
 
 | Miền | Kind | Ghi chú giới hạn |
 | --- | --- | --- |
