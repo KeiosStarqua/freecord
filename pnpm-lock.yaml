@@ -246,6 +246,9 @@ importers:
       '@freecord/transport':
         specifier: workspace:*
         version: link:../../packages/transport
+      '@freecord/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@scure/bip39':
         specifier: 2.5.0
         version: 2.5.0

@@ -11,7 +11,10 @@
     "./components/arc/*.css": "./src/components/arc/*.css",
     "./lib/*": "./src/lib/*.ts",
     "./lib/*.tsx": "./src/lib/*.tsx",
-    "./hooks/*": "./src/hooks/*.ts"
+    "./hooks/*": "./src/hooks/*.ts",
+    "./freecord/*": "./src/freecord/*.tsx",
+    "./freecord/icons": "./src/freecord/icons.ts",
+    "./freecord/avatar-art": "./src/freecord/avatar-art.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

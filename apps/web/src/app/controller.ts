@@ -450,7 +450,8 @@ export class FreecordController {
       '</p><small>A new peer may take a minute to load a room.</small></div>'
     this.emit()
   }
-  async boot(to?: string): Promise<void> {
+  // strict: rethrow after resetting the screen so a calling dialog can show the error inline.
+  async boot(to?: string, strict = false): Promise<void> {
     if (!this.m) this.loading('Connecting to your Freenet peer…')
     try {
       this.rooms = await this.api('rooms')
@@ -482,6 +483,10 @@ export class FreecordController {
         await this.refresh(true)
       } else await this.refresh(true)
     } catch (e: any) {
+      if (strict) {
+        if (!this.m) this.welcome()
+        throw e
+      }
       if (!this.m) this.welcome(e.message)
       else this.error(e)
     }
@@ -1298,7 +1303,8 @@ export class FreecordController {
           this.modalProgress({ done: null, text: 'Looking for your vault on Freenet… this can take up to a minute.' }, 'Restoring…')
           await this.native.openAutoVault(vaultToken)
           this.modalProgress({ done: null, text: 'Loading your communities…' }, 'Restoring…')
-          await this.boot()
+          await this.boot(undefined, true)
+          if (!this.rooms.length) throw Error('Vault opened, but it has no communities. Check that the phrase is correct.')
         },
         'Restore',
       )
@@ -1315,7 +1321,8 @@ export class FreecordController {
             const { vaultToken } = await deriveRecovery(v.phrase)
             await this.native.openAutoVault(vaultToken)
             this.modalProgress({ done: null, text: 'Loading your communities…' }, 'Restoring…')
-            await this.boot()
+            await this.boot(undefined, true)
+            if (!this.rooms.length) throw Error('Vault opened, but it has no communities. Check that the phrase is correct.')
             return
           }
           const text = await v.vault.text()
