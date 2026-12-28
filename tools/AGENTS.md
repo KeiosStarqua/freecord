@@ -12,9 +12,10 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 - `lab/loopback.mjs`: STUN binding responder chỉ IPv4 loopback cho test/lab.
 - `apps/web/scripts/build-website.mjs` (không còn ở `tools/lab`): build container SPA TanStack Start (`FREECORD_CONTAINER=1 vite build`) thành `apps/web/dist-website/index.html` (gitignored) một file inline (CSS/JS inline, wasm inline, `/logo.svg` và `/field.svg` thành data URI).
 - `lab/landscape.mjs`: sinh minh họa vector mẫu vào `apps/web/public/field.svg`.
-- `scripts/contract.sh`: build Rust contract `wasm32-unknown-unknown` từ workspace và copy ra `packages/contract-artifacts/dist/freecord.wasm`, kiểm export `update_state`.
+- `scripts/contract.sh`: build Rust contract `wasm32-unknown-unknown` từ workspace (`freecord` và `freecord-registry`) và copy ra `packages/contract-artifacts/dist/freecord.wasm` + `freecord-registry.wasm`, kiểm export `update_state` của cả hai.
 - `scripts/check-freeze.mjs`: kiểm bất biến đóng băng — `blake3(dist/freecord.wasm) == contracts.json current` và registry schema v2 hợp lệ; nhận base ref tùy chọn làm arg để bắt wasm đổi mà registry chưa đổi. Không đổi gì, chỉ exit khác 0 khi lệch.
-- `scripts/sign-pointer.mjs`: đọc seed nhà phát hành từ env `FREECORD_PUBLISHER_SEED` (không argv, không log), ký upgrade pointer `{current, protocol, minProtocol, issued}` và ghi `publisher`+`pointer` vào `contracts.json`.
+- `scripts/sign-pointer.mjs`: đọc seed nhà phát hành từ env `FREECORD_PUBLISHER_SEED` (không argv, không log), ký upgrade pointer `{current, protocol, minProtocol, issued}` và ghi `publisher`+`pointer`+`release.hash` (blake3 wasm registry) vào `contracts.json`.
+- `scripts/publish-release.mjs`: `pnpm run release:publish` — đẩy `{body,sig}` đã ký trong `contracts.json` lên release registry contract trên peer (`FREENET_PORT`, mặc định 7509); không đọc seed, chỉ chuyển tiếp (contract tự xác minh chữ ký). Chạy sau `sign-pointer.mjs`.
 - `scripts/release-contract.sh`: `FREECORD_NEW_GENERATION=1 pnpm run release:contract` — build wasm rồi in các bước registry phải làm, chạy `check-freeze` để chặn khi chưa đóng băng.
 - `scripts/release-web.sh`: `pnpm run release:web` — chạy `check-freeze`, `pnpm run build:web`, rồi `fdev -p ${FREENET_PORT:-7509} website update ./apps/web/dist-website --key freecord --timeout 45`.
 - `scripts/setup-linux.sh`: tải `freenet` và `fdev` 1.0.0 từ GitHub, kiểm SHA-256, cài vào `.bin/` ở root repo (không sudo, không cài service).

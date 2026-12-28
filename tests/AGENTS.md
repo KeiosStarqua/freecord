@@ -10,6 +10,7 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 - `native-create.test.mjs`: unit test `node:test` cho `Native.create` với transport giả (giới hạn song song, retry timeout, resume, đổi biểu mẫu).
 - `vault.test.mjs`: unit test `node:test` cho BIP-39 24 từ, dẫn xuất khóa nhất quán giữa thiết bị, backup v4 Argon2id/AES-GCM không lộ khóa, sai phrase/ciphertext bị sửa phải fail, và migrate v3→v4 giữ nguyên public key.
 - `contracts-registry.test.mjs`: unit test `node:test` cho `packages/contract-artifacts/contracts.json` schema v2 — `current` khớp blake3 wasm, `protocol`/`minProtocol`/`schema` là số nguyên, `legacy` hợp lệ (có thể rỗng), `publisher`/`pointer` null hoặc hợp lệ và chữ ký pointer khớp khóa publisher.
+- `release.mjs`: release registry contract trên peer cục bộ (khóa publisher tạm): bản ghi ký bằng JS được WASM chấp nhận, `issued` mới nhất thắng và bản cũ không rollback, bản giả bị từ chối, client cũ với pointer bundle lỗi thời thấy `upgrade-available` qua contract. Unit `adopt`/`release.hash` nằm trong `transport-resolver.test.mjs`.
 - `contract.mjs`: ACL/chữ ký/mã hóa/apply/receipt qua peer cục bộ và `Client`.
 - `integration.mjs`: HTTP server/token/origin, bot, webhook, peer local; CLI qua `apps/cli/src/index.mjs`.
 - `network.mjs`: hai peer `freenet local` cô lập nối nhau qua loopback, kiểm tạo phòng/mời/tin.

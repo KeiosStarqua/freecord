@@ -9,6 +9,7 @@
   ],
   "exports": {
     "./freecord.wasm": "./dist/freecord.wasm",
+    "./freecord-registry.wasm": "./dist/freecord-registry.wasm",
     "./contracts.json": "./contracts.json"
   }
 }

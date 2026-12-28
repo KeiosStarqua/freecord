@@ -37,4 +37,4 @@ Contract Freenet (Rust, `freenet-stdlib` 0.8) lưu trạng thái cộng đồng 
 
 ## Child DOX Index
 
-Không có child doc.
+Không có child doc. Contract anh em `contracts/registry` (release registry) có AGENTS.md riêng ở root index.

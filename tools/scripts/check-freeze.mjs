@@ -79,6 +79,17 @@ if (registry.pointer !== null) {
   }
 }
 
+// (2b) release-registry wasm: when pinned, it must match the committed artifact.
+// A change here moves the registry address, so it is as frozen as `current`.
+if (registry.release !== undefined && registry.release !== null) {
+  const regWasm = join(root, 'packages/contract-artifacts/dist/freecord-registry.wasm');
+  if (!registry.release || typeof registry.release !== 'object' || !isHex64(registry.release.hash))
+    fail('release.hash must be a 64-char hex hash');
+  else if (bytesToHex(blake3(readFileSync(regWasm))) !== registry.release.hash)
+    fail('dist/freecord-registry.wasm blake3 != contracts.json release.hash (the registry address would move)');
+  if (!isB64u(registry.publisher, 43)) fail('release pinned but publisher is not a 43-char base64url key');
+}
+
 // (3) best-effort: with a base ref arg, a changed wasm must also change the registry.
 const base = process.argv[2];
 if (base) {

@@ -5,6 +5,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { blake3 } from '@noble/hashes/blake3.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { sign, pub } from '@freecord/crypto';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -27,6 +29,11 @@ const body = {
 };
 registry.publisher = pub(seed);
 registry.pointer = { body, sig: sign(seed, body) };
+// Pin the frozen release-registry wasm: with `publisher` it fixes the registry
+// contract address that clients read the newest pointer from.
+registry.release = {
+  hash: bytesToHex(blake3(readFileSync(join(root, 'packages/contract-artifacts/dist/freecord-registry.wasm')))),
+};
 
 writeFileSync(registryPath, JSON.stringify(registry, null, 2) + '\n');
 console.log('sign-pointer: signed pointer for current ' + body.current + ' (publisher ' + registry.publisher + ')');
