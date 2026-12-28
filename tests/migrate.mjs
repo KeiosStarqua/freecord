@@ -81,6 +81,8 @@ try {
   after2.net.reconciled = (id, r) => reconciled.push(r);
   await after2.openAutoVault(token);
   const snap2 = async () => build(await after2.call('snapshot', { room }));
+  await snap2(); // reads trigger background legacy reconcile
+  await after2.net.flush();
   const posts2 = (await snap2()).posts;
   assert.ok(posts2.some((x) => x.text === 'written under the old contract'));
   assert.ok(posts2.some((x) => x.text === 'written under the new contract'));

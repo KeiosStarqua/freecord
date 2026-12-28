@@ -27,7 +27,7 @@ export class Transport{
     this.reconcileInterval=opts.reconcileInterval||RECONCILE_MS
     this.cpStore=opts.store||null
     this.checkpoints=this.cpStore?.load?.()||{}
-    this.reconciling=new Map()
+    this.reconciling=new Map();this.reconcileQueue=Promise.resolve();this.reconcilePending=0
   }
   cpSave(){if(this.cpStore?.save)try{this.cpStore.save(this.checkpoints)}catch{}}
   describe(scope,hash=this.hash){
@@ -78,9 +78,23 @@ export class Transport{
       if(!NOT_FOUND.test(e?.message)||!await this.migrate(scope))throw e
       doc=dec(await this.fetch(scope))
     }
-    if(this.legacy.length)try{if((await this.reconcile(scope)).applied)doc=dec(await this.fetch(scope))}catch{}
+    this.kickReconcile(scope)
     return doc
   }
+  // Probing a legacy generation that does not exist costs ~5–30s on a real peer,
+  // so reconcile runs in the background one scope at a time and never blocks a
+  // read; an applied legacy row invalidates caches via notify.
+  kickReconcile(scope){
+    if(!this.legacy.length)return
+    const {id}=this.describe(scope)
+    this.reconcilePending++
+    const run=async()=>{
+      try{if((await this.reconcile(scope)).applied)this.notify(id)}catch{}
+      finally{this.reconcilePending--}
+    }
+    this.reconcileQueue=this.reconcileQueue.then(run,run)
+  }
+  async flush(){while(this.reconcilePending||this.reconciling.size){await this.reconcileQueue;await Promise.all([...this.reconciling.values()])}}
   // Copy a scope's state from the newest legacy contract that has it. Only a
   // definite "not found" moves on; timeouts and disconnects propagate so a flaky
   // peer never triggers a copy of stale state.
@@ -91,11 +105,12 @@ export class Transport{
     return this.moving.get(id)
   }
   async copyLegacy(scope,id){
-    for(const hash of this.legacy){
-      let state
-      try{state=await this.fetch(scope,hash)}
-      catch(e){if(NOT_FOUND.test(e?.message))continue;throw e}
-      await this.put(scope,state)
+    // Probe all generations at once: a missing legacy key costs seconds on a real
+    // peer, and order is still newest-first (a non-not-found error still aborts).
+    const results=await Promise.allSettled(this.legacy.map(hash=>this.fetch(scope,hash)))
+    for(const r of results){
+      if(r.status==='rejected'){if(NOT_FOUND.test(r.reason?.message))continue;throw r.reason}
+      await this.put(scope,r.value)
       this.migrated?.(id)
       return true
     }
@@ -125,15 +140,14 @@ export class Transport{
     catch(e){if(NOT_FOUND.test(e?.message))return {applied:0,skipped:0};throw e}
     const rows=Array.isArray(current.rows)?current.rows:[]
     const pending=[]
-    for(const hash of this.legacy){
+    const fetched=await Promise.all(this.legacy.map(async hash=>{
       const hs=hexStr(hash)
       const g=cp.gens[hs]||(cp.gens[hs]={done:false,lastRowCount:0})
-      if(g.done)continue
-      let state
-      try{state=dec(await this.fetch(scope,hash))}
-      catch(e){if(NOT_FOUND.test(e?.message)){g.done=true;this.cpSave();continue}throw e}
-      pending.push({hash:hs,g,rows:Array.isArray(state.rows)?state.rows:[],p:state.p})
-    }
+      if(g.done)return null
+      try{return {hash:hs,g,state:dec(await this.fetch(scope,hash))}}
+      catch(e){if(NOT_FOUND.test(e?.message)){g.done=true;this.cpSave();return null}throw e}
+    }))
+    for(const f of fetched)if(f)pending.push({hash:f.hash,g:f.g,rows:Array.isArray(f.state.rows)?f.state.rows:[],p:f.state.p})
     const plan=reconcilePlan(rows,pending.map(p=>({hash:p.hash,rows:p.rows})))
     let applied=0,skipped=plan.skipped
     const byHash=new Map(pending.map(p=>[p.hash,p]))
@@ -158,7 +172,7 @@ export class Transport{
       if(!NOT_FOUND.test(e?.message)||!await this.migrate(scope))throw e
       await this.push(scope,delta)
     }
-    if(this.legacy.length)try{await this.reconcile(scope)}catch{}
+    this.kickReconcile(scope)
   }
   async push(scope,delta){
     const c=await this.open(),{key}=this.describe(scope)

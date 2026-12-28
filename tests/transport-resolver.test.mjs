@@ -114,6 +114,29 @@ test('reconcile is idempotent and marks generations done', async () => {
   assert.equal(current.rows.length, 1);
 });
 
+test('read returns before a slow legacy reconcile and notify fires after it applies', async () => {
+  const lh = 'e'.repeat(64);
+  const current = { p: { v: 1, sig: 'p' }, rows: [] };
+  const legacy = { p: { v: 1, sig: 'p' }, rows: [row(A, 'm1', 1, 's1')] };
+  const notified = [];
+  const t = new Transport('ws://127.0.0.1:1', new Uint8Array(8), (id) => notified.push(id), [lh]);
+  t.reconcileInterval = 0;
+  let release;
+  const gate = new Promise((r) => (release = r));
+  t.fetch = async (s, h) => {
+    if (!h) return enc(current);
+    await gate;
+    return enc(legacy);
+  };
+  t.push = async (s, d) => current.rows.push(d.rows[0]);
+  const doc = await t.read(scope);
+  assert.equal(doc.rows.length, 0, 'read must not wait for legacy probes');
+  release();
+  await t.flush();
+  assert.equal(current.rows.length, 1);
+  assert.equal(notified.length, 1, 'applied legacy rows must invalidate caches');
+});
+
 test('a timeout during reconcile propagates and resumes from the checkpoint', async () => {
   const lh = 'e'.repeat(64);
   const current = { p: { v: 1, sig: 'p' }, rows: [] };
