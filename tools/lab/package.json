@@ -12,8 +12,5 @@
     "@freecord/sdk": "workspace:*",
     "@freecord/web": "workspace:*",
     "@freecord/dev-server": "workspace:*"
-  },
-  "devDependencies": {
-    "esbuild": "0.28.2"
   }
 }

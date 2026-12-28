@@ -11,14 +11,14 @@ Package TypeScript `@freecord/design-tokens` lưu toàn bộ design system hiệ
 - `src/index.ts`: export public của package (`@freecord/design-tokens`).
 - `scripts/build.ts`: ghi `tokens.css` và bản copy `apps/web/src/tokens.css`; `--check` chỉ kiểm tra đồng bộ.
 - `test/tokens.test.ts`: kiểm palette theme đầy đủ, override chỉ gồm khóa hợp lệ, CSS sinh ra khớp hai file đã commit.
-- `tokens.css`: output sinh tự động, export qua `@freecord/design-tokens/css`; không sửa tay. `apps/web/src/tokens.css` là bản copy phục vụ route tĩnh của dev-server.
+- `tokens.css`: output sinh tự động, export qua `@freecord/design-tokens/css`; không sửa tay. `apps/web/src/tokens.css` là bản copy được `apps/web/src/routes/__root.tsx` import qua Vite `?url`.
 
 ## Local Contracts
 
 - Toàn bộ code trong package viết bằng TypeScript (`.ts`); Node chạy bằng `--experimental-strip-types` (không cần build JS).
 - Mọi thay đổi design system sửa `src/tokens.ts` trước, chạy `pnpm --filter @freecord/design-tokens build`, rồi commit cả `tokens.css` và `apps/web/src/tokens.css`.
-- Không sửa trực tiếp `tokens.css`, `apps/web/src/tokens.css` hay các biến `--bg`/`--size` trong `apps/web/src/ui.css`; giữ tương thích tên biến hiện tại cho `apps/web/src/ui.css` và `apps/web/src/main.mjs` (`data-theme`, `.dense`).
-- `apps/web/index.html` nạp `/tokens.css` trước `/tailwind.css` rồi `/ui.css`; `tools/lab/web.mjs` nội tuyến cả ba file theo thứ tự đó khi dựng website container. Tailwind map token trong `apps/web/styles/tailwind.css`, không khai báo lại giá trị màu trong đó.
+- Không sửa trực tiếp `tokens.css`, `apps/web/src/tokens.css` hay các biến `--bg`/`--size` trong `apps/web/src/ui.css`; giữ tương thích tên biến hiện tại cho `apps/web/src/ui.css` và `apps/web/src/app/controller.mjs` (`data-theme`, `.dense`).
+- `apps/web/src/routes/__root.tsx` nạp CSS theo thứ tự `tokens` → `tailwind` → `ui` qua link stylesheet (Vite `?url`); `tools/lab/web.mjs` nội tuyến CSS từ container SPA build. Tailwind map token trong `apps/web/styles/tailwind.css`, không khai báo lại giá trị màu trong đó.
 
 ## Work Guidance
 

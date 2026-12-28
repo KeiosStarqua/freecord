@@ -6,11 +6,5 @@
   "scripts": {
     "build": "node ../../tools/lab/web.mjs",
     "dev": "node server.mjs"
-  },
-  "dependencies": {
-    "@freecord/web": "workspace:*",
-    "@freecord/transport": "workspace:*",
-    "@freecord/crypto": "workspace:*",
-    "@freecord/contract-artifacts": "workspace:*"
   }
 }

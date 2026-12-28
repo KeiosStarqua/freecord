@@ -8,3 +8,5 @@ node_modules/
 playwright-report/
 test-results/
 target/
+apps/web/dist/
+apps/web/dist-container/

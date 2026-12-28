@@ -7,7 +7,7 @@
 Freecord là hybrid monorepo: **pnpm Workspaces + Turborepo** cho JavaScript/TypeScript và **Cargo Workspace** cho Rust/Freenet contracts. Hai hệ build độc lập nhưng chung repository; Turborepo nối contract WASM với frontend qua `@freecord/contract-artifacts`.
 
 ```text
-apps/       web (UI loopback), website (container tĩnh), cli, bot
+apps/       web (UI loopback TanStack Start/React), website (container tĩnh), cli, bot
 packages/   sdk, transport, crypto, contract-artifacts, config, design-tokens
 crates/     freecord-contract (Rust/WASM)
 tools/      dev-server, lab (peer/seed/STUN/build website), scripts
@@ -113,7 +113,7 @@ pnpm run test:container     # website container trên peer + Chromium
 pnpm run verify             # toàn bộ chuỗi trên
 ```
 
-Các lệnh khác: `pnpm run dev:web` (UI loopback; chạy kèm `pnpm --filter @freecord/web dev:css` để Tailwind watch), `pnpm run dev:website` (landing website tĩnh), `pnpm --filter @freecord/web build:css` (sinh `apps/web/src/tailwind.css`), `pnpm run contract:build`, `pnpm run contract:test` (`cargo test --workspace`), `pnpm run build:wasm`, `pnpm run build:web`, `bash tools/scripts/setup-linux.sh`. Contract WASM được build với Rust ghim trong `rust-toolchain.toml` (1.101.0) và remap đường dẫn trong `tools/scripts/contract.sh` để artifact/contract ID giữ nguyên; đổi toolchain hoặc cờ build có thể làm đổi hash WASM và key scope.
+Các lệnh khác: `pnpm run dev:web` (Vite/TanStack Start dev loopback `127.0.0.1:8788`, `PORT` để đổi cổng; chạy kèm `pnpm --filter @freecord/web dev:css` để Tailwind watch), `pnpm run dev:website` (landing website tĩnh), `pnpm --filter @freecord/web build:css` (sinh `apps/web/src/tailwind.css`), `pnpm --filter @freecord/web build` (Tailwind CSS + `vite build`), `pnpm run contract:build`, `pnpm run contract:test` (`cargo test --workspace`), `pnpm run build:wasm`, `pnpm run build:web` (build container SPA rồi nội tuyến `apps/website/index.html`), `bash tools/scripts/setup-linux.sh`. Contract WASM được build với Rust ghim trong `rust-toolchain.toml` (1.101.0) và remap đường dẫn trong `tools/scripts/contract.sh` để artifact/contract ID giữ nguyên; đổi toolchain hoặc cờ build có thể làm đổi hash WASM và key scope.
 
 Test cần Freenet trong PATH hoặc `.bin`; nếu thiếu chạy `bash tools/scripts/setup-linux.sh` (kiểm SHA-256, không tự tải bản khác). Browser test chạy trên peer local, tự tạo và xóa thư mục tạm. Có thể đặt `CHROMIUM` thành đường dẫn trình duyệt tương thích. Không chạy test trên dữ liệu người dùng. Test mạng khởi tạo hai peer cô lập trên loopback, có thể chậm do không có bản ghi trỏ đến thế hệ hợp đồng công cộng.
 

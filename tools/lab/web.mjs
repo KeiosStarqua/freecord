@@ -1,15 +1,88 @@
-import {build} from 'esbuild'
-import {readFile,writeFile,mkdir} from 'node:fs/promises'
+import {spawn} from 'node:child_process'
+import {readFileSync} from 'node:fs'
+import {mkdir, readFile, writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
-import {join} from 'node:path'
-const root=fileURLToPath(new URL('../..',import.meta.url))
-const web=join(root,'apps','web')
-const load=n=>readFile(join(web,n),'utf8')
-const svg=async n=>'data:image/svg+xml;base64,'+Buffer.from(await load('public/'+n+'.svg')).toString('base64')
-const art=await svg('field'),logo=await svg('logo')
-const css=((await load('src/tokens.css'))+'\n'+(await load('src/tailwind.css'))+'\n'+(await load('src/ui.css'))).replaceAll('/field.svg',art)
-const script=(await build({stdin:{contents:"import './packages/transport/src/browser.mjs';import './apps/web/src/main.mjs';",resolveDir:root},bundle:true,format:'esm',platform:'browser',target:'es2022',loader:{'.wasm':'binary'},external:['ws'],minify:true,write:false,legalComments:'inline'})).outputFiles[0].text
-const html=(await load('index.html')).replace(/<link rel="manifest".+?>/,'').replace(/(?:<link rel="stylesheet".+?>\s*)+/,()=>'<style>'+css+'</style>').replaceAll('/logo.svg',logo).replace(/<script type="module".+?><\/script>/,()=>'<script type="module">'+script.replaceAll('/field.svg',art).replaceAll('/logo.svg',logo).replace(/<\/script/gi,'<\\/script')+'</script>')
-await mkdir(join(root,'apps','website'),{recursive:true})
-await writeFile(join(root,'apps','website','index.html'),html)
-console.log('Static container ready',html.length,'characters')
+import {join, resolve, sep} from 'node:path'
+
+const root = fileURLToPath(new URL('../..', import.meta.url))
+const web = join(root, 'apps', 'web')
+const client = join(web, 'dist-container', 'client')
+const website = join(root, 'apps', 'website')
+
+const run = (cmd, args, opts) => new Promise((done, fail) => {
+  const child = spawn(cmd, args, {stdio: 'inherit', ...opts})
+  child.on('error', fail)
+  child.on('exit', code => code === 0 ? done() : fail(new Error(`${cmd} ${args.join(' ')} exited with ${code}`)))
+})
+
+// build:css then vite build; FREECORD_CONTAINER=1 makes vite emit the SPA shell to dist-container/client
+await run('pnpm', ['--filter', '@freecord/web', 'build'], {cwd: root, env: {...process.env, FREECORD_CONTAINER: '1'}})
+
+let html
+try {
+  html = await readFile(join(client, '_shell.html'), 'utf8')
+} catch {
+  throw new Error(`Missing ${join(client, '_shell.html')}; the container build did not emit the SPA shell`)
+}
+
+const asset = href => {
+  const path = resolve(client, href.replace(/^\/+/, '').split(/[?#]/)[0])
+  if (!path.startsWith(client + sep)) throw new Error(`Asset escapes build output: ${href}`)
+  return readFileSync(path, 'utf8')
+}
+
+const attr = (tag, name) => {
+  const match = tag.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))
+  return match && (match[1] ?? match[2] ?? match[3])
+}
+const rels = tag => (attr(tag, 'rel') ?? '').toLowerCase().split(/\s+/)
+
+let styles = 0
+html = html.replace(/<link\b[^>]*>/gi, tag => {
+  const rel = rels(tag)
+  if (rel.includes('manifest') || rel.includes('modulepreload')) return ''
+  if (!rel.includes('stylesheet')) return tag
+  const href = attr(tag, 'href')
+  if (!href || !href.startsWith('/assets/')) throw new Error(`Unexpected stylesheet link: ${tag}`)
+  styles++
+  return `<style>${asset(href).replace(/<\/style/gi, '<\\/style')}</style>`
+})
+if (!styles) {
+  const css = (
+    await Promise.all(
+      ['tokens.css', 'tailwind.css', 'ui.css'].map(name => readFile(join(web, 'src', name), 'utf8')),
+    )
+  ).join('\n')
+  html = html.replace(/<\/head>/i, `<style>${css.replace(/<\/style/gi, '<\\/style')}</style></head>`)
+}
+
+html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs, body) => {
+  const src = attr(attrs, 'src')
+  if (!src) {
+    if (/data-tsr-stream-part/.test(attrs)) {
+      return `<script${attrs}>${body
+        .replace(/preloads:(\$R\[\d+\])=\["[^"]*"\]/g, 'preloads:$1=[]')
+        .replace(/scripts:(\$R\[\d+\])=\[\$R\[\d+\]=\{attrs:\$R\[\d+\]=\{[^}]*\}\}\]/g, 'scripts:$1=[]')
+        .replaceAll('</script', '<\\/script')}</script>`
+    }
+    return tag
+  }
+  if (!src.startsWith('/assets/')) throw new Error(`Unexpected external script: ${tag}`)
+  return `<script type="module">${asset(src).replace(/<\/script/gi, '<\\/script')}</script>`
+})
+
+const svg = async name => 'data:image/svg+xml;base64,' + (await readFile(join(client, `${name}.svg`))).toString('base64')
+const field = await svg('field')
+const logo = await svg('logo')
+html = html.replaceAll('/field.svg', field).replaceAll('/logo.svg', logo)
+
+if (/<link\b[^>]*\brel\s*=\s*["']?stylesheet/i.test(html)
+  || /<script\b[^>]*\bsrc\s*=/i.test(html)
+  || /\/assets\/[A-Za-z0-9_.-]+\.(?:js|css|wasm)/.test(html)
+  || /\b(?:src|href)\s*=\s*["']?\/(?:assets\/|[^"'>\s]*\.(?:js|css|wasm))/i.test(html)) {
+  throw new Error('External asset reference remains in container HTML')
+}
+
+await mkdir(website, {recursive: true})
+await writeFile(join(website, 'index.html'), html)
+console.log('Static container ready', html.length, 'characters')

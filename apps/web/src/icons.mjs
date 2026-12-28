@@ -1,5 +1,5 @@
 // Selected Lucide icons. See docs/LUCIDE-LICENSE.
-const paths = {
+export const paths = {
   Hash: '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
   Settings:
     '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
@@ -294,11 +294,12 @@ const paths = {
   ChartNoAxesColumn: '<path d="M5 21v-6"/><path d="M12 21V3"/><path d="M19 21V9"/>',
   RotateCw: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
 };
+export const iconPath = (n) => paths[n] || paths.CircleHelp;
 export const I = (n, s = 18) =>
   '<svg aria-hidden="true" width="' +
   s +
   '" height="' +
   s +
   '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' +
-  (paths[n] || paths.CircleHelp) +
+  iconPath(n) +
   '</svg>';

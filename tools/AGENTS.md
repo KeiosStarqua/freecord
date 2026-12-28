@@ -6,11 +6,11 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 
 ## Ownership
 
-- `dev-server/server.mjs`: HTTP loopback app, session token, kiểm tra origin/host, route tĩnh cố định ánh xạ `apps/web/src` (`.mjs`/`.css`) và `apps/web/public` (`.svg`/`.webmanifest`), snapshot có ETag; `/vault.mjs` được esbuild bundle tại chỗ để UI loopback dùng được dependency BIP-39/Noble; export `serve` cho lab/test.
+- `dev-server/server.mjs`: HTTP loopback app; tự build `@freecord/web` khi stale, nạp `dist/server/server.js` (Start server entry) và truyền `{client, token, profile, mode, ice, label}` của từng server qua Start request context `{context:{freecord}}`; phục vụ `dist/client/_shell.html` cho đường SPA và asset `dist/client/*`, forward `/api`, `/session`, `/changes`; giữ CSP chặt (có sha256 hash bootstrap script của shell), guard Host/Origin/Sec-Fetch-Site, SSE và ETag. Export `serve({client, port, mode, ice, label})` cho lab/test; env standalone (`PORT`, `FREENET_PORT`, `FREECORD_HOME`, `FREECORD_ICE`) giữ nguyên.
 - `lab/peer.mjs`: spawn `freenet local` ở cổng chỉ định với các thư mục config/data/log 0700 trong home truyền vào.
 - `lab/lab.mjs`, `lab/seed.mjs`: lab nhiều profile (Kai, Mira...) dùng `Client` + `seed` dữ liệu mẫu; lab dùng peer local và STUN loopback.
 - `lab/loopback.mjs`: STUN binding responder chỉ IPv4 loopback cho test/lab.
-- `lab/web.mjs`: bundle `packages/transport/src/browser.mjs` + `apps/web/` bằng esbuild thành `apps/website/index.html` một file inline (wasm base64, CSS/JS inline; CSS gồm `tokens.css` + `tailwind.css` + `ui.css` theo thứ tự).
+- `lab/web.mjs`: build container SPA TanStack Start (`FREECORD_CONTAINER=1 pnpm --filter @freecord/web build`) thành `apps/website/index.html` một file inline (CSS/JS inline, wasm inline, `/logo.svg` và `/field.svg` thành data URI).
 - `lab/landscape.mjs`: sinh minh họa vector mẫu vào `apps/web/public/field.svg`.
 - `scripts/contract.sh`: build Rust contract `wasm32-unknown-unknown` từ workspace và copy ra `packages/contract-artifacts/dist/freecord.wasm`, kiểm export `update_state`.
 - `scripts/setup-linux.sh`: tải `freenet` và `fdev` 1.0.0 từ GitHub, kiểm SHA-256, cài vào `.bin/` ở root repo (không sudo, không cài service).
@@ -21,8 +21,8 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 - `setup-linux.sh` chỉ cho Linux x86-64; không đổi hash để "cho chạy", không tự tải bản khác.
 - Lab chỉ bind loopback; cổng qua `LAB_PORT`, `LAB_PEER_PORT`; dữ liệu lab trong `LAB_HOME` tách khỏi hồ sơ người dùng.
 - Mọi script chạy với `process.umask(0o077)` khi ghi hồ sơ/khóa; không in khóa hay invite ra log.
-- `lab/web.mjs` giữ `apps/website/index.html` tự chứa: inline script/style/wasm, chặn `</script` trong payload; dùng đường dẫn từ `import.meta.url`, không phụ thuộc cwd.
-- `dev-server/server.mjs` giữ CSP chặt và chỉ bind `127.0.0.1`; route tĩnh không cho path traversal.
+- `lab/web.mjs` giữ `apps/website/index.html` tự chứa: inline script/style/wasm, chặn `</script` trong payload; dùng đường dẫn từ `import.meta.url`, không phụ thuộc cwd. `apps/website/index.html` vẫn là output sinh tự động được commit.
+- `dev-server/server.mjs` giữ CSP chặt và chỉ bind `127.0.0.1`; phục vụ asset từ `dist/client` không cho path traversal.
 
 ## Work Guidance
 

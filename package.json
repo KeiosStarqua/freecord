@@ -45,7 +45,6 @@
     "@freecord/sdk": "workspace:*",
     "@freecord/transport": "workspace:*",
     "@freecord/web": "workspace:*",
-    "esbuild": "0.28.2",
     "playwright": "1.62.1",
     "turbo": "^2.11.17"
   }

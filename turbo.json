@@ -33,20 +33,21 @@
     },
     "@freecord/web#build": {
       "outputs": [
+        "dist/**",
+        "dist-container/**",
         "src/tailwind.css"
       ]
     },
     "@freecord/website#build": {
       "dependsOn": [
         "^build",
+        "@freecord/web#build",
         "@freecord/contract-artifacts#build"
       ],
       "inputs": [
         "package.json",
         "$TURBO_ROOT$/apps/web/**",
-        "$TURBO_ROOT$/packages/transport/src/**",
-        "$TURBO_ROOT$/packages/crypto/src/**",
-        "$TURBO_ROOT$/packages/contract-artifacts/dist/**",
+        "$TURBO_ROOT$/packages/**",
         "$TURBO_ROOT$/tools/lab/web.mjs",
         "$TURBO_ROOT$/crates/**",
         "$TURBO_ROOT$/Cargo.toml",
