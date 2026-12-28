@@ -8,6 +8,7 @@ Package `@freecord/ui` chứa component React dùng lại trong monorepo: bộ s
 
 - `src/components/*.tsx`: shadcn/ui components (Radix variants; riêng `combobox.tsx` dùng `@base-ui/react`), import `cn` từ package `cn`.
 - `src/components/arc/**`: component/block free của Arc (folder `arc/<name>/` với `.tsx` + `.module.css`), `arc/foundation.css` và `arc/motion-tokens.ts`.
+- `src/freecord/`: component trình bày thuần của Freecord (props, không import app): `primitives.tsx` (Icon, IconButton, ActionButton, Empty, các field form, SecretField/SecretWords), `avatar*.tsx`, `icons.ts`, và các vùng `shell.tsx`, `chat.tsx`, `panel.tsx`, `friends.tsx`, `voice-stage.tsx`. Giữ `data-act`/`data-id` và class legacy để controller của `apps/web` bắt click; `apps/web/src/app/regions|dialogs` là connector nối dữ liệu.
 - `src/styles/theme.css`: cầu nối theme — map màu semantic của shadcn và token `--*` của Arc sang biến `@freecord/design-tokens`; là nguồn duy nhất cần sửa khi map thêm token.
 - `src/styles/globals.css`: entry CSS đầy đủ cho app dùng riêng package (Tailwind + `tw-animate-css` + `shadcn/tailwind.css` + design tokens + `theme.css` + `arc/foundation.css`).
 - `src/lib/`: `utils.ts` re-export `cn`; helper `highlighter.tsx` cho code block. `src/hooks/`: hook dùng bởi component.

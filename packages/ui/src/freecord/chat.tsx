@@ -1,0 +1,235 @@
+import type { CSSProperties, ReactNode } from 'react'
+import { Avatar } from './avatar'
+import { ActionButton, Empty, Icon, IconButton } from './primitives'
+
+/** Pre-escaped rich text produced by the app's `rich()` grammar (the only allowed HTML injection point). */
+export function RichText({ html, className }: { html: string; className?: string }) {
+  return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+export type ChatFile = { url: string; name: string }
+
+export function Media({
+  id,
+  art,
+  file,
+  unavailable = false,
+}: {
+  id: string
+  art?: boolean
+  file?: ChatFile | null
+  unavailable?: boolean
+}) {
+  if (art)
+    return (
+      <button data-act="preview" data-id={id} className="picture">
+        <img src="/field.svg" alt="Dusk across a violet mountain lake" />
+      </button>
+    )
+  if (!file)
+    return unavailable ? <small>Attachment unavailable · part of this file has left room history</small> : null
+  if (file.url.startsWith('data:image/'))
+    return (
+      <button data-act="preview" data-id={id} className="picture">
+        <img src={file.url} alt={file.name} />
+      </button>
+    )
+  if (file.url.startsWith('data:audio/')) return <audio controls preload="metadata" src={file.url} />
+  return (
+    <a href={file.url} className="file" download={file.name}>
+      <Icon name="File" size={22} />
+      {file.name}
+      <Icon name="Download" />
+    </a>
+  )
+}
+
+export type PollData = {
+  event?: string | number | null
+  options?: string[] | null
+  deadline?: string | number | null
+  counts?: number[]
+  total?: number
+  chosen?: number | null
+}
+
+export function Poll({ id, event, options, deadline, counts = [], total = 0, chosen = null }: PollData & { id: string }) {
+  if (!options) return null
+  const expired = !!deadline && Number(deadline) < Date.now()
+  return (
+    <div className="poll">
+      {event ? (
+        <div className="row">
+          <Icon name="Calendar" />
+          {new Date(event).toLocaleString()}
+        </div>
+      ) : null}
+      {options.map((o, i) => (
+        <button
+          key={i}
+          className={chosen === i ? 'voted' : ''}
+          data-act="vote"
+          data-id={id}
+          data-option={i}
+          disabled={expired}
+          style={{ '--share': `${(100 * (counts[i] ?? 0)) / (total || 1)}%` } as CSSProperties}
+        >
+          <span>{o}</span>
+          <b>{counts[i] ?? 0}</b>
+        </button>
+      ))}
+      <small>
+        {total} votes {expired ? ' · Closed' : deadline ? ' · Closes ' + new Date(deadline).toLocaleString() : ''}
+      </small>
+    </div>
+  )
+}
+
+export type ChatQuote = { id: string; author: string; text: string }
+export type ChatReaction = { emoji: string; count: number | string; mine: boolean }
+
+export function ChatBubble({
+  id,
+  pinned,
+  quote,
+  authorKey,
+  authorName,
+  authorHue,
+  authorIndex,
+  isOwner,
+  timestampTitle,
+  timestampLabel,
+  edited,
+  saved,
+  contentHtml,
+  media,
+  poll,
+  invite,
+  reactions,
+  thread,
+  dm,
+}: {
+  id: string
+  pinned: boolean
+  quote?: ChatQuote | null
+  authorKey: string
+  authorName: string
+  authorHue: string
+  authorIndex: number
+  isOwner: boolean
+  timestampTitle: string
+  timestampLabel: string
+  edited: boolean
+  saved: boolean
+  contentHtml: string
+  media: { art?: boolean; file?: ChatFile | null; unavailable?: boolean }
+  poll?: PollData
+  invite: boolean
+  reactions?: ChatReaction[]
+  thread?: { label: string }
+  dm: boolean
+}) {
+  return (
+    <article id={`p${id}`} className={`post ${pinned ? 'pinned' : ''}`}>
+      {quote ? (
+        <button data-act="jump" data-id={quote.id} className="quote">
+          <Icon name="Reply" size={13} />
+          <b>{quote.author}</b> {quote.text}
+        </button>
+      ) : null}
+      <div className="body">
+        <Avatar id={authorKey} name={authorName} index={authorIndex} />
+        <div className="bodytext">
+          <div className="by">
+            <button data-act="person" data-id={authorKey} style={{ color: authorHue }}>
+              {authorName}
+            </button>
+            {isOwner ? <Icon name="Crown" size={14} /> : null}
+            <time title={timestampTitle}>{timestampLabel}</time>
+            {edited ? <small>edited</small> : null}
+            {pinned ? <Icon name="Pin" size={13} /> : null}
+            {saved ? <Icon name="Bookmark" size={14} /> : null}
+          </div>
+          <RichText className="content" html={contentHtml} />
+          <Media id={id} {...media} />
+          {poll ? <Poll id={id} {...poll} /> : null}
+          {invite ? <ActionButton act="accept-dm" label="Accept invitation" icon="UserPlus" id={id} /> : null}
+          {reactions && reactions.length ? (
+            <div className="reactions">
+              {reactions.map((r) => (
+                <button
+                  key={r.emoji}
+                  data-act="react"
+                  data-id={id}
+                  data-emoji={r.emoji}
+                  className={`reaction ${r.mine ? 'mine' : ''}`}
+                >
+                  {r.emoji} <span>{r.count}</span>
+                </button>
+              ))}
+              <IconButton act="react-picker" icon="SmilePlus" label="Add reaction" id={id} size={15} />
+            </div>
+          ) : null}
+          {thread ? <ActionButton act="thread" label={thread.label} icon="MessagesSquare" id={id} className="thread" /> : null}
+        </div>
+      </div>
+      <div className="tools">
+        {!dm ? (
+          <>
+            <IconButton act="react-picker" icon="SmilePlus" label="React" id={id} />
+            <IconButton act="reply" icon="Reply" label="Reply" id={id} />
+            <IconButton act="thread" icon="MessagesSquare" label="Thread" id={id} />
+          </>
+        ) : null}
+        <IconButton act="post-menu" icon="Ellipsis" label="Message actions" id={id} />
+      </div>
+    </article>
+  )
+}
+
+export function ChatDate({ children }: { children: ReactNode }) {
+  return (
+    <div className="date">
+      <span>{children}</span>
+    </div>
+  )
+}
+
+export function ChatRibbon({ channelName }: { channelName: string }) {
+  return (
+    <div className="ribbon">
+      <ActionButton act="back" label={`Back to ${channelName}`} icon="ArrowLeft" /> Thread
+    </div>
+  )
+}
+
+export function ChatJoin({
+  icon,
+  name,
+  action,
+}: {
+  icon: string
+  name: string
+  action: { act: string; label: string; icon: string; id: string; className: string }
+}) {
+  return (
+    <div className="join">
+      <Icon name={icon} size={26} />
+      <h3>{name}</h3>
+      <ActionButton act={action.act} label={action.label} icon={action.icon} id={action.id} className={action.className} />
+    </div>
+  )
+}
+
+export function ChatEmpty({ icon, name, topic }: { icon: string; name: string; topic: string }) {
+  return <Empty icon={icon} head={`Welcome to ${name}`} info={topic} />
+}
+
+/** Composer context row above the draft box (reply/edit/attachment states). */
+export function ContextBar({ text, cancel }: { text: string; cancel?: boolean }) {
+  return (
+    <div className="row">
+      {text} {cancel ? <IconButton act="cancel" icon="X" label="Cancel" /> : null}
+    </div>
+  )
+}
