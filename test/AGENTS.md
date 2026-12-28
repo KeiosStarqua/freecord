@@ -11,7 +11,7 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 - `integration.mjs`: HTTP server/token/origin, bot, webhook, peer local.
 - `network.mjs`: hai peer `freenet local` cô lập nối nhau qua loopback, kiểm tạo phòng/mời/tin.
 - `browser.mjs`: Playwright + Chromium + peer cục bộ + STUN loopback cho luồng UI, file, voice.
-- `container.mjs`: kiểm `website/index.html` đã publish trên Freenet website bằng Chromium hai trang, gồm tự khôi phục danh tính sau reload và khôi phục vault mã hóa ở trang mới.
+- `container.mjs`: kiểm `website/index.html` đã publish trên Freenet website bằng Chromium hai trang, gồm vault danh tính mã hóa trong contract qua reload (chỉ salt trong hash) và khôi phục vault mã hóa ở trang mới.
 
 ## Local Contracts
 

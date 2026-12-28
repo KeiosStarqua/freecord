@@ -23,7 +23,7 @@ Chứa ứng dụng web loopback: chiếu trạng thái từ snapshot contract, 
 - UI tiếng Anh, không inline script, không tài nguyên ngoài (CSP của `server.mjs`); route tĩnh cố định `/[A-Za-z0-9_-]+\.(mjs|css|html|svg|webp|webmanifest)`.
 - Liên kết mời local là `location.origin + '/?invitation=' + encodeURIComponent(code)`; trong website container (`location.pathname` khớp `/v1/contract/web/<key>/`) là `https://freenet.org/open#<key>/?invitation=...` để `/open` giữ link local-only. `readInviteUrl` đọc `?invitation=` (và `#invite=` cũ), chỉ xóa đúng tham số `invitation` khỏi URL (giữ `__sandbox=1`), kiểm tra `FC2.`/độ dài rồi mở hộp thoại Join điền sẵn mã.
 - Mỗi lần `accept` phải sinh `seed`/khóa thành viên mới phía người nhận; mã mời chỉ chứa voucher chứ không chứa khóa riêng của thành viên (tránh lỗi chia sẻ danh tính kiểu River #1308).
-- Trong website container (`native`), `src/browser.mjs` lưu danh tính vào top-level URL fragment `#vault=` qua `postMessage` hash của shell vì iframe sandbox không có localStorage; tải lại trang phải tự khôi phục rooms. Giới hạn hash 8192 ký tự; vẫn cần xuất vault mã hóa khi đổi máy hoặc vượt giới hạn.
+- Trong website container (`native`), khóa riêng được mã hóa bằng passphrase và lưu trong contract Freenet riêng; fragment `#vault=` chỉ giữ salt công khai để tìm contract. Reload mở hộp thoại Unlock identity; nhập đúng passphrase mới khôi phục rooms. Vẫn giữ xuất/nhập vault mã hóa để chuyển máy.
 - Mọi chỗ render nội dung người dùng phải qua `esc`/`rich` của `view.mjs`.
 - Tuân thủ Apple HIG khi thêm/sửa màn hình; icon mới giữ Lucide cho tới khi có yêu cầu chuyển Phosphor.
 

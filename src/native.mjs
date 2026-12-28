@@ -46,7 +46,53 @@ export class Native {
  call(op,p={}){
    const task=this.tail.then(()=>this.dispatch(op,p));this.tail=task.catch(()=>{});return task
  }
- persist(){this.storage.save(this.users)}
+ persist(){this.storage.save(this.users);if(this.vaultCtx)this.vaultSave()}
+ vaultSalt=''
+ async vaultKeys(pass,salt){
+   check(typeof pass==='string'&&pass.length>=12,'Use at least 12 characters for the identity passphrase.')
+   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveBits'])
+   const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:raw(salt),iterations:600000,hash:'SHA-256'},base,512))
+   return {seed:b64(bits.subarray(0,32)),key:b64(bits.subarray(32))}
+ }
+ async vaultContext(pass,salt){
+   const {seed,key}=await this.vaultKeys(pass,salt)
+   const owner=pub(seed),s=scope(owner,'audit'),p=policy(seed,s,{write:[]})
+   return {pass,salt,seed,key,owner,s,p,rev:0}
+ }
+ async vaultRow(ctx){
+   const box=encrypt(ctx.key,this.users,[ctx.owner,ctx.salt,'vault'])
+   check(box.length<=100000,'Identity vault is too large for this contract')
+   ctx.rev=Math.max(now(),ctx.rev+1)
+   return row({seed:ctx.seed},ctx.s,ctx.p,'audit','vault',box,ctx.rev,ctx.rev)
+ }
+ async openVault(pass,salt){
+   const ctx=await this.vaultContext(pass,salt)
+   let doc
+   try{doc=await this.read(ctx.s,true)}catch{throw Error('No identity vault found for this passphrase.')}
+   const entry=doc.rows.filter(r=>r.who===ctx.owner&&r.id==='vault'&&r.op==='audit').sort((a,b)=>b.rev-a.rev)[0]
+   check(entry&&doc.p.sig===ctx.p.sig&&entry.policy===doc.p.sig,'No identity vault found for this passphrase.')
+   let users
+   try{users=decrypt(ctx.key,entry.data,[ctx.owner,ctx.salt,'vault'])}catch{throw Error('Wrong identity passphrase.')}
+   check(users&&typeof users==='object'&&!Array.isArray(users),'Invalid identity vault')
+   ctx.rev=entry.rev;this.vaultCtx=ctx;this.vaultSalt=salt;this.users=users
+   return users
+ }
+ async createVault(pass,salt=b64(crypto.getRandomValues(new Uint8Array(16)))){
+   const ctx=await this.vaultContext(pass,salt)
+   const r=await this.vaultRow(ctx)
+   await this.net.create(ctx.s,{p:ctx.p,rows:[r]})
+   this.vaultCtx=ctx;this.vaultSalt=salt;this.onVaultSalt?.(salt)
+   return salt
+ }
+ vaultSave(){
+   const ctx=this.vaultCtx
+   this.vaultTail=(this.vaultTail||Promise.resolve()).then(async()=>{
+     if(this.vaultCtx!==ctx)return
+     const r=await this.vaultRow(ctx)
+     await this.update(ctx.s,{p:ctx.p,rows:[r]})
+   }).catch(e=>{this.vaultError=e})
+   return this.vaultTail
+ }
  rooms(){return Object.entries(this.users).map(([owner_key,u])=>({owner_key,name:u.name,contract_key:this.net.describe(scope(owner_key,'guild')).id,self_member_id:pub(u.seed)}))}
  async read(s,force=false){
    const {id}=this.net.describe(s),cached=this.cache.get(id)

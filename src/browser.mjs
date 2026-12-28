@@ -1,30 +1,18 @@
 // In a Freenet website, the shell proxies this socket to the serving peer.
-// Its opaque iframe has no persistent Web Storage, so persist the identity in
-// the top-level URL fragment through the shell's hash bridge instead.
+// Its opaque iframe has no persistent Web Storage; the shell only keeps a URL
+// fragment, so the fragment holds the public salt of an encrypted identity
+// vault stored in a Freenet contract.
 import wasm from '../app/freecord.wasm'
 import {Native} from './native.mjs'
 const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/v1/contract/command'
-const PREFIX='#vault='
-const text=s=>String.fromCharCode(...s)
-const bytesToB64=a=>btoa(text(a)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
-const b64ToBytes=s=>{
-  const bin=atob(s.replaceAll('-','+').replaceAll('_','/'))
-  return Uint8Array.from(bin,c=>c.charCodeAt(0))
-}
 let data={}
-try{
-  if(location.hash.startsWith(PREFIX)){
-    const raw=location.hash.slice(PREFIX.length)
-    const out=JSON.parse(new TextDecoder().decode(b64ToBytes(raw)))
-    if(out&&typeof out==='object'&&!Array.isArray(out))data=out
-  }
-}catch{}
-const client=new Native({wasm,url,store:{load:()=>data,save:v=>{
-  data=v
+const client=new Native({wasm,url,store:{load:()=>data,save:v=>{data=v}}})
+const match=location.hash.match(/^#vault=([A-Za-z0-9_-]{16,64})$/)
+client.vaultSalt=match?match[1]:''
+client.onVaultSalt=salt=>{
+  client.vaultSalt=salt
   try{
-    const hash=PREFIX+bytesToB64(new TextEncoder().encode(JSON.stringify(v)))
-    if(hash.length>8192)return
-    if(window.parent!==window)window.parent.postMessage({__freenet_shell__:true,type:'hash',hash},'*')
+    if(window.parent!==window)window.parent.postMessage({__freenet_shell__:true,type:'hash',hash:'#vault='+salt},'*')
   }catch{}
-}}})
+}
 globalThis.freecordClient=client
