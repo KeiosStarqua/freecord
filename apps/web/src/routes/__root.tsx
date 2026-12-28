@@ -1,8 +1,9 @@
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import tokensCss from '@freecord/design-tokens/css?url'
 import tailwindCss from '../tailwind.css?url'
 import uiCss from '../ui.css?url'
+import { FreecordApp } from '../app/App'
 
 declare const __FREECORD_CONTAINER__: boolean
 const container = typeof __FREECORD_CONTAINER__ !== 'undefined' && __FREECORD_CONTAINER__
@@ -28,7 +29,17 @@ export const Route = createRootRoute({
     ],
   }),
   shellComponent: RootDocument,
+  component: RootApp,
 })
+
+function RootApp() {
+  return (
+    <>
+      <Outlet />
+      <FreecordApp />
+    </>
+  )
+}
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (

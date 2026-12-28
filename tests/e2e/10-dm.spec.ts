@@ -3,6 +3,7 @@ import { spec, assert, click } from './harness.ts';
 async function openHome(page) {
   await click(page, 'home', '#rail');
   await page.locator('#dm-search').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/dm');
 }
 
 async function addFriendTab(page) {
@@ -92,6 +93,10 @@ await spec('global home friends and dm', async (lab) => {
   await miraRow.click();
   await kai.locator('#g-conversation').getByText('Private from Friends').waitFor();
   assert.match(await kai.locator('#top h2').innerText(), /Mira/);
+  assert.equal(new URL(kai.url()).pathname, '/dm/' + miraId);
+  await kai.reload();
+  await kai.locator('#g-conversation').getByText('Private from Friends').waitFor({ timeout: 15000 });
+  assert.equal(new URL(kai.url()).pathname, '/dm/' + miraId);
   await kai.locator('#g-draft').fill('Reply from Home');
   await kai.locator('#g-draft').press('Enter');
   await mira.locator('#g-conversation').getByText('Reply from Home').waitFor({ timeout: 15000 });

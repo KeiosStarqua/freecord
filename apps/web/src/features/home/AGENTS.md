@@ -2,7 +2,7 @@
 
 ## Purpose
 
-UI Home toàn cục giống Discord, mở từ logo Freecord trên rail và không phụ thuộc phòng hay snapshot phòng: danh sách DM có tìm kiếm, Friends (Online/All/Pending/Add Friend), tra User ID, hồ sơ toàn cục và hội thoại chỉ văn bản.
+UI Home toàn cục giống Discord ở route `/dm` (Friends) và `/dm/$peer` (hội thoại DM), mở từ logo Freecord trên rail hoặc Message của thành viên, không phụ thuộc phòng hay snapshot phòng: danh sách DM có tìm kiếm, Friends (Online/All/Pending/Add Friend), tra User ID, hồ sơ toàn cục và hội thoại chỉ văn bản. Reload giữ nguyên route; nút room/community đưa về `/`.
 
 ## Ownership
 

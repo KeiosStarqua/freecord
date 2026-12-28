@@ -105,6 +105,7 @@ type KeyLike = {
   preventDefault(): void
 }
 type PasteLike = { clipboardData?: { files?: FileList | null } | null; preventDefault(): void }
+export type AppRoute = { home: boolean; peer: string }
 
 export class FreecordController {
   version = 0
@@ -133,6 +134,8 @@ export class FreecordController {
   friendSearch = ''
   dmQuery = ''
   home = false
+  route: AppRoute = { home: false, peer: '' }
+  navigateTo: ((route: AppRoute) => void) | null = null
   g: HomeView | null = null
   gEtag = ''
   gLoading = false
@@ -513,7 +516,7 @@ export class FreecordController {
     this.emit()
   }
   // strict: rethrow after resetting the screen so a calling dialog can show the error inline.
-  async boot(to?: string, strict = false): Promise<void> {
+  async boot(to?: string, strict = false, keepHome = false): Promise<void> {
     if (!this.m) this.loading('Connecting to your Freenet peer…')
     try {
       this.rooms = await this.api('rooms')
@@ -533,11 +536,23 @@ export class FreecordController {
         this.m = null
         this.etag = ''
         this.home = true
-        this.gPeer = ''
+        if (!this.route.home) this.gPeer = ''
         this.draftValue = ''
         this.screen = null
         this.splash = false
         this.showSide = false
+        this.goRoute({ home: true, peer: this.gPeer })
+        this.titleState()
+        this.emit()
+        await this.refreshGlobal(true)
+        return
+      }
+      if (keepHome) {
+        this.home = true
+        this.splash = false
+        this.screen = null
+        this.showSide = false
+        this.showPeople = false
         this.titleState()
         this.emit()
         await this.refreshGlobal(true)
@@ -550,6 +565,8 @@ export class FreecordController {
       if (target !== this.room || !this.m) {
         if (this.voice?.sid) await this.voice.leave(this.rooms.some((r: any) => r.owner_key === this.room))
         this.home = false
+        this.gPeer = ''
+        this.goRoute({ home: false, peer: '' })
         this.room = target
         this.etag = ''
         this.set('last', this.room)
@@ -562,6 +579,8 @@ export class FreecordController {
         await this.refresh(true)
       } else {
         this.home = false
+        this.gPeer = ''
+        this.goRoute({ home: false, peer: '' })
         await this.refresh(true)
       }
     } catch (e: any) {
@@ -676,7 +695,36 @@ export class FreecordController {
     })()
     await this.gRefreshing
   }
-  openHome(peer = ''): void {
+  private goRoute(target: AppRoute): void {
+    const same = this.route.home === target.home && this.route.peer === target.peer
+    this.route = target
+    if (!same) this.navigateTo?.(target)
+  }
+  applyRoute(target: AppRoute): void {
+    if (target.home === this.route.home && target.peer === this.route.peer) return
+    this.route = target
+    if (!this.initialized) {
+      this.home = target.home
+      this.gPeer = target.peer
+      return
+    }
+    const wasHome = this.home
+    if (target.home) {
+      this.openHome(target.peer, false)
+      return
+    }
+    if (wasHome) {
+      this.home = false
+      this.gPeer = ''
+      this.showSide = false
+      this.showPeople = false
+      if (this.m) {
+        this.titleState()
+        this.update()
+      } else this.boot().catch((e: any) => this.error(e))
+    }
+  }
+  openHome(peer = '', sync = true): void {
     if (this.record) {
       this.record.cancelled = true
       this.record.stop()
@@ -686,6 +734,7 @@ export class FreecordController {
     this.showSide = false
     this.showPeople = false
     this.gPeer = peer
+    if (sync) this.goRoute({ home: true, peer })
     this.gActionError = ''
     this.gDraft = peer && this.gDrafts[peer] ? this.gDrafts[peer] : ''
     if (peer && !document.hidden) this.markRead(peer)
@@ -1521,7 +1570,7 @@ export class FreecordController {
         },
         'Look up',
       )
-    if (op === 'reload') return this.boot()
+    if (op === 'reload') return this.boot(undefined, false, this.route.home)
     if (op === 'add-room')
       return this.dialog('Add community', addCommunityForm())
     if (op === 'new' || op === 'join') {
@@ -1567,34 +1616,22 @@ export class FreecordController {
     if (op === 'room') {
       this.showSide = false
       this.home = false
+      this.gPeer = ''
+      this.goRoute({ home: false, peer: '' })
       if (id === this.room && this.m) return this.selectDest('general')
       return this.boot(id)
     }
     if (op === 'home') return this.openHome('')
     if (op === 'g-open') return this.openHome(id)
-    if (op === 'g-friends') {
-      this.home = true
-      this.gPeer = ''
-      this.gDraft = ''
-      this.titleState()
-      this.emit()
-      if (!this.g && !this.gLoading) this.refreshGlobal(true).catch(() => {})
-      return
-    }
+    if (op === 'g-friends') return this.openHome('')
     if (op === 'g-add') {
-      this.home = true
-      this.gPeer = ''
       this.friendTab = 'add'
-      this.update()
-      return
+      return this.openHome('')
     }
     if (op === 'friend-tab') {
       if (['online', 'all', 'pending', 'add'].includes(id)) {
-        this.home = true
         this.friendTab = id as HomeTab
-        this.gPeer = ''
-        this.gDraft = ''
-        this.update()
+        return this.openHome('')
       }
       return
     }
@@ -2230,7 +2267,7 @@ export class FreecordController {
       }
     }
     this.pendingInvite = this.readInviteUrl()
-    await this.boot()
+    await this.boot(undefined, false, this.route.home)
     // Ensure this user's global mailbox/identity exists even if Home is never opened (others may DM them).
     this.api('g-init', {}).catch(() => {})
     if (vaultError) this.error(vaultError)

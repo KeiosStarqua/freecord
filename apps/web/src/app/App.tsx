@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 import { Icon } from '../shared/Icon.tsx'
 import { ControllerContext } from '../shared/controller-context.tsx'
 import { Modal } from '../features/modal/Modal.tsx'
@@ -33,8 +34,26 @@ function UpgradeBanner({ controller }: { controller: FreecordController }) {
   )
 }
 
+function parseRoute(pathname: string): { home: boolean; peer: string } {
+  const match = pathname.match(/^\/dm(?:\/([^/]+))?\/?$/)
+  if (!match) return { home: false, peer: '' }
+  let peer = match[1] || ''
+  try {
+    peer = decodeURIComponent(peer)
+  } catch {}
+  return { home: true, peer }
+}
+
 export function FreecordApp() {
+  const pathname = useLocation().pathname
+  const navigate = useNavigate()
+  const route = parseRoute(pathname)
   const [controller] = useState(() => new FreecordController())
+  controller.navigateTo = (target) => {
+    if (!target.home) navigate({ to: '/' })
+    else if (target.peer) navigate({ to: '/dm/$peer', params: { peer: target.peer } })
+    else navigate({ to: '/dm' })
+  }
   useSyncExternalStore(
     controller.subscribe,
     () => controller.version,
@@ -43,6 +62,10 @@ export function FreecordApp() {
   const draftRef = useRef<HTMLTextAreaElement>(null)
   const chatRef = useRef<HTMLElement>(null)
   const chatScroll = useRef<{ top: number; height: number; client: number } | null>(null)
+
+  useEffect(() => {
+    controller.applyRoute(route)
+  }, [controller, route.home, route.peer])
 
   useEffect(() => {
     controller.init().catch((e) => controller.error(e))

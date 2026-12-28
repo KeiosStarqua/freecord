@@ -97,11 +97,11 @@ try {
   await click(a, 'home', '#rail');
   await a.locator('#dm-list-items [data-act=g-open]').filter({ hasText: 'Mira' }).click();
   await a.locator('#chat').getByText('Private hello').waitFor();
+  assert.match(new URL(a.url()).pathname, /^\/dm\/[A-Za-z0-9_-]+$/);
   await a.reload();
+  await a.locator('#g-conversation').getByText('Private hello').waitFor({ timeout: 20000 });
+  await click(a, 'room', '#rail');
   await a.locator('#side').getByText('release-notes').waitFor({ timeout: 20000 });
-  await click(a, 'home', '#rail');
-  await a.locator('#dm-list-items [data-act=g-open]').filter({ hasText: 'Mira' }).click();
-  await a.locator('#chat').getByText('Private hello').waitFor();
   console.log(
     '✓ Two browsers · literal text escaping, poll, search, navigation, invite, new channel, global DM and reload',
   );
