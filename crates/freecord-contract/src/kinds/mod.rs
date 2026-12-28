@@ -7,6 +7,7 @@ use super::{Entry, ResultOf, Scope};
 mod apps;
 mod content;
 mod core;
+mod ext;
 mod governance;
 mod identity;
 
@@ -54,6 +55,7 @@ const TABLES: &[&[Spec]] = &[
     governance::SPECS,
     content::SPECS,
     apps::SPECS,
+    ext::SPECS,
 ];
 
 pub fn find(kind: &str) -> Option<&'static Spec> {

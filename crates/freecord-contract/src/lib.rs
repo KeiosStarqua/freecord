@@ -12,6 +12,9 @@ type ResultOf<T> = Result<T, ContractError>;
 type Scope = (String, String, String, String);
 const MAX_STATE: usize = 6_000_000;
 const MAX_COUNTER: u64 = 9_007_199_254_740_991;
+/// Wire/protocol version this build speaks. Held in `contracts.json` (not the
+/// on-chain state) so app releases can bump it without changing contract keys.
+pub const PROTOCOL: u32 = 1;
 fn require(ok: bool) -> ResultOf<()> {
     if ok {
         Ok(())

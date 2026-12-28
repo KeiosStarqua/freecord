@@ -7,7 +7,7 @@ Contract Freenet (Rust, `freenet-stdlib` 0.8) lưu trạng thái cộng đồng 
 ## Ownership
 
 - `src/lib.rs`: định nghĩa contract, xử lý `update_state`/`get_state`/validate, phản chiếu policy và dữ liệu; `Entry::check` kiểm tổng quát theo `Spec` của kind.
-- `src/kinds/mod.rs`: registry `Spec` (rows, global, owner_only, open_auth, ops, fixed_id, data_max, hook) và test tính nhất quán; `core.rs` giữ 18 kind v0.2 (hành vi không đổi); `identity.rs`, `governance.rs`, `content.rs`, `apps.rs` mỗi file một miền kind mới kèm hook validate và unit test.
+- `src/kinds/mod.rs`: registry `Spec` (rows, global, owner_only, open_auth, ops, fixed_id, data_max, hook) và test tính nhất quán; `core.rs` giữ 18 kind v0.2 (hành vi không đổi); `identity.rs`, `governance.rs`, `content.rs`, `apps.rs` mỗi file một miền kind mới kèm hook validate và unit test; `ext.rs` đăng ký kind mở rộng `ext`/`ext_channel` mang record type do client định nghĩa.
 - `src/tests.rs`: unit test Rust của contract.
 - `Cargo.toml`: crate `freecord` (`cdylib`/`rlib`) và dependency ghim (`freenet-stdlib 0.8`, `ed25519-compact`, `serde`, `base64`); profile release nằm ở root `Cargo.toml`.
 
@@ -21,6 +21,9 @@ Contract Freenet (Rust, `freenet-stdlib` 0.8) lưu trạng thái cộng đồng 
 - Contract ID sinh từ hash WASM, nên giữ artifact byte-for-byte: dùng `rust-toolchain.toml` (Rust 1.101.0) và để `tools/scripts/contract.sh` remap `CARGO_HOME`; đừng đổi toolchain/remap khi không chủ đích đổi contract ID.
 
 - Thêm kind mới chỉ bằng một dòng `Spec` + hook trong file miền tương ứng của `kinds/`; hook parse `data` bằng serde `deny_unknown_fields`, giới hạn độ dài, không panic/unwrap trên dữ liệu không tin cậy. Mọi thay đổi bảng kind đổi hash wasm và contract ID. Hook chỉ thấy một entry: ràng buộc xuyên dòng thuộc lớp model client.
+- Kind mở rộng `ext` (toàn cộng đồng) và `ext_channel` (theo kênh) chở record type do client định nghĩa, member ghi qua đường ACL/policy bình thường. `data` là JSON `{"t","s","p"}`: `t` là tên record type (chữ thường/dấu chấm/`_`/`-`, 3..=64 ký tự, có dấu chấm và kết thúc `.v<chữ số>`), `s` là schema 1..=9999, `p` là payload JSON bất kỳ (độ sâu ≤ 8, serialized ≤ 4096 byte). Tiền tố `freecord.core.` bị cấm (phải dùng kind native). Entry vẫn đi đủ `Entry::check` (chữ ký, ACL, epoch, rows cap, rev/tombstone) — chỉ hook là mới.
+- `PROTOCOL: u32 = 1` (lib.rs) là phiên bản wire/protocol, giữ ở `contracts.json` chứ không đưa vào state on-chain nên bản release app có thể tăng nó mà không đổi contract key.
+- Thêm record type mới = chỉ client (dùng `ext`/`ext_channel`); thay đổi ACL/merge/validation của kind hiện có hoặc thêm kind native = thế hệ wasm mới (đổi contract key, phải migrate).
 
 ## Work Guidance
 
