@@ -2,8 +2,12 @@
   "protocol": 1,
   "minProtocol": 1,
   "schema": 1,
-  "current": "dcb023452b57b0650d16117c37593c76bc0e7c8a6fb2b23580a31860d18700c7",
+  "current": "99bd4d18f8b3e2ae043373db00af36369be0c3a5c61e1ed72480ffc419614a11",
   "legacy": [
+    {
+      "hash": "dcb023452b57b0650d16117c37593c76bc0e7c8a6fb2b23580a31860d18700c7",
+      "note": "generation 3: mailbox/group_dm evict oldest rows for global DM"
+    },
     {
       "hash": "1a7d4bf4576480653b1f1679d1eb46188fc0a8c384c2ffeb176a8f716435168d",
       "note": "generation 1 at crates/freecord-contract path (before move to contracts/freecord)"
@@ -24,12 +28,12 @@
   "publisher": "xYF9ewxVtZ5PtIJLn7i4nbCP-ixLvy6c7viRB171brg",
   "pointer": {
     "body": {
-      "current": "dcb023452b57b0650d16117c37593c76bc0e7c8a6fb2b23580a31860d18700c7",
+      "current": "99bd4d18f8b3e2ae043373db00af36369be0c3a5c61e1ed72480ffc419614a11",
       "protocol": 1,
       "minProtocol": 1,
-      "issued": 1798479231
+      "issued": 1798484465
     },
-    "sig": "RftQNY4dbIJMJQ2wqq-twvcSrBqyTT7Sz5ICnQMNLYOEjF0zxroWoJFElJoAN7-x62ktmuD7TehyZdD4zZ26CQ"
+    "sig": "JnuY3FVVs15ewqQj2o3VovEsrmkWnLU9xNC3cmix8NWlyGyiuvL0wTJQY1SFPzZlXoUZPA1Pd8siwGNEz-KMDg"
   },
   "release": {
     "hash": "2a2196067e5a8efe9be0691d51ab29c7ee0e882f3f74d48365f83523e3f2972d"
