@@ -37,6 +37,7 @@
     "release:publish": "node tools/scripts/publish-release.mjs",
     "test:network": "node tests/network.mjs",
     "test:browser": "node tests/browser.mjs",
+    "test:e2e": "node tests/e2e/run.mjs",
     "test:container": "bash tools/scripts/run-website.sh --test",
     "verify": "pnpm test && pnpm run test:contracts && pnpm run test:integration && pnpm run test:network && pnpm run test:browser && pnpm run test:container"
   },

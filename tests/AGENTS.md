@@ -15,6 +15,7 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 - `integration.mjs`: HTTP server/token/origin, bot, webhook, peer local; CLI qua `apps/cli/src/index.mjs`.
 - `network.mjs`: hai peer `freenet local` cô lập nối nhau qua loopback, kiểm tạo phòng/mời/tin.
 - `browser.mjs`: Playwright + Chromium + peer cục bộ + STUN loopback cho luồng UI, file, voice.
+- `e2e/`: E2E UI theo tính năng. `harness.mjs` (`spec(name, fn)`: peer cô lập + lab seed Orbit Studio + STUN loopback + Chromium; `lab.open(i)` trang cho profile seed i, `lab.fresh()` profile trống, `lab.step()`, helper `click/channel/submit/send`, lỗi `pageerror` làm spec fail), `run.mjs` (chạy tuần tự mọi `*.spec.mjs`, mỗi file một process/cổng riêng, lọc theo đối số), và các `NN-<domain>.spec.mjs`. Chạy `pnpm run test:e2e [filter]`. `browser.mjs` cũ giữ nguyên.
 - `container.mjs`: kiểm `apps/web/dist-website/index.html` đã publish trên Freenet website bằng Chromium hai trang, gồm vault danh tính trong contract tự mở lại sau reload (`#vault=k.<token>`), backup tự động BIP-39 24 từ + file v4 không chứa phrase/pass, khôi phục từ file v4 + phrase, khôi phục chỉ bằng recovery phrase, di chuyển fragment danh tính cũ sang contract vault, và khôi phục vault ở trang mới.
 
 ## Local Contracts
@@ -32,7 +33,7 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 
 ## Verification
 
-- `pnpm test`, `pnpm run test:contracts`, `pnpm run test:integration`, `pnpm run test:network`, `pnpm run test:browser`, `pnpm run test:container` (hoặc `pnpm run verify`).
+- `pnpm test`, `pnpm run test:contracts`, `pnpm run test:integration`, `pnpm run test:network`, `pnpm run test:browser`, `pnpm run test:e2e`, `pnpm run test:container` (hoặc `pnpm run verify`).
 
 ## Child DOX Index
 
