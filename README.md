@@ -113,7 +113,7 @@ npm run test:container     # website container trên peer + Chromium
 npm run verify             # toàn bộ chuỗi trên
 ```
 
-Các lệnh khác: `npm run dev:web` (UI loopback), `npm run dev:website` (landing website tĩnh), `npm run contract:build`, `npm run contract:test` (`cargo test --workspace`), `npm run build:wasm`, `npm run build:web`, `bash tools/scripts/setup-linux.sh`.
+Các lệnh khác: `npm run dev:web` (UI loopback), `npm run dev:website` (landing website tĩnh), `npm run contract:build`, `npm run contract:test` (`cargo test --workspace`), `npm run build:wasm`, `npm run build:web`, `bash tools/scripts/setup-linux.sh`. Contract WASM được build với Rust ghim trong `rust-toolchain.toml` (1.101.0) và remap đường dẫn trong `tools/scripts/contract.sh` để artifact/contract ID giữ nguyên; đổi toolchain hoặc cờ build có thể làm đổi hash WASM và key scope.
 
 Test cần Freenet trong PATH hoặc `.bin`; nếu thiếu chạy `bash tools/scripts/setup-linux.sh` (kiểm SHA-256, không tự tải bản khác). Browser test chạy trên peer local, tự tạo và xóa thư mục tạm. Có thể đặt `CHROMIUM` thành đường dẫn trình duyệt tương thích. Không chạy test trên dữ liệu người dùng. Test mạng khởi tạo hai peer cô lập trên loopback, có thể chậm do không có bản ghi trỏ đến thế hệ hợp đồng công cộng.
 

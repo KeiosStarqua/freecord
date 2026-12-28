@@ -19,7 +19,7 @@
 | `tools/scripts/` | `contract.sh`, `setup-linux.sh`, `try-freecord.sh` and `run-website.sh` |
 | `tests/` | Projection/unit tests, HTTP-to-contract tests, two-process network test, container test and Playwright user journeys |
 
-Root `package.json` coordinates npm workspaces and Turborepo tasks. Root `Cargo.toml` is the Cargo workspace and owns the release profile (`opt-level="s"`, `lto`, `panic="abort"`, `strip`). `npm run build` runs `@freecord/contract-artifacts` build before `@freecord/website`; the task inputs include `crates/**`, `Cargo.toml`, `Cargo.lock` and `tools/scripts/contract.sh` so Rust changes invalidate the WASM and website caches. The implementation uses Node built-ins and standards-based browser modules; no browser framework is introduced.
+Root `package.json` coordinates npm workspaces and Turborepo tasks. Root `Cargo.toml` is the Cargo workspace and owns the release profile (`opt-level="s"`, `lto`, `panic="abort"`, `strip`). `rust-toolchain.toml` pins Rust 1.101.0, and `tools/scripts/contract.sh` remaps `CARGO_HOME` to a fixed prefix; together they make the committed WASM reproduce byte-for-byte (contract ID depends on the WASM hash). `npm run build` runs `@freecord/contract-artifacts` build before `@freecord/website`; the task inputs include `crates/**`, `Cargo.toml`, `Cargo.lock` and `tools/scripts/contract.sh` so Rust changes invalidate the WASM and website caches. The implementation uses Node built-ins and standards-based browser modules; no browser framework is introduced.
 
 ## Transport and contract model
 

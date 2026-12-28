@@ -17,6 +17,7 @@ Contract Freenet (Rust, `freenet-stdlib` 0.8) lưu trạng thái cộng đồng 
 - Policy scope là nơi thực thi quyền đọc/ghi/deny/epoch; secret key theo epoch được bọc (box) cho từng thành viên được phép.
 - Không thêm dependency mới nếu `freenet-stdlib` + std làm được; giữ `opt-level="s"`, `lto`, `strip` ở root Cargo profile để wasm nhỏ.
 - Root `Cargo.toml` là workspace chứa `crates/*`; `Cargo.lock` duy nhất ở root.
+- Contract ID sinh từ hash WASM, nên giữ artifact byte-for-byte: dùng `rust-toolchain.toml` (Rust 1.101.0) và để `tools/scripts/contract.sh` remap `CARGO_HOME`; đừng đổi toolchain/remap khi không chủ đích đổi contract ID.
 
 ## Work Guidance
 
