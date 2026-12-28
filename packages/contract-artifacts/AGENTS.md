@@ -1,0 +1,31 @@
+# packages/contract-artifacts/ — Registry hợp đồng và artifact WASM
+
+## Purpose
+
+Nơi duy nhất giữ artifact WASM đã build (`dist/freecord.wasm`) và registry `contracts.json` schema v2 mô tả định danh protocol cho mọi thứ import `@freecord/contract-artifacts`.
+
+## Ownership
+
+- `dist/freecord.wasm`: artifact build từ `crates/freecord-contract` qua `tools/scripts/contract.sh`; được commit, không sửa tay.
+- `contracts.json`: registry schema v2. `current`/`legacy[]` là hash blake3 của wasm; `protocol`/`minProtocol`/`schema` là trục phiên bản App/Protocol/Schema; `publisher` (khóa ed25519 base64url 43 ký tự) + `pointer` (upgrade pointer đã ký) cho client tự nhận biết lỗi thời.
+- `package.json`: export `./freecord.wasm` → `./dist/freecord.wasm` và `./contracts.json` → `./contracts.json`. KHÔNG có script `build` — build wasm là việc tường minh của người chạy (`pnpm run build:contract`), không nằm trong `turbo run build`.
+
+## Local Contracts
+
+- `current` luôn bằng `blake3(dist/freecord.wasm)`; `check-freeze.mjs` và `tests/contracts-registry.test.mjs` bắt lệch.
+- Hash không được vừa là `current` vừa nằm trong `legacy[]`; legacy không trùng lặp, newest first.
+- `pointer.body` giữ thứ tự key cố định `current, protocol, minProtocol, issued` để `verify` khớp `enc` (chữ ký trên JSON text).
+- Schema v2 tương thích ngược: thêm field không làm hỏng transport/sdk (chúng chỉ đọc `legacy`).
+
+## Work Guidance
+
+- Đổi wasm: `FREECORD_NEW_GENERATION=1 pnpm run release:contract`, rồi làm đủ các bước in ra; kết thúc bằng `sign-pointer.mjs`.
+- Ký pointer: `FREECORD_PUBLISHER_SEED=<seed> node tools/scripts/sign-pointer.mjs`; seed không vào argv/log/git.
+
+## Verification
+
+- `pnpm run check:freeze`; `node --test tests/contracts-registry.test.mjs`.
+
+## Child DOX Index
+
+Không có child doc.

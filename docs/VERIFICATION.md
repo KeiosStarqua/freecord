@@ -4,6 +4,8 @@
 
 > Cập nhật kind contract v0.3: sau khi thêm registry `kinds/` và 32 kind mới (identity, governance, content, apps), đã chạy lại `cargo test -p freecord --locked` (45 passed), `cargo clippy -p freecord --locked -- -D warnings` (sạch cho lib), build lại wasm (SHA-256 `f19a2809e6825660c933c82fb709578317000b6824e188a3be20792a9e460ffe`; hash đổi nên mọi contract ID cũ đổi) và `pnpm run test:contracts` (passed: 18 họ contract cũ không hồi quy). Chưa có test e2e qua peer cho 32 kind mới (chỉ unit test hook), và `test:integration`/`test:network`/`test:browser`/`test:container` chưa chạy lại với wasm mới. Bảng "Contract identity" bên dưới là hash trước thay đổi này.
 
+> Tách pipeline (long-lived protocol): `pnpm run build`/`build:web` không còn build wasm; build wasm giờ tường minh qua `pnpm run build:contract`, có `pnpm run check:freeze` kiểm `blake3(wasm) == contracts.json current` và schema v2, `release:contract`/`release:web`/`sign-pointer`. Các hàng "Monorepo migration checks" bên dưới là lần chạy trước thay đổi này, chưa chạy lại.
+
 Executed on Linux x86-64 using Node 24.22.2, pnpm 12.30.1 (migrated from npm 11.19.1), Turborepo 2.11.17, Cargo 1.100.1 (Rust host target plus `wasm32-unknown-unknown`), freenet-core 1.0.0 and fdev 1.0.0. Rust builds used the shared pueue `rust` group; browser tests used Playwright 1.62.1 with the locally installed Chromium 157. The environment had loopback networking for application processes. Binaries are not redistributed in the source tree.
 
 ## Monorepo migration checks
@@ -12,8 +14,8 @@ Executed on Linux x86-64 using Node 24.22.2, pnpm 12.30.1 (migrated from npm 11.
 | --- | --- | --- |
 | `pnpm install` | Passed | pnpm workspaces linked `apps/*`, `packages/*` and `tools/*`; Turborepo installed and `pnpm-lock.yaml` generated |
 | Workspace resolution | Passed | `@freecord/sdk`, `@freecord/transport`, `@freecord/web/model` import cleanly in Node; dependency graph `crypto → transport → sdk → cli/bot` has no cycle |
-| `pnpm run build` | Passed | `@freecord/contract-artifacts` compiled `crates/freecord-contract` to `packages/contract-artifacts/dist/freecord.wasm` (exports checked) and `@freecord/website` produced the self-contained `apps/website/index.html` |
-| `pnpm run build:wasm` / Turbo cache | Passed | Contract build task tracks `crates/**`, `Cargo.toml`, `Cargo.lock` and `tools/scripts/contract.sh`; website build tracks contract sources and artifact. Repeated build hits local Turbo cache |
+| `pnpm run build` | Chưa kiểm lại | Sau khi tách pipeline, `pnpm run build` chỉ build website qua Turbo; `@freecord/contract-artifacts` không còn script build (không biên dịch wasm). Chưa chạy lại sau thay đổi |
+| `pnpm run build:contract` / `check:freeze` | Chưa kiểm lại | Build wasm tường minh qua `pnpm run build:contract`; `check:freeze` kiểm `blake3(wasm) == contracts.json current` và registry schema v2. Chưa chạy lại sau thay đổi |
 | Contract identity | Passed | Pinned Rust 1.101.0 (`rust-toolchain.toml`) plus `CARGO_HOME` path remap in `tools/scripts/contract.sh` reproduce `packages/contract-artifacts/dist/freecord.wasm` byte-for-byte (SHA-256 `51a9c3c099acfd423f6b6baa1215f7b05bd6c7d54381c4b98c151bafb7c0dfec`, unchanged from pre-migration artifact) |
 | `cargo test --workspace --locked` | 5 passed | Algebra/merge convergence, revocation carry, configuration retention, delta summaries and fail-closed oversized/unknown documents |
 | `pnpm test` | 16 passed | 8 model tests and 4 vault tests (`@freecord/web`: BIP-39 24-word consistency, v4 Argon2id/AES-GCM hiding keys, tamper/wrong-phrase rejection, v3→v4 migration preserving public keys) and 4 `Native.create` tests (`@freecord/transport`) via Turborepo |

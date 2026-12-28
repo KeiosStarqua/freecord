@@ -103,7 +103,7 @@ Chọn server cụ thể bằng `--server http://127.0.0.1:8790` (lab dùng 8790
 
 ```bash
 pnpm install
-pnpm run build              # build contract artifacts rồi apps/website/index.html qua turbo
+pnpm run build              # build website qua turbo (KHÔNG build lại wasm)
 pnpm test                   # unit test (node:test) qua turbo — không cần peer
 pnpm run test:contracts     # ACL/contract qua peer cục bộ
 pnpm run test:integration   # HTTP/server/bot/webhook qua peer cục bộ
@@ -113,7 +113,7 @@ pnpm run test:container     # website container trên peer + Chromium
 pnpm run verify             # toàn bộ chuỗi trên
 ```
 
-Các lệnh khác: `pnpm run dev:web` (Vite/TanStack Start dev loopback `127.0.0.1:8788`, `PORT` để đổi cổng; chạy kèm `pnpm --filter @freecord/web dev:css` để Tailwind watch), `pnpm run dev:website` (landing website tĩnh), `pnpm --filter @freecord/web build:css` (sinh `apps/web/src/tailwind.css`), `pnpm --filter @freecord/web build` (Tailwind CSS + `vite build`), `pnpm run contract:build`, `pnpm run contract:test` (`cargo test --workspace`), `pnpm run build:wasm`, `pnpm run build:web` (build container SPA rồi nội tuyến `apps/website/index.html`), `bash tools/scripts/setup-linux.sh`. Contract WASM được build với Rust ghim trong `rust-toolchain.toml` (1.101.0) và remap đường dẫn trong `tools/scripts/contract.sh` để artifact/contract ID giữ nguyên; đổi toolchain hoặc cờ build có thể làm đổi hash WASM và key scope.
+Các lệnh khác: `pnpm run dev:web` (Vite/TanStack Start dev loopback `127.0.0.1:8788`, `PORT` để đổi cổng; chạy kèm `pnpm --filter @freecord/web dev:css` để Tailwind watch), `pnpm run dev:website` (landing website tĩnh), `pnpm --filter @freecord/web build:css` (sinh `apps/web/src/tailwind.css`), `pnpm --filter @freecord/web build` (Tailwind CSS + `vite build`), `pnpm run contract:test` (`cargo test --workspace`), `pnpm run build:contract` (build wasm tường minh), `pnpm run build:web` (build container SPA rồi nội tuyến `apps/website/index.html`), `pnpm run check:freeze` (kiểm wasm khớp `contracts.json` current), `pnpm run release:web` (publish website container, key `freecord`), `bash tools/scripts/setup-linux.sh`. Contract WASM được build với Rust ghim trong `rust-toolchain.toml` (1.101.0) và remap đường dẫn trong `tools/scripts/contract.sh` để artifact/contract ID giữ nguyên; wasm được đóng băng theo thế hệ — bản phát hành app không build lại wasm, muốn tạo thế hệ contract mới phải dùng `FREECORD_NEW_GENERATION=1 pnpm run release:contract`.
 
 Test cần Freenet trong PATH hoặc `.bin`; nếu thiếu chạy `bash tools/scripts/setup-linux.sh` (kiểm SHA-256, không tự tải bản khác). Browser test chạy trên peer local, tự tạo và xóa thư mục tạm. Có thể đặt `CHROMIUM` thành đường dẫn trình duyệt tương thích. Không chạy test trên dữ liệu người dùng. Test mạng khởi tạo hai peer cô lập trên loopback, có thể chậm do không có bản ghi trỏ đến thế hệ hợp đồng công cộng.
 

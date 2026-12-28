@@ -10,8 +10,5 @@
   "exports": {
     "./freecord.wasm": "./dist/freecord.wasm",
     "./contracts.json": "./contracts.json"
-  },
-  "scripts": {
-    "build": "bash ../../tools/scripts/contract.sh"
   }
 }
