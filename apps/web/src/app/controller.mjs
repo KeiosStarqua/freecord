@@ -1212,10 +1212,17 @@ export class FreecordController {
     if (op === 'restore' && this.native)
       return this.dialog(
         'Open identity file',
-        '<input required name="vault" type="file">' +
+        '<input name="vault" type="file">' +
           area('Recovery phrase · 24 words (for v4 backups)', 'phrase', '', 1000, false) +
-          '<small>Version 3 backups migrate automatically; new v4 backups also need their recovery phrase.</small>',
+          '<small>Choose a backup file, or leave it empty and enter only your recovery phrase to restore from Freenet. Version 3 backups migrate automatically; new v4 backups also need their recovery phrase.</small>',
         async (v) => {
+          if (!v.vault?.size) {
+            if (!String(v.phrase || '').trim()) throw Error('Choose a backup file or enter your recovery phrase.')
+            const { vaultToken } = await deriveRecovery(v.phrase)
+            await this.native.openAutoVault(vaultToken)
+            await this.boot()
+            return
+          }
           const text = await v.vault.text()
           const d = JSON.parse(text)
           const out = await restore(text, v.phrase)
