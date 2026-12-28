@@ -153,6 +153,63 @@ try {
   assert.equal((await post(token)).status, 200);
   await waitForPost(() => snap(b), 'Build complete');
   console.log('✓ Bot slash reply and local webhook with token validation');
+  const g1 = await client('g1'),
+    g2 = await client('g2');
+  await g1('create', { nick: 'Gia', name: 'Left' });
+  await g2('create', { nick: 'Huy', name: 'Right' });
+  const g1Self = (await g1('g-init', { nick: 'Gia' })).self.key,
+    g2Self = (await g2('g-init', { nick: 'Huy' })).self.key;
+  assert.notEqual(g1Self, g2Self);
+  assert.equal((await g1('g-lookup', { key: g2Self })).profile.display_name, 'Huy');
+  await g1('g-profile', { bio: 'hello' });
+  await g1('g-contact', { peer: g2Self, state: 'requested', label: 'Huy' });
+  const waitGlobal = async (call, check, what) => {
+    for (let i = 0; i < 80; i++) {
+      const s = await call('g-snapshot');
+      if (check(s)) return s;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.fail('Missing global state: ' + what);
+  };
+  await waitGlobal(g2, (s) => s.requests.incoming.includes(g1Self), 'request');
+  await g2('g-contact', { peer: g1Self, state: 'friend' });
+  const friends = await waitGlobal(
+    g1,
+    (s) => s.contacts.some((x) => x.peer === g2Self && x.state === 'friend'),
+    'friendship',
+  );
+  assert.equal(friends.profile.display_name, 'Gia');
+  assert.equal(friends.profile.bio, 'hello');
+  assert.deepEqual(friends.requests, { incoming: [], outgoing: [] });
+  await g1('g-send', { to: g2Self, text: 'Cross-community hi' });
+  await g2('g-send', { to: g1Self, text: 'Reply from right' });
+  const right = await waitGlobal(
+    g2,
+    (s) => s.conversations.find((x) => x.peer === g1Self)?.messages.length === 2,
+    'incoming DM and sent copy',
+  );
+  const rconv = right.conversations.find((x) => x.peer === g1Self);
+  assert.equal(rconv.messages[0].text, 'Cross-community hi');
+  assert.equal(rconv.messages[0].dir, 'in');
+  assert.equal(rconv.messages[1].text, 'Reply from right');
+  assert.equal(rconv.messages[1].dir, 'out');
+  assert.equal(rconv.last, 'Reply from right');
+  const left = await waitGlobal(
+    g1,
+    (s) => s.conversations.find((x) => x.peer === g2Self)?.messages.length === 2,
+    'outgoing copy and reply',
+  );
+  const lmsgs = left.conversations.find((x) => x.peer === g2Self).messages;
+  assert.equal(lmsgs[0].dir, 'out');
+  assert.equal(lmsgs[0].text, 'Cross-community hi');
+  assert.equal(lmsgs[1].dir, 'in');
+  assert.equal(lmsgs[1].text, 'Reply from right');
+  await g1('g-contact', { peer: g2Self, state: 'blocked' });
+  await assert.rejects(() => g1('g-send', { to: g2Self, text: 'Nope' }));
+  console.log('✓ Global identity, friend request/accept, cross-community DM and block');
+  const bGlobal = await b('g-init', { nick: 'Bình' });
+  assert.equal((await snap(a)).members.find((m) => m.verifying_key === target).uid, bGlobal.self.key);
+  console.log('✓ Verified room member link exposes the global identity key');
   await assert.rejects(() => act(b, 'name', { name: 'Unauthorized' }));
   await assert.rejects(() => act(b, 'ban', { target: 'short' }));
   await assert.rejects(() => act(a, 'exec', {}));

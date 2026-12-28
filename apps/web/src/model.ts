@@ -144,6 +144,23 @@ export function canPost(space: Space, c: any, key: string, owner: string, at = D
   if (c.type === 'announcement' && !space.deputies?.includes(key) && role?.announce !== true) return false
   return !c.write || c.write === role?.id
 }
+// A room member profile carries a global identity key signed by that identity.
+export function memberUid(
+  room: string,
+  memberKey: string,
+  uid: unknown,
+  link: unknown,
+  verifier: (key: string, msg: unknown, sig: string) => boolean,
+): string | undefined {
+  if (typeof uid !== 'string' || typeof link !== 'string') return undefined
+  if (!/^[A-Za-z0-9_-]{43}$/.test(uid) || typeof memberKey !== 'string' || typeof room !== 'string')
+    return undefined
+  try {
+    return verifier(uid, ['link', room, memberKey], link) ? uid : undefined
+  } catch {
+    return undefined
+  }
+}
 export function build(data: any, prior: any = null): AnyObject {
   const owner = data.me.room,
     me = data.me.verifying_key
@@ -178,7 +195,9 @@ export function build(data: any, prior: any = null): AnyObject {
       .filter(({ o }: any) => o.k === 'part')
       .map(({ m, key, o }: any): [string, { key: string; data: any }] => [m.message_id, { key, data: o.data }]),
   )
-  const members: any[] = data.members.filter((x: any) => x.verifying_key)
+  const members: any[] = data.members
+    .filter((x: any) => x.verifying_key)
+    .map((x: any) => (typeof x.uid === 'string' ? { ...x, uid: x.uid } : { ...x }))
   const byId = new Map<string, string | null>()
   for (const u of members) byId.set(u.member_id, byId.has(u.member_id) ? null : u.verifying_key)
   const byKey = new Map<string, any>(members.map((m: any) => [m.verifying_key, m]))

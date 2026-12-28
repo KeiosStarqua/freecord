@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, defaults, pack, unpack, attachment, canPost } from '@freecord/web/model';
+import { build, defaults, pack, unpack, attachment, canPost, memberUid } from '@freecord/web/model';
+import { secret, pub, sign, verify } from '@freecord/crypto';
 const row = (key, o, id = '1') => ({
   author_verifying_key: key,
   content: pack(o),
@@ -70,4 +71,18 @@ test('Public posts cannot masquerade as direct messages', () => {
   const s = view([row('member', forged)]);
   assert.equal(s.posts.length, 0);
   assert.equal(s.dms.length, 0);
+});
+test('Member global uid requires a valid room link signature', () => {
+  const gs = secret(),
+    uid = pub(gs),
+    room = 'room',
+    member = 'member';
+  const link = sign(gs, ['link', room, member]);
+  assert.equal(memberUid(room, member, uid, link, verify), uid);
+  assert.equal(memberUid(room, 'other', uid, link, verify), undefined);
+  assert.equal(memberUid('other-room', member, uid, link, verify), undefined);
+  assert.equal(memberUid(room, member, pub(secret()), link, verify), undefined);
+  assert.equal(memberUid(room, member, uid, link.slice(0, -4) + 'AAAA', verify), undefined);
+  assert.equal(memberUid(room, member, uid, link, () => { throw Error('bad'); }), undefined);
+  assert.equal(memberUid(room, member, 'not-a-key', link, verify), undefined);
 });
