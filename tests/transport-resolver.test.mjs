@@ -135,3 +135,82 @@ test('a timeout during reconcile propagates and resumes from the checkpoint', as
   assert.deepEqual(current.rows.map((x) => x.id).sort(), ['m1', 'm2']);
   assert.equal(t.checkpoints[logicalId(scope)].gens[lh].done, true);
 });
+
+test('checkpoints round-trip through a store and mark generations done', async () => {
+  const lh = 'e'.repeat(64);
+  const wasm = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const current = { p: { v: 1, sig: 'p' }, rows: [] };
+  const legacy = { p: { v: 1, sig: 'p' }, rows: [row(A, 'm1', 1, 's1')] };
+  let data;
+  const store = { load: () => data, save: (v) => (data = v) };
+  const mk = () => {
+    const t = new Transport('ws://127.0.0.1:1', wasm, () => {}, [lh], { store });
+    t.reconcileInterval = 0;
+    t.fetch = async (s, h) => (h === undefined ? enc(current) : enc(legacy));
+    t.push = async (s, d) => current.rows.push(d.rows[0]);
+    return t;
+  };
+  const t1 = mk();
+  assert.equal((await t1.reconcile(scope)).applied, 1);
+  assert.equal(t1.checkpoints[logicalId(scope)].gens[lh].done, true);
+  assert.equal(typeof data.current, 'string');
+  assert.equal(data.current.length, 64);
+
+  const t2 = mk();
+  assert.equal(t2.checkpoints[logicalId(scope)].gens[lh].done, true, 'done survives a reload');
+  assert.equal((await t2.reconcile(scope)).applied, 0, 'an already-done generation is a no-op');
+});
+
+test('corrupt checkpoint data is ignored and never throws', () => {
+  const lh = 'e'.repeat(64);
+  const wasm = new Uint8Array([9, 9, 9]);
+  for (const bad of [null, undefined, 'garbage', 42, [], [1, 2], { foo: 1 }, { current: 'de'.repeat(32), scopes: 'nope' }]) {
+    const t = new Transport('ws://127.0.0.1:1', wasm, () => {}, [lh], { store: { load: () => bad, save: () => {} } });
+    assert.deepEqual(t.checkpoints, {});
+  }
+  // malformed entry fields are normalised, never trusted as done/real numbers
+  const t = new Transport('ws://127.0.0.1:1', wasm, () => {}, [lh], {
+    store: { load: () => ({ lid: { last: 'x', gens: { q: { done: 'yes', lastRowCount: 'n' } } } }), save: () => {} },
+  });
+  assert.deepEqual(t.checkpoints, { lid: { last: 0, gens: { q: { done: false, lastRowCount: 0 } } } });
+});
+
+test('a new current wasm hash invalidates persisted done state', async () => {
+  const lh = 'e'.repeat(64);
+  const legacy = { p: { v: 1, sig: 'p' }, rows: [row(A, 'm1', 1, 's1')] };
+  let data;
+  const store = { load: () => data, save: (v) => (data = v) };
+  const wasm1 = new Uint8Array([1, 1, 1, 1]);
+  const wasm2 = new Uint8Array([2, 2, 2, 2]);
+  const mk = (wasm, rows) => {
+    const t = new Transport('ws://127.0.0.1:1', wasm, () => {}, [lh], { store });
+    t.reconcileInterval = 0;
+    t.fetch = async (s, h) => (h === undefined ? enc({ p: { v: 1, sig: 'p' }, rows }) : enc(legacy));
+    t.push = async (s, d) => rows.push(d.rows[0]);
+    return t;
+  };
+  const rows1 = [], rows2 = [];
+  const t1 = mk(wasm1, rows1);
+  await t1.reconcile(scope);
+  assert.equal(t1.checkpoints[logicalId(scope)].gens[lh].done, true);
+
+  const t2 = mk(wasm2, rows2);
+  assert.equal(t2.checkpoints[logicalId(scope)], undefined, 'done must not survive a new wasm');
+  assert.equal((await t2.reconcile(scope)).applied, 1, 're-reconciles from scratch');
+  assert.equal(rows2.length, 1);
+});
+
+test('checkpoint store caps scopes at 2000, dropping the oldest', () => {
+  const lh = 'e'.repeat(64);
+  const wasm = new Uint8Array([3, 3, 3, 3]);
+  let data;
+  const store = { load: () => data, save: (v) => (data = v) };
+  const t = new Transport('ws://127.0.0.1:1', wasm, () => {}, [lh], { store });
+  for (let i = 0; i < 2100; i++) t.checkpoints['scope' + i] = { last: i + 1, gens: {} };
+  t.cpSave();
+  assert.ok(data && data.scopes);
+  assert.equal(Object.keys(data.scopes).length, 2000);
+  assert.ok(data.scopes['scope2099'], 'newest kept');
+  assert.ok(data.scopes['scope100'], 'boundary kept');
+  assert.equal(data.scopes['scope99'], undefined, 'oldest dropped');
+});

@@ -11,8 +11,31 @@ const NOT_FOUND=/not found|missing contract/i
 const TRANSIENT=/timeout|disconnect/i
 const ABSENT_MS=30000
 const RECONCILE_MS=30000
+const CHECKPOINT_MAX=2000
 const hex=h=>typeof h==='string'?Uint8Array.from(h.match(/../g)||[],b=>parseInt(b,16)):h
 const hexStr=h=>typeof h==='string'?h:Array.from(h,b=>b.toString(16).padStart(2,'0')).join('')
+// Load a persisted reconcile record safely: `{current, scopes}` with `current`
+// the wasm hash it was computed against. A different current (a new wasm) means a
+// new generation, so start empty; malformed entries are dropped or normalised and
+// never throw. A bare scopes map (no `current`) is tolerated for older stores.
+function restoreCheckpoints(raw,current){
+  const out={}
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return out
+  if(raw.current!==undefined&&raw.current!==current)return out
+  const scopes=(raw.scopes&&typeof raw.scopes==='object'&&!Array.isArray(raw.scopes))?raw.scopes:raw
+  for(const [lid,cp] of Object.entries(scopes)){
+    if(!cp||typeof cp!=='object'||Array.isArray(cp))continue
+    const gens={}
+    if(cp.gens&&typeof cp.gens==='object'&&!Array.isArray(cp.gens)){
+      for(const [h,g] of Object.entries(cp.gens)){
+        if(!g||typeof g!=='object'||Array.isArray(g))continue
+        gens[h]={done:g.done===true,lastRowCount:Number.isInteger(g.lastRowCount)?g.lastRowCount:0}
+      }
+    }
+    out[lid]={last:Number.isFinite(cp.last)?cp.last:0,gens}
+  }
+  return out
+}
 // Contract keys embed the wasm hash, so a new wasm means new keys. `legacy` lists
 // earlier wasm hashes (newest first); a scope missing under the current wasm is
 // copied from the first legacy key that still has it, then later legacy writes are
@@ -26,10 +49,27 @@ export class Transport{
     this.reconciled=opts.reconciled||noop
     this.reconcileInterval=opts.reconcileInterval||RECONCILE_MS
     this.cpStore=opts.store||null
-    this.checkpoints=this.cpStore?.load?.()||{}
+    this.checkpoints=this.loadCheckpoints()
     this.reconciling=new Map()
   }
-  cpSave(){if(this.cpStore?.save)try{this.cpStore.save(this.checkpoints)}catch{}}
+  loadCheckpoints(){
+    if(!this.cpStore?.load)return {}
+    let raw
+    try{raw=this.cpStore.load()}catch{return {}}
+    return restoreCheckpoints(raw,hexStr(this.hash))
+  }
+  // Shape of the persisted record; also caps the number of scopes so an old
+  // profile never grows the checkpoint store without bound (oldest .last lost).
+  checkpointRecord(){
+    let keys=Object.keys(this.checkpoints)
+    if(keys.length>CHECKPOINT_MAX){
+      keys=keys.sort((a,b)=>(this.checkpoints[a]?.last||0)-(this.checkpoints[b]?.last||0)).slice(keys.length-CHECKPOINT_MAX)
+    }
+    const scopes={}
+    for(const k of keys)scopes[k]=this.checkpoints[k]
+    return {current:hexStr(this.hash),scopes}
+  }
+  cpSave(){if(this.cpStore?.save)try{this.cpStore.save(this.checkpointRecord())}catch{}}
   describe(scope,hash=this.hash){
     const {params,key,address}=physical(scope,hash)
     return {params,key,id:address}
