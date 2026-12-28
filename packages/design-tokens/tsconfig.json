@@ -1,0 +1,7 @@
+{
+  "extends": "@freecord/config/tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src/**/*.ts"]
+}

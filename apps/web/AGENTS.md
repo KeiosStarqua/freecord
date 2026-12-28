@@ -11,7 +11,7 @@ Chứa ứng dụng web loopback (`@freecord/web`): chiếu trạng thái từ s
 - `src/view.mjs`: escape HTML, grammar markup giới hạn, avatar/thẻ, poll.
 - `src/voice.mjs`: class `Voice` WebRTC mesh, signaling qua record contract, âm thanh/camera/chia sẻ màn hình.
 - `src/vault.mjs`: `seal`/`restore` vault hồ sơ mã hóa PBKDF2 600.000 + AES-GCM, định dạng `v:3` tự chứa passphrase sinh sẵn để khôi phục không hỏi passphrase.
-- `index.html`, `src/ui.css`, `src/icons.mjs`, `public/*.svg`, `public/install.webmanifest`: shell và tài nguyên tĩnh; `src/icons.mjs` là bộ Lucide nhúng sẵn. WASM artifact nằm ở `packages/contract-artifacts/dist/freecord.wasm`, không sửa tay.
+- `index.html`, `src/tokens.css`, `src/ui.css`, `src/icons.mjs`, `public/*.svg`, `public/install.webmanifest`: shell và tài nguyên tĩnh; `src/icons.mjs` là bộ Lucide nhúng sẵn. `src/tokens.css` là CSS sinh tự động từ `@freecord/design-tokens` (không sửa tay; sửa `packages/design-tokens/src/tokens.ts` rồi chạy `npm run build -w @freecord/design-tokens`). `index.html` nạp `/tokens.css` trước `/ui.css`; `ui.css` giữ luật `color-scheme` và layout. WASM artifact nằm ở `packages/contract-artifacts/dist/freecord.wasm`, không sửa tay.
 - `package.json`: tên `@freecord/web`, export `./model`, script `dev` (qua `@freecord/dev-server`) và `test` (`tests/model.test.mjs`).
 
 ## Local Contracts

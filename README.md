@@ -8,14 +8,14 @@ Freecord là hybrid monorepo: **npm Workspaces + Turborepo** cho JavaScript/Type
 
 ```text
 apps/       web (UI loopback), website (container tĩnh), cli, bot
-packages/   sdk, transport, crypto, contract-artifacts, config
+packages/   sdk, transport, crypto, contract-artifacts, config, design-tokens
 crates/     freecord-contract (Rust/WASM)
 tools/      dev-server, lab (peer/seed/STUN/build website), scripts
 tests/      model, contract, integration, network, browser, container
 docs/       ENGINEERING, COVERAGE, VERIFICATION, giấy phép
 ```
 
-Quan hệ package chính: `@freecord/crypto` (keys/codec) → `@freecord/transport` (native/transport/browser) → `@freecord/sdk` (client/integrations) → `@freecord/cli`, `@freecord/bot`; `apps/web` export model qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm` mà transport và website dùng.
+Quan hệ package chính: `@freecord/crypto` (keys/codec) → `@freecord/transport` (native/transport/browser) → `@freecord/sdk` (client/integrations) → `@freecord/cli`, `@freecord/bot`; `apps/web` export model qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm` mà transport và website dùng. `@freecord/design-tokens` viết hoàn toàn bằng TypeScript, lưu design system hiện tại và sinh CSS theme cho `apps/web/src/tokens.css` (`npm run build -w @freecord/design-tokens`).
 
 ## Chạy thử trên Ubuntu x86-64
 

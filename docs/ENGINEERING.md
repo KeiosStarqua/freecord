@@ -13,6 +13,7 @@
 | `packages/crypto/` | Keys, signatures, encryption, scope/policy/row signing and shared JSON codec |
 | `packages/contract-artifacts/` | Build output `dist/freecord.wasm` from the Rust contract; exported for transport/website builds |
 | `packages/config/` | Shared TypeScript/workspace config surface |
+| `packages/design-tokens/` | TypeScript design system source (`src/tokens.ts`), CSS generator (`src/css.ts`) and generated `tokens.css` copied to `apps/web/src/tokens.css` |
 | `crates/freecord-contract/` | Rust contract WASM source and unit tests (Cargo workspace member) |
 | `tools/dev-server/` | HTTP app, session token, origin and host checks, fixed static route patterns and conditional snapshots |
 | `tools/lab/` | Isolated local peer, multiple independent profiles, sample content, loopback STUN and website bundler |

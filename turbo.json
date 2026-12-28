@@ -25,6 +25,12 @@
         "dist/**"
       ]
     },
+    "@freecord/design-tokens#build": {
+      "outputs": [
+        "tokens.css",
+        "$TURBO_ROOT$/apps/web/src/tokens.css"
+      ]
+    },
     "@freecord/website#build": {
       "dependsOn": [
         "^build",

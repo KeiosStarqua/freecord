@@ -2,22 +2,6 @@
   box-sizing: border-box;
 }
 body {
-  --bg: #1b1c24;
-  --side: #15161d;
-  --rail: #111218;
-  --text: #f0f0f6;
-  --sub: #a4a6b8;
-  --body: #ddddea;
-  --border: #2c2d38;
-  --surface: #242531;
-  --field: #292b38;
-  --accent: #b59aff;
-  --purple: #8b6df5;
-  --tint: #372f55;
-  --red: #fb777f;
-  --green: #68d7ad;
-  --bar: 66px;
-  --size: 15px;
   background: var(--bg);
   color: var(--text);
   color-scheme: dark;
@@ -29,35 +13,11 @@ body {
   margin: 0;
 }
 body[data-theme='light'] {
-  --bg: #fcfbff;
-  --side: #f1f2fa;
-  --rail: #e9e8f5;
-  --text: #1a1a2b;
-  --sub: #60677a;
-  --body: #333543;
-  --border: #dfdeea;
-  --surface: #e8e8f6;
-  --field: #e7e8f5;
-  --accent: #6847cc;
-  --tint: #e2dafa;
-  --purple: #7550de;
-  --green: #047857;
   color-scheme: light;
 }
 body[data-theme='light'] .name strong,
 body[data-theme='light'] .by button {
   filter: brightness(0.64);
-}
-body[data-theme='ink'] {
-  --bg: #090909;
-  --side: #111;
-  --rail: #030303;
-  --field: #181818;
-  --surface: #151515;
-  --border: #242424;
-}
-body.dense {
-  --size: 14px;
 }
 .dense .post {
   padding-block: 5px;
