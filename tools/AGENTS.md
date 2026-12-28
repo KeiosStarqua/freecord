@@ -10,13 +10,13 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 - `lab/peer.mjs`: spawn `freenet local` ở cổng chỉ định với các thư mục config/data/log 0700 trong home truyền vào.
 - `lab/lab.mjs`, `lab/seed.mjs`: lab nhiều profile (Kai, Mira...) dùng `Client` + `seed` dữ liệu mẫu; lab dùng peer local và STUN loopback.
 - `lab/loopback.mjs`: STUN binding responder chỉ IPv4 loopback cho test/lab.
-- `lab/web.mjs`: build container SPA TanStack Start (`FREECORD_CONTAINER=1 pnpm --filter @freecord/web build`) thành `apps/website/index.html` một file inline (CSS/JS inline, wasm inline, `/logo.svg` và `/field.svg` thành data URI).
+- `apps/web/scripts/build-website.mjs` (không còn ở `tools/lab`): build container SPA TanStack Start (`FREECORD_CONTAINER=1 vite build`) thành `apps/web/dist-website/index.html` (gitignored) một file inline (CSS/JS inline, wasm inline, `/logo.svg` và `/field.svg` thành data URI).
 - `lab/landscape.mjs`: sinh minh họa vector mẫu vào `apps/web/public/field.svg`.
 - `scripts/contract.sh`: build Rust contract `wasm32-unknown-unknown` từ workspace và copy ra `packages/contract-artifacts/dist/freecord.wasm`, kiểm export `update_state`.
 - `scripts/check-freeze.mjs`: kiểm bất biến đóng băng — `blake3(dist/freecord.wasm) == contracts.json current` và registry schema v2 hợp lệ; nhận base ref tùy chọn làm arg để bắt wasm đổi mà registry chưa đổi. Không đổi gì, chỉ exit khác 0 khi lệch.
 - `scripts/sign-pointer.mjs`: đọc seed nhà phát hành từ env `FREECORD_PUBLISHER_SEED` (không argv, không log), ký upgrade pointer `{current, protocol, minProtocol, issued}` và ghi `publisher`+`pointer` vào `contracts.json`.
 - `scripts/release-contract.sh`: `FREECORD_NEW_GENERATION=1 pnpm run release:contract` — build wasm rồi in các bước registry phải làm, chạy `check-freeze` để chặn khi chưa đóng băng.
-- `scripts/release-web.sh`: `pnpm run release:web` — chạy `check-freeze`, `pnpm run build:web`, rồi `fdev -p ${FREENET_PORT:-7509} website update ./apps/website --key freecord --timeout 45`.
+- `scripts/release-web.sh`: `pnpm run release:web` — chạy `check-freeze`, `pnpm run build:web`, rồi `fdev -p ${FREENET_PORT:-7509} website update ./apps/web/dist-website --key freecord --timeout 45`.
 - `scripts/setup-linux.sh`: tải `freenet` và `fdev` 1.0.0 từ GitHub, kiểm SHA-256, cài vào `.bin/` ở root repo (không sudo, không cài service).
 - `scripts/try-freecord.sh`, `scripts/run-website.sh`: dựng binary/install nếu thiếu rồi chạy lab hoặc publish/test website container trên peer cô lập (`tests/container.mjs`).
 
@@ -25,7 +25,7 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 - `setup-linux.sh` chỉ cho Linux x86-64; không đổi hash để "cho chạy", không tự tải bản khác.
 - Lab chỉ bind loopback; cổng qua `LAB_PORT`, `LAB_PEER_PORT`; dữ liệu lab trong `LAB_HOME` tách khỏi hồ sơ người dùng.
 - Mọi script chạy với `process.umask(0o077)` khi ghi hồ sơ/khóa; không in khóa hay invite ra log.
-- `lab/web.mjs` giữ `apps/website/index.html` tự chứa: inline script/style/wasm, chặn `</script` trong payload; dùng đường dẫn từ `import.meta.url`, không phụ thuộc cwd. `apps/website/index.html` vẫn là output sinh tự động được commit.
+- `build-website.mjs` giữ `dist-website/index.html` tự chứa: inline script/style/wasm, chặn `</script` trong payload; dùng đường dẫn từ `import.meta.url`, không phụ thuộc cwd. `dist-website` là output sinh tự động, không commit; build lại trước mỗi lần publish.
 - `dev-server/server.mjs` giữ CSP chặt và chỉ bind `127.0.0.1`; phục vụ asset từ `dist/client` không cho path traversal.
 
 ## Work Guidance

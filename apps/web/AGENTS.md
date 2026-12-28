@@ -35,7 +35,7 @@ Chứa ứng dụng web loopback (`@freecord/web`) viết bằng TanStack Start 
 
 - Sửa model/chiếu dữ liệu: chạy `tests/model.test.mjs` trước; không nhân bản logic giữa `src/model.mjs` và `packages/transport/src/native.mjs`.
 - Sửa UI/voice: kiểm bằng `pnpm run test:browser`; sửa luồng website shell thì thêm `pnpm run test:container`.
-- Đổi class Tailwind trong `src/**/*.{mjs,jsx,ts,tsx}`: chạy `pnpm --filter @freecord/web build:css` và commit `src/tailwind.css`; `pnpm run build:web` build container SPA (`FREECORD_CONTAINER=1`) rồi nội tuyến `apps/website/index.html`.
+- Đổi class Tailwind trong `src/**/*.{mjs,jsx,ts,tsx}`: chạy `pnpm --filter @freecord/web build:css` và commit `src/tailwind.css`; `pnpm run build:web` build container SPA (`FREECORD_CONTAINER=1`) rồi nội tuyến `apps/web/dist-website/index.html` (gitignored; `scripts/build-website.mjs`).
 
 ## Verification
 

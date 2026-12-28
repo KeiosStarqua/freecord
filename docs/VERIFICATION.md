@@ -26,8 +26,8 @@ Executed on Linux x86-64 using Node 24.22.2, pnpm 12.30.1 (migrated from npm 11.
 | `pnpm run test:integration` | Passed | Loopback HTTP server token/origin checks, signed invite and two profiles, CLI over server API and `--native`, layout/edit/reply/react/delete, DM purge and group invite, reused invite distinct identities, bot, webhook token checks, owner checks and ban |
 | `pnpm run test:network` | Passed | Two isolated freenet-core network processes with separate data/config/UDP ports; second peer fetched the contract, accepted invite, exchanged message and verified reply ID |
 | `pnpm run test:browser` | Passed | Chromium/Playwright seeded room: escaped text, poll, search, invite, channel, DM reload; real RTCPeerConnection with fake media, remote video, mute/hangup; mobile layout and 70,000-byte multipart attachment; fresh onboarding invite link |
-| `pnpm run test:container` | Passed | Published `apps/website` on isolated Freenet peer: automatic 24-word BIP-39 recovery phrase + v4 encrypted backup without embedded phrase/pass, contract vault reload (`#vault=k.<token>`), legacy fragment migration, restore from v4 file + phrase, restore from recovery phrase alone, two isolated pages and live message update |
-| Dev entry points | Passed | `pnpm run dev:web` served loopback UI on port 8788; `pnpm run dev:website` served static landing page on port 8789 |
+| `pnpm run test:container` | Passed | Published `apps/web/dist-website` on isolated Freenet peer: automatic 24-word BIP-39 recovery phrase + v4 encrypted backup without embedded phrase/pass, contract vault reload (`#vault=k.<token>`), legacy fragment migration, restore from v4 file + phrase, restore from recovery phrase alone, two isolated pages and live message update |
+| Dev entry points | Passed | `pnpm run dev:web` served loopback UI on port 8788; `pnpm run dev:website` served the built container page on port 8789 |
 | Syntax check | Passed | `node --check` across app, package, tool and test modules |
 
 ## Boundaries

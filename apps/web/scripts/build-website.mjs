@@ -1,13 +1,14 @@
 import {spawn} from 'node:child_process'
 import {readFileSync} from 'node:fs'
-import {mkdir, readFile, writeFile} from 'node:fs/promises'
+import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {join, resolve, sep} from 'node:path'
 
-const root = fileURLToPath(new URL('../..', import.meta.url))
-const web = join(root, 'apps', 'web')
+// Builds the Freenet website container: Vite (FREECORD_CONTAINER=1) -> one self-contained
+// apps/web/dist-website/index.html, the directory `fdev website publish|update` consumes.
+const web = fileURLToPath(new URL('..', import.meta.url))
 const client = join(web, 'dist-container', 'client')
-const website = join(root, 'apps', 'website')
+const website = join(web, 'dist-website')
 
 const run = (cmd, args, opts) => new Promise((done, fail) => {
   const child = spawn(cmd, args, {stdio: 'inherit', ...opts})
@@ -15,8 +16,9 @@ const run = (cmd, args, opts) => new Promise((done, fail) => {
   child.on('exit', code => code === 0 ? done() : fail(new Error(`${cmd} ${args.join(' ')} exited with ${code}`)))
 })
 
-// build:css then vite build; FREECORD_CONTAINER=1 makes vite emit the SPA shell to dist-container/client
-await run('pnpm', ['--filter', '@freecord/web', 'build'], {cwd: root, env: {...process.env, FREECORD_CONTAINER: '1'}})
+// FREECORD_CONTAINER=1 makes vite emit the SPA shell to dist-container/client
+await run('pnpm', ['run', 'build:css'], {cwd: web})
+await run('pnpm', ['exec', 'vite', 'build'], {cwd: web, env: {...process.env, FREECORD_CONTAINER: '1'}})
 
 let html
 try {
@@ -83,6 +85,7 @@ if (/<link\b[^>]*\brel\s*=\s*["']?stylesheet/i.test(html)
   throw new Error('External asset reference remains in container HTML')
 }
 
+await rm(website, {recursive: true, force: true})
 await mkdir(website, {recursive: true})
 await writeFile(join(website, 'index.html'), html)
 console.log('Static container ready', html.length, 'characters')

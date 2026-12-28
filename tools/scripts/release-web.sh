@@ -8,4 +8,4 @@ if ! command -v fdev >/dev/null; then bash tools/scripts/setup-linux.sh; fi
 
 node tools/scripts/check-freeze.mjs
 pnpm run build:web
-fdev -p "${FREENET_PORT:-7509}" website update ./apps/website --key freecord --timeout 45
+fdev -p "${FREENET_PORT:-7509}" website update ./apps/web/dist-website --key freecord --timeout 45

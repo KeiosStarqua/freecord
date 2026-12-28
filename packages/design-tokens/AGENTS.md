@@ -18,7 +18,7 @@ Package TypeScript `@freecord/design-tokens` lưu toàn bộ design system hiệ
 - Toàn bộ code trong package viết bằng TypeScript (`.ts`); Node chạy bằng `--experimental-strip-types` (không cần build JS).
 - Mọi thay đổi design system sửa `src/tokens.ts` trước, chạy `pnpm --filter @freecord/design-tokens build`, rồi commit cả `tokens.css` và `apps/web/src/tokens.css`.
 - Không sửa trực tiếp `tokens.css`, `apps/web/src/tokens.css` hay các biến `--bg`/`--size` trong `apps/web/src/ui.css`; giữ tương thích tên biến hiện tại cho `apps/web/src/ui.css` và `apps/web/src/app/controller.mjs` (`data-theme`, `.dense`).
-- `apps/web/src/routes/__root.tsx` nạp CSS theo thứ tự `tokens` → `tailwind` → `ui` qua link stylesheet (Vite `?url`); `tools/lab/web.mjs` nội tuyến CSS từ container SPA build. Tailwind map token trong `apps/web/styles/tailwind.css`, không khai báo lại giá trị màu trong đó.
+- `apps/web/src/routes/__root.tsx` nạp CSS theo thứ tự `tokens` → `tailwind` → `ui` qua link stylesheet (Vite `?url`); `apps/web/scripts/build-website.mjs` nội tuyến CSS từ container SPA build. Tailwind map token trong `apps/web/styles/tailwind.css`, không khai báo lại giá trị màu trong đó.
 
 ## Work Guidance
 

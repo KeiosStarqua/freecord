@@ -20,22 +20,8 @@
       "outputs": [
         "dist/**",
         "dist-container/**",
+        "dist-website/**",
         "src/tailwind.css"
-      ]
-    },
-    "@freecord/website#build": {
-      "dependsOn": [
-        "^build",
-        "@freecord/web#build"
-      ],
-      "inputs": [
-        "package.json",
-        "$TURBO_ROOT$/apps/web/**",
-        "$TURBO_ROOT$/packages/**",
-        "$TURBO_ROOT$/tools/lab/web.mjs"
-      ],
-      "outputs": [
-        "index.html"
       ]
     },
     "dev": {

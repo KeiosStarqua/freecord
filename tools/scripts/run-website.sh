@@ -43,7 +43,7 @@ fi
 name=$(cat "$base/site-key-name")
 action=publish
 if [[ -f "$base/published" ]]; then action=update; fi
-HOME="$base" XDG_CONFIG_HOME="$base/config" fdev -p "$port" website "$action" ./apps/website --key "$name" --timeout 45 2>&1 | sed "s@127[.]0[.]0[.]1:7509/@127.0.0.1:$port/@g" | tee "$base/publication.log"
+HOME="$base" XDG_CONFIG_HOME="$base/config" fdev -p "$port" website "$action" ./apps/web/dist-website --key "$name" --timeout 45 2>&1 | sed "s@127[.]0[.]0[.]1:7509/@127.0.0.1:$port/@g" | tee "$base/publication.log"
 touch "$base/published"
 url=$(awk '/^URL: /{print $2}' "$base/publication.log")
 if [[ -z "$url" ]]; then echo 'No website URL in fdev output.' >&2; exit 1; fi
