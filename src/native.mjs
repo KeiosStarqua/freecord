@@ -131,7 +131,12 @@ export class Native {
    const name=str(p.name,72),nick=validNick(p.nick),seed=secret(),room=pub(seed)
    const u={seed,nick,name,public:!!p.public,keys:{1:secret()},past:{},epoch:1}
    const layout={...defaults(),name,v:1,public:u.public,blockedKeys:[],deputies:[],history:500,size:64000}
-   for(const s of allScopes(room,layout))await this.init(u,s,layout,[room])
+   const scopes=allScopes(room,layout)
+   let done=0
+   await Promise.all(scopes.map(async s=>{
+     await this.init(u,s,layout,[room])
+     if(typeof p.progress==='function')p.progress(++done,scopes.length)
+   }))
    this.users[room]=u;this.persist()
    return {room}
  }

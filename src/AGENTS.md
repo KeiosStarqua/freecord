@@ -16,7 +16,7 @@ Cầu nối giữa UI/Node client và contract Freenet WASM: transport WebSocket
 - Khóa là chuỗi base64url 43 ký tự; mọi kiểm tra quyền dùng khóa đầy đủ, không dùng member ID ngắn.
 - Scope contract gồm loại chính (`guild`, `members`, `audit`, `dm`, `social`, `signals`, `presence`, `requests`, `listing`, `reports`, `moderation`, `admissions`) và scope theo kênh (`chat`, `files`, `events`, `votes`, `activity`, `calls` nếu voice/stage).
 - `Native.call` không chạy song song trên cùng client; lỗi một call không làm kẹt hàng đợi.
-- `create` tạo layout v1 với `history:500`, `size:64000`, `public` theo yêu cầu; chỉ owner được `saveLayout`, `invite`, `ban`, `deputize`, `decide`.
+- `create` tạo layout v1 với `history:500`, `size:64000`, `public` theo yêu cầu, khởi tạo các scope song song (`Promise.all`) và gọi callback `p.progress(done,total)` nếu có để UI báo tiến độ; một scope lỗi làm hỏng cả lời gọi; chỉ owner được `saveLayout`, `invite`, `ban`, `deputize`, `decide`.
 - Invite bắt đầu `FC2.`, receipt đơn `FCA2.`; từ chối chữ ký/khóa sai hoặc tự tham gia trùng.
 - `snapshot` cache 45 giây, xóa cache khi contract đổi; phải giữ tương thích với shape `build()` trong `app/model.mjs`.
 - Không log khóa, seed, invite hay vault.

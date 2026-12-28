@@ -16,6 +16,7 @@ Chứa ứng dụng web loopback: chiếu trạng thái từ snapshot contract, 
 
 ## Local Contracts
 
+- `dialog` khoá nút submit và khôi phục nhãn gốc ở `finally`; khi tạo cộng đồng, `progress(done,total)` cập nhật nút thành `Creating n/total` rồi `Finishing…` để người dùng thấy tiến độ trên peer thật.
 - `unpack` phải fallback plain text thành `{k:'post',c:'general',text}`; mọi object hợp lệ có `k` dạng chuỗi.
 - Chỉ nhận file an toàn qua `attachment`: data URL ảnh/audio/octet-stream (không SVG/JS/URL ngoài), độ dài < 710000; `resolveFile` ráp `part` tối đa 16 mảnh cùng khóa tác giả đầy đủ.
 - Quyền: `canPost` xét owner, timeout, announcement, `c.write`; không dùng member ID ngắn cho quyết định bảo mật (DM trùng ID bị bỏ).

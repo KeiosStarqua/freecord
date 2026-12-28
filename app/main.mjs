@@ -125,9 +125,11 @@ function dialog(title, html, callback, submit = 'Save') {
     e.preventDefault();
     if (!callback || working) return;
     const f = e.target;
+    const submitBtn = f.querySelector('[type=submit]');
+    const label = submitBtn.textContent;
     try {
       working = true;
-      f.querySelector('[type=submit]').disabled = true;
+      submitBtn.disabled = true;
       const fields = Object.fromEntries(new FormData(f));
       await callback(fields);
       if (modal.contains(f)) modal.close();
@@ -135,7 +137,8 @@ function dialog(title, html, callback, submit = 'Save') {
       error(e);
     } finally {
       working = false;
-      f.querySelector('[type=submit]').disabled = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = label;
     }
   };
   if (!modal.open) modal.showModal();
@@ -989,7 +992,15 @@ async function handle(op, id = '', el = null) {
             '<small>Encrypted by default. Each community is a Freecord room.</small>'
           : area('Portable Freecord invite code', 'code', '', 20000)),
       async (v) => {
-        const out = await api(op === 'new' ? 'create' : 'accept', { ...v, public: !!v.public });
+        const submitBtn = modal.querySelector('[type=submit]');
+        if (op === 'new' && submitBtn) submitBtn.textContent = 'Creating…';
+        const out = await api(op === 'new' ? 'create' : 'accept', {
+          ...v,
+          public: !!v.public,
+          progress: (done, total) => {
+            if (working && submitBtn) submitBtn.textContent = done === total ? 'Finishing…' : `Creating ${done}/${total}`;
+          },
+        });
         await boot(out.room);
         if (out.warning) error(out.warning);if(native)notice('Save your identity before closing · Community menu → Save encrypted identity file')
       },
