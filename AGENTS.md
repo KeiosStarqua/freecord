@@ -211,6 +211,7 @@ Use [Phosphor Icons](https://phosphoricons.com/) (source: https://github.com/pho
 - `packages/sdk/AGENTS.md` — adapter client và tích hợp bot/webhook
 - `contracts/freecord/AGENTS.md` — contract Rust/WASM (ACL, mã hóa, chữ ký)
 - `contracts/registry/AGENTS.md` — release registry contract (bản ghi phát hành do publisher ký, client cũ tự phát hiện bản mới)
+- `contracts/vault-delegate/AGENTS.md` — delegate lưu token vault theo contract website (tự mở lại identity khi vào URL trống)
 - `tools/AGENTS.md` — dev-server, lab, peer cô lập, seed, loopback STUN, build website, scripts cài binary
 - `tests/AGENTS.md` — unit, contract, integration, network, browser và container test
 - `docs/AGENTS.md` — tài liệu thiết kế, coverage, verification và giấy phép nhúng
