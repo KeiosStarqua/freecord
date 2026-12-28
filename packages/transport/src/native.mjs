@@ -2,7 +2,7 @@ import {Transport,enc,dec} from './transport.mjs'
 import {Registry,compat} from './resolver.mjs'
 import {refreshRegistry} from './release.mjs'
 import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,row} from '@freecord/crypto'
-import {defaults,pack,unpack,validId,canPost} from '@freecord/web/model'
+import {defaults,pack,unpack,validId,canPost,memberUid} from '@freecord/web/model'
 export const check=(ok,why='Invalid request')=>{if(!ok)throw Error(why)}
 const str=(s,max=96)=>{check(typeof s==='string'&&s.trim()&&s.length<=max,'Invalid or missing text');return s.trim()}
 const isKey=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s)
@@ -20,6 +20,10 @@ const CREATE_CONCURRENCY=4,CREATE_ATTEMPTS=3
 // Key in the identity store holding the reconcile checkpoint record. Room keys
 // are 43-char base64url so this literal can never collide with one.
 const RECONCILE_KEY='reconcile'
+// Global identity seed for profiles without a vault (loopback Client).
+const GLOBAL_KEY='global'
+const NOT_FOUND=/not found|missing contract/i
+const bytes=s=>new TextEncoder().encode(s).length
 const VAULT_SALT=b64(new TextEncoder().encode('freecord-vault-1'))
 const newId=()=>b64(crypto.getRandomValues(new Uint8Array(15)))
 const sorted=a=>[...new Set(a)].sort()
@@ -47,8 +51,8 @@ export class Native {
    const loaded=store?.load?.()
    const doc=(loaded&&typeof loaded==='object'&&!Array.isArray(loaded))?loaded:{}
    const users={}
-   for(const k of Object.keys(doc))if(k!==RECONCILE_KEY)users[k]=doc[k]
-   this.storage=store;this.users=users;this.reconcile=doc[RECONCILE_KEY];this.listeners=new Set();this.cache=new Map();this.changes=new Map();this.tail=Promise.resolve()
+   for(const k of Object.keys(doc))if(k!==RECONCILE_KEY&&k!==GLOBAL_KEY)users[k]=doc[k]
+   this.storage=store;this.users=users;this.reconcile=doc[RECONCILE_KEY];this.global=doc[GLOBAL_KEY]&&isKey(doc[GLOBAL_KEY].seed)?{seed:doc[GLOBAL_KEY].seed}:null;this.listeners=new Set();this.cache=new Map();this.changes=new Map();this.tail=Promise.resolve()
    this.net=new Transport(url,wasm,id=>{
      if(id)this.cache.delete(id);else this.cache.clear()
      this.changes.set(id,(this.changes.get(id)||0)+1)
@@ -73,7 +77,7 @@ export class Native {
  call(op,p={}){
    const task=this.tail.then(()=>this.dispatch(op,p));this.tail=task.catch(()=>{});return task
  }
- saveStore(){this.storage?.save?.({...this.users,[RECONCILE_KEY]:this.reconcile})}
+ saveStore(){this.storage?.save?.({...this.users,[RECONCILE_KEY]:this.reconcile,...(this.global?{[GLOBAL_KEY]:this.global}:{})})}
  persist(){this.saveStore();if(this.vaultCtx)this.vaultSave()}
  vaultSalt=''
  vaultToken=''
@@ -221,7 +225,7 @@ export class Native {
  async init(u,s,space,members){
    const p=this.makePolicy(u,s,space,members),rows=[]
    if(s[2]==='guild')rows.push(this.encode(u,s,p,'space','space',space))
-   if(s[2]==='members')rows.push(this.encode(u,s,p,'profile','profile',{k:'profile',nickname:u.nick,bio:'',status:'Available'}))
+   if(s[2]==='members')rows.push(this.encode(u,s,p,'profile','profile',{k:'profile',nickname:u.nick,bio:'',status:'Available',...this.linkFor(s[1],pub(u.seed))}))
    if(s[2]==='listing')rows.push(this.encode(u,s,p,'listing','listing',{name:space.listed?space.name:'',listed:!!space.listed}))
    const d={p,rows}
    const id=await this.net.create(s,d);this.cache.set(id,{doc:d,time:now()})
@@ -329,7 +333,7 @@ export class Native {
    const u={seed,nick,auth:[pub(voucher),grant,sign(voucher,['join',room,who])],epoch,keys:{[epoch]:key},past:{},public:!!open}
    const layout=await this.layout(room,u)
    check(u.public===!!layout.public,'Invalid invite mode')
-   await this.putEntry(u,scope(room,'members'),'profile',{k:'profile',nickname:nick,status:'Available',bio:''},'profile')
+   await this.putEntry(u,scope(room,'members'),'profile',{k:'profile',nickname:nick,status:'Available',bio:'',...this.linkFor(room,who)},'profile')
    this.users[room]=u;this.persist()
    return {room,room_owner_key:room}
  }
@@ -374,7 +378,10 @@ export class Native {
        if(kind==='activity'){activity.push({who,at,c:slot,id,move:x.move,game:x.game});continue}
        if(kind==='members'){
          if(layout.blockedKeys?.includes(who)||layout.blockedKeys?.includes(r.auth[0]))continue
-         members.push({member_id:who,verifying_key:who,nickname:String(x.nickname||who.slice(0,8)).slice(0,48),deputized_by:layout.deputies?.includes(who)?[room]:[],ticket:r.auth[0]})
+         const uid=memberUid(room,who,x.uid,x.link,verify)
+         const member={member_id:who,verifying_key:who,nickname:String(x.nickname||who.slice(0,8)).slice(0,48),deputized_by:layout.deputies?.includes(who)?[room]:[],ticket:r.auth[0]}
+         if(uid)member.uid=uid
+         members.push(member)
          x.k='profile'
        }
        if(direct.has(kind)){
@@ -416,8 +423,222 @@ export class Native {
    return {space:effective,logs,reports,moderation,requests,activity,presence,topics,me:meInfo,members,messages,inbox:[...inbox.values()],config:{max_message_size:layout.size||64000,max_recent_messages:layout.history||500,privacy_mode:u.public?'Public':'Private'}}
  }
 
+ // Global (room-independent) identity, contacts and mailbox.
+ globalKey(){
+   if(this.vaultCtx)return this.vaultCtx.seed
+   if(!this.global?.seed){this.global={seed:secret()};this.persist()}
+   return this.global.seed
+ }
+ linkFor(room,memberKey){
+   const gs=this.globalKey()
+   return {uid:pub(gs),link:sign(gs,['link',room,memberKey])}
+ }
+ async readAbsent(s,force=false){
+   try{return await this.read(s,force)}catch(e){if(NOT_FOUND.test(e?.message||''))return null;throw e}
+ }
+ async gEnsure(nick){
+   const seed=this.globalKey(),owner=pub(seed),u={seed}
+   const ids=scope(owner,'identity')
+   let idDoc=await this.readAbsent(ids)
+   if(!idDoc){
+     const named=nick!==undefined?validNick(nick):(Object.values(this.users).find(x=>x.nick)?.nick||'Member')
+     const pol=policy(seed,ids,{write:[]})
+     const t=now(),data=JSON.stringify({display_name:named,avatar:'',banner:'',bio:'',pronouns:'',created:t})
+     const doc={p:pol,rows:[row(u,ids,pol,'set','identity',data,t,t)]}
+     await this.net.create(ids,doc)
+     this.cache.set(this.net.describe(ids).id,{doc,time:now()})
+     idDoc=doc
+   }else if(nick!==undefined){
+     const cur=idDoc.rows.find(r=>r.who===owner&&r.id==='identity')
+     let old={};try{old=JSON.parse(cur?.data||'{}')}catch{}
+     if(old.display_name!==validNick(nick))await this.gProfile({display_name:validNick(nick)})
+   }
+   for(const kind of ['mailbox','contacts']){
+     const s=scope(owner,kind)
+     if(await this.readAbsent(s))continue
+     const pol=policy(seed,s,{write:kind==='mailbox'?['*']:[]})
+     const doc={p:pol,rows:[]}
+     await this.net.create(s,doc)
+     this.cache.set(this.net.describe(s).id,{doc,time:now()})
+   }
+   return {seed,owner}
+ }
+ async gMail(seed,targetOwner,s,doc,id,obj,t=now()){
+   const who=pub(seed)
+   const ct=encrypt(pair(seed,targetOwner,targetOwner),obj,['mail',targetOwner,who,id])
+   check(ct.length<=3600,'Message is too long (max 2000 bytes of text)')
+   const data=JSON.stringify({sender:who,sealed:'',ct,expiry:0})
+   check(bytes(data)<=4096,'Message is too large')
+   const r=row({seed},s,doc.p,'msg',id,data,t,t)
+   await this.update(s,{p:doc.p,rows:[r]})
+   return r
+ }
+ gDecodeMailbox(seed,owner,doc){
+   const out=[]
+   for(const r of doc?.rows||[]){
+     if(r.op!=='msg')continue
+     let msg
+     try{msg=JSON.parse(r.data)}catch{continue}
+     if(!msg||typeof msg.ct!=='string'||msg.sender!==r.who)continue
+     let obj
+     try{
+       const key=r.who===owner?pair(seed,owner,owner):pair(seed,r.who,owner)
+       obj=decrypt(key,msg.ct,['mail',owner,r.who,r.id])
+     }catch{continue}
+     if(!obj||typeof obj!=='object'||Array.isArray(obj))continue
+     out.push({row:r,obj,dir:r.who===owner?'out':'in'})
+   }
+   return out.sort((a,b)=>a.row.t-b.row.t||a.row.id.localeCompare(b.row.id))
+ }
+ async gInit(p={}){
+   const g=await this.gEnsure(typeof p.nick==='string'?p.nick:undefined)
+   return {self:{key:g.owner,short:g.owner.slice(0,8)}}
+ }
+ async gProfile(p={}){
+   const seed=this.globalKey(),owner=pub(seed),g=await this.gEnsure()
+   const s=scope(owner,'identity'),d=await this.readAbsent(s,true)
+   check(d,'Global identity is not initialized')
+   const prior=d.rows.find(r=>r.who===owner&&r.id==='identity')
+   let old={};try{old=JSON.parse(prior?.data||'{}')}catch{}
+   const displayName=p.display_name===undefined?String(old.display_name||'Member'):String(p.display_name).trim()
+   check(displayName&&bytes(displayName)<=64,'Invalid display name')
+   const bio=p.bio===undefined?(typeof old.bio==='string'?old.bio:''):String(p.bio)
+   check(bytes(bio)<=512,'Bio is too long (512 bytes)')
+   const t=now(),obj={display_name:displayName,avatar:typeof old.avatar==='string'?old.avatar:'',banner:typeof old.banner==='string'?old.banner:'',bio,pronouns:typeof old.pronouns==='string'?old.pronouns:'',created:Number.isSafeInteger(old.created)?old.created:t}
+   const rev=prior?Math.max(t,prior.rev+1):t
+   const r=row({seed},s,d.p,'set','identity',JSON.stringify(obj),t,rev)
+   await this.update(s,{p:d.p,rows:[r]})
+   return {display_name:obj.display_name,bio:obj.bio}
+ }
+ async gLookup(p={}){
+   check(isKey(p.key),'Invalid key')
+   const s=scope(p.key,'identity'),d=await this.readAbsent(s)
+   if(!d)return {key:p.key,profile:null}
+   const r=d.rows.filter(x=>x.who===p.key&&x.id==='identity').sort((a,b)=>b.rev-a.rev||b.sig.localeCompare(a.sig))[0]
+   if(!r)return {key:p.key,profile:null}
+   let x;try{x=JSON.parse(r.data)}catch{return {key:p.key,profile:null}}
+   if(!x||typeof x.display_name!=='string')return {key:p.key,profile:null}
+   return {key:p.key,profile:{display_name:x.display_name.slice(0,64),bio:typeof x.bio==='string'?x.bio.slice(0,512):''}}
+ }
+ async gContact(p={}){
+   const seed=this.globalKey(),self=pub(seed)
+   await this.gEnsure()
+   const peer=p.peer
+   check(isKey(peer)&&peer!==self,'Invalid contact')
+   const state=p.state
+   check(['requested','friend','blocked','none'].includes(state),'Invalid contact state')
+   const label=typeof p.label==='string'?p.label:''
+   check(bytes(label)<=32,'Label is too long (32 bytes)')
+   const cs=scope(self,'contacts'),cd=await this.readAbsent(cs)
+   check(cd,'Global contacts are not initialized')
+   if(state==='requested'||state==='friend')check(await this.readAbsent(scope(peer,'mailbox')),'This person has not opened Freecord yet.')
+   const prior=cd.rows.find(r=>r.who===self&&r.id===peer)
+   const t=now(),rev=prior?Math.max(t,prior.rev+1):t
+   const r=row({seed},cs,cd.p,'set',peer,JSON.stringify({peer,state,label}),t,rev)
+   await this.update(cs,{p:cd.p,rows:[r]})
+   const rs=scope(peer,'mailbox'),rd=await this.readAbsent(rs)
+   if(rd)await this.gMail(seed,peer,rs,rd,newId(),{k:'friend',state,to:peer,t},t)
+   else check(state==='blocked'||state==='none','This person has not opened Freecord yet.')
+   return {peer,state,label}
+ }
+ async gSend(p={}){
+   const seed=this.globalKey(),self=pub(seed)
+   await this.gEnsure()
+   const to=p.to
+   check(isKey(to)&&to!==self,'Invalid recipient')
+   check(typeof p.text==='string'&&p.text.length>0,'Invalid or missing text')
+   check(bytes(p.text)<=2000,'Direct messages are limited to 2000 bytes')
+   const text=p.text
+   const cs=scope(self,'contacts'),cd=await this.readAbsent(cs)
+   const cRow=cd?.rows.filter(r=>r.who===self&&r.id===to).sort((a,b)=>b.rev-a.rev||b.sig.localeCompare(a.sig))[0]
+   let cstate='none';try{cstate=JSON.parse(cRow?.data||'{}').state||'none'}catch{}
+   check(cstate!=='blocked','Recipient is blocked')
+   const ms=scope(self,'mailbox'),md=await this.readAbsent(ms,true)
+   check(md,'Global mailbox is not initialized')
+   const latest=peer=>{
+     let f
+     for(const m of this.gDecodeMailbox(seed,self,md)){
+       if(m.dir!=='in'||m.row.who!==peer||m.obj.k!=='friend')continue
+       if(!f||m.row.t>f.t||(m.row.t===f.t&&m.row.id>f.id))f={t:m.row.t,id:m.row.id,state:m.obj.state}
+     }
+     return f?.state
+   }
+   check(latest(to)!=='blocked','You cannot message this person')
+   const rs=scope(to,'mailbox'),rd=await this.readAbsent(rs)
+   check(rd,'This person has not opened Freecord yet.')
+   const t=now(),obj={k:'msg',to,text,t}
+   await this.gMail(seed,to,rs,rd,newId(),obj,t)
+   const md2=await this.readAbsent(ms,true)
+   const copy=await this.gMail(seed,self,ms,md2,newId(),{...obj},t)
+   return {ok:true,id:mid(copy)}
+ }
+ async gSnapshot(){
+   const seed=this.globalKey(),self=pub(seed)
+   await this.gEnsure()
+   const cs=scope(self,'contacts'),ms=scope(self,'mailbox'),ids=scope(self,'identity')
+   const [cd,md,idDoc]=await Promise.all([this.readAbsent(cs),this.readAbsent(ms),this.readAbsent(ids)])
+   let profile={display_name:'Member',bio:'',created:0}
+   const ir=idDoc?.rows.filter(r=>r.who===self&&r.id==='identity').sort((a,b)=>b.rev-a.rev||b.sig.localeCompare(a.sig))[0]
+   if(ir){try{const x=JSON.parse(ir.data);if(x&&typeof x.display_name==='string')profile={display_name:x.display_name.slice(0,64),bio:typeof x.bio==='string'?x.bio.slice(0,512):'',created:Number.isSafeInteger(x.created)?x.created:0}}catch{}}
+   const mine=new Map()
+   for(const r of cd?.rows||[]){
+     if(r.who!==self||typeof r.id!=='string'||r.id===self)continue
+     let x;try{x=JSON.parse(r.data)}catch{continue}
+     if(!x||x.peer!==r.id||!['requested','friend','blocked','none'].includes(x.state))continue
+     const prev=mine.get(r.id)
+     if(!prev||r.rev>prev.rev||(r.rev===prev.rev&&r.sig>prev.sig))mine.set(r.id,{peer:r.id,state:x.state,label:typeof x.label==='string'?x.label.slice(0,32):'',rev:r.rev,sig:r.sig})
+   }
+   const peerFriend=new Map(),convs=new Map()
+   for(const m of this.gDecodeMailbox(seed,self,md)){
+     const {row:r,obj,dir}=m
+     if(obj.k==='friend'){
+       const peer=dir==='in'?r.who:obj.to
+       if(!isKey(peer)||peer===self||!['requested','friend','blocked','none'].includes(obj.state))continue
+       if(dir==='in'){
+         const prev=peerFriend.get(peer)
+         if(!prev||r.t>prev.t||(r.t===prev.t&&r.id>prev.id))peerFriend.set(peer,{t:r.t,id:r.id,state:obj.state})
+       }
+       continue
+     }
+     if(obj.k!=='msg'||typeof obj.text!=='string')continue
+     const peer=dir==='in'?r.who:obj.to
+     if(!isKey(peer)||peer===self||(dir==='in'&&obj.to!==self))continue
+     if(!convs.has(peer))convs.set(peer,{peer,messages:[]})
+     convs.get(peer).messages.push({id:mid(r),dir:dir==='in'?'in':'out',text:obj.text,t:stamp(r.t),_t:r.t,_id:r.id})
+   }
+   const positive=s=>s==='requested'||s==='friend'
+   const contacts=[...mine.values()].map(({peer,state,label})=>{
+     const ps=peerFriend.get(peer)?.state||'none'
+     const effective=state==='blocked'?'blocked':positive(state)&&positive(ps)?'friend':state
+     return {peer,state:effective,label}
+   }).sort((a,b)=>a.peer.localeCompare(b.peer))
+   const incoming=new Set(),outgoing=new Set()
+   for(const [peer,pf] of peerFriend){
+     const cs2=mine.get(peer)?.state||'none'
+     if(pf.state==='blocked'||cs2==='blocked')continue
+     if(positive(pf.state)&&cs2==='none')incoming.add(peer)
+   }
+   for(const [peer,c] of mine){
+     const pf=peerFriend.get(peer)
+     if(c.state==='blocked'||pf?.state==='blocked')continue
+     if(c.state==='requested'&&!pf)outgoing.add(peer)
+   }
+   const conversations=[...convs.values()].map(c=>{
+     c.messages.sort((a,b)=>a._t-b._t||a._id.localeCompare(b._id))
+     const last=c.messages.at(-1)
+     const label=mine.get(c.peer)?.label
+     return {peer:c.peer,...(label?{name:label}:{}),last:last.text,messages:c.messages.map(({_t,_id,...x})=>x),_t:last._t}
+   }).sort((a,b)=>b._t-a._t||a.peer.localeCompare(b.peer)).map(({_t,...c})=>c)
+   return {self:{key:self,short:self.slice(0,8)},profile,contacts,conversations,requests:{incoming:[...incoming].sort(),outgoing:[...outgoing].sort()}}
+ }
  async dispatch(op,p){
    if(op==='rooms')return this.rooms()
+   if(op==='g-init')return this.gInit(p)
+   if(op==='g-snapshot')return this.gSnapshot()
+   if(op==='g-send')return this.gSend(p)
+   if(op==='g-contact')return this.gContact(p)
+   if(op==='g-profile')return this.gProfile(p)
+   if(op==='g-lookup')return this.gLookup(p)
    if(op==='create')return this.create(p)
    if(op==='accept')return this.accept(p)
    if(op==='lookup'){
@@ -450,7 +671,7 @@ export class Native {
      check(verify(room,['admit',room,who],grant)&&isKey(key),'Invalid approval')
      const u={seed,nick,auth:[who,grant,sign(seed,['join',room,who])],epoch,keys:{[epoch]:key},past:{},public:!!decision.public}
      await this.layout(room,u)
-     await this.putEntry(u,scope(room,'members'),'profile',{k:'profile',nickname:nick,status:'Available',bio:''},'profile')
+     await this.putEntry(u,scope(room,'members'),'profile',{k:'profile',nickname:nick,status:'Available',bio:'',...this.linkFor(room,who)},'profile')
      this.users[room]=u;this.persist()
      return {room}
    }
@@ -508,7 +729,7 @@ export class Native {
       const s=scope(room,'members'),d=await this.read(s)
       const old=d.rows.find(r=>r.who===self)
       const obj=op==='nick'?this.decode(u,s,d.p,old):unpack(p.text)
-      const result=await this.putEntry(u,s,'profile',{...obj,nickname:u.nick},'profile')
+      const result=await this.putEntry(u,s,'profile',{...obj,nickname:u.nick,...this.linkFor(room,self)},'profile')
       this.persist();return result
    }
    if(op==='report'||op==='moderate'){
