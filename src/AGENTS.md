@@ -9,7 +9,7 @@ Cầu nối giữa UI/Node client và contract Freenet WASM: transport WebSocket
 - `transport.mjs`: `Transport` mở WebSocket `/v1/contract/command`, mô tả scope (blake3 wasm hash + params), đọc/ghi contract.
 - `keys.mjs`: Ed25519/X25519, HKDF, AES-GCM, blake3, base64url, `scope`/`policy`/`row`, `encrypt`/`decrypt`/`pair`.
 - `native.mjs`: `Native` với `call` serialize tuần tự, `create`/`accept`/`invite`/`snapshot`, `cleanSpace`, `allScopes`, policy ACL và các `op` (`send`, `edit`, `delete`, `react`, `dm`, `ban`, `deputize`, `apply`, `claim`, `page`...).
-- `browser.mjs`: bundle entry cho Freenet website; tạo `globalThis.freecordClient` dùng transport cùng origin và store trong bộ nhớ.
+- `browser.mjs`: bundle entry cho Freenet website; tạo `globalThis.freecordClient` dùng transport cùng origin; lưu danh tính trong fragment URL `#vault=` qua cầu nối hash của shell vì iframe sandbox không có Web Storage (giới hạn 8192 ký tự).
 
 ## Local Contracts
 

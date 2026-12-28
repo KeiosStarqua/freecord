@@ -26,7 +26,7 @@
 | An toàn và kiểm toán | Một phần | Xem thay đổi do chủ phòng đăng còn trong cửa sổ lịch sử. Thiếu nhật ký bất biến, chống raid, AutoMod đầy đủ, khiếu nại, kiểm duyệt hình ảnh, bảo vệ trẻ em và Family Center |
 | Bot và webhook | Một phần | Lớp Bot dùng danh tính River riêng, lệnh mẫu và webhook POST loopback giới hạn một kênh. Thiếu OAuth2, gateway Discord, app directory, lệnh có UI, thanh toán và sandbox cho bên thứ ba |
 | Cài đặt | Một phần | 3 theme, mật độ tin, phím tắt, bố cục nhỏ, giao diện tiếng Anh, xuất JSON tin phòng. Thiếu bản địa hóa đa ngôn ngữ và kiểm định accessibility |
-| Khả năng lưu trữ | Một phần | Hợp đồng River và localStorage. Hết cửa sổ lịch sử có thể làm mất cả bố cục khi chủ phòng vắng lâu. Chưa có sao lưu nhiều thiết bị hoặc phục hồi toàn bộ |
+| Khả năng lưu trữ | Một phần | Hợp đồng River và localStorage; website container lưu danh tính tạm trong fragment URL `#vault=` để sống qua reload. Hết cửa sổ lịch sử có thể làm mất cả bố cục khi chủ phòng vắng lâu; hash giới hạn 8192 ký tự. Chưa có sao lưu nhiều thiết bị hoặc phục hồi toàn bộ |
 | Hiện diện | Một phần | Thông báo cuộc gọi có hạn và trạng thái tự đặt. Thiếu typing indicator toàn mạng, hiện diện chính xác và Rich Presence |
 | Discovery và onboarding | Chưa có | Thư mục công cộng toàn mạng, đề xuất server, mẫu đăng ký, câu hỏi onboarding, Server Guide và Server Insights |
 | Game và ứng dụng chung | Chưa có | Activities, overlay trò chơi, xem chung, nghe chung, tích hợp console, Spotify, Twitch, YouTube và liên kết tài khoản |
