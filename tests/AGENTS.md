@@ -30,7 +30,7 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 
 ## Verification
 
-- `npm test`, `npm run test:contracts`, `npm run test:integration`, `npm run test:network`, `npm run test:browser`, `npm run test:container` (hoặc `npm run verify`).
+- `pnpm test`, `pnpm run test:contracts`, `pnpm run test:integration`, `pnpm run test:network`, `pnpm run test:browser`, `pnpm run test:container` (hoặc `pnpm run verify`).
 
 ## Child DOX Index
 

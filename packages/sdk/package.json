@@ -8,8 +8,8 @@
     "./integrations": "./src/integrations.mjs"
   },
   "dependencies": {
-    "@freecord/transport": "0.2.0",
-    "@freecord/web": "0.2.0",
-    "@freecord/contract-artifacts": "0.2.0"
+    "@freecord/transport": "workspace:*",
+    "@freecord/web": "workspace:*",
+    "@freecord/contract-artifacts": "workspace:*"
   }
 }

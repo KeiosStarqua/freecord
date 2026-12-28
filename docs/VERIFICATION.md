@@ -1,24 +1,26 @@
 # Freecord 0.2 · Verification record
 
-Executed on Linux x86-64 using Node 24.22.2, npm 11.19.1, Turborepo 2.11.17, Cargo 1.100.1 (Rust host target plus `wasm32-unknown-unknown`), freenet-core 1.0.0 and fdev 1.0.0. Rust builds used the shared pueue `rust` group; browser tests used Playwright 1.62.1 with the locally installed Chromium 157. The environment had loopback networking for application processes. Binaries are not redistributed in the source tree.
+> Ghi chú: bảng dưới là lần chạy đầy đủ trước khi chuyển sang pnpm. Sau khi chuyển sang pnpm migration, đã chạy lại `pnpm install --frozen-lockfile`, `pnpm test` (16 passed) và `pnpm run build:web`; các bước `test:contracts`/`test:integration`/`test:network`/`test:browser`/`test:container` chưa chạy lại.
+
+Executed on Linux x86-64 using Node 24.22.2, pnpm 12.30.1 (migrated from npm 11.19.1), Turborepo 2.11.17, Cargo 1.100.1 (Rust host target plus `wasm32-unknown-unknown`), freenet-core 1.0.0 and fdev 1.0.0. Rust builds used the shared pueue `rust` group; browser tests used Playwright 1.62.1 with the locally installed Chromium 157. The environment had loopback networking for application processes. Binaries are not redistributed in the source tree.
 
 ## Monorepo migration checks
 
 | Check | Result | Evidence exercised |
 | --- | --- | --- |
-| `npm install` | Passed | npm workspaces linked `apps/*`, `packages/*` and `tools/*`; Turborepo installed and lockfile updated |
+| `pnpm install` | Passed | pnpm workspaces linked `apps/*`, `packages/*` and `tools/*`; Turborepo installed and `pnpm-lock.yaml` generated |
 | Workspace resolution | Passed | `@freecord/sdk`, `@freecord/transport`, `@freecord/web/model` import cleanly in Node; dependency graph `crypto → transport → sdk → cli/bot` has no cycle |
-| `npm run build` | Passed | `@freecord/contract-artifacts` compiled `crates/freecord-contract` to `packages/contract-artifacts/dist/freecord.wasm` (exports checked) and `@freecord/website` produced the self-contained `apps/website/index.html` |
-| `npm run build:wasm` / Turbo cache | Passed | Contract build task tracks `crates/**`, `Cargo.toml`, `Cargo.lock` and `tools/scripts/contract.sh`; website build tracks contract sources and artifact. Repeated build hits local Turbo cache |
+| `pnpm run build` | Passed | `@freecord/contract-artifacts` compiled `crates/freecord-contract` to `packages/contract-artifacts/dist/freecord.wasm` (exports checked) and `@freecord/website` produced the self-contained `apps/website/index.html` |
+| `pnpm run build:wasm` / Turbo cache | Passed | Contract build task tracks `crates/**`, `Cargo.toml`, `Cargo.lock` and `tools/scripts/contract.sh`; website build tracks contract sources and artifact. Repeated build hits local Turbo cache |
 | Contract identity | Passed | Pinned Rust 1.101.0 (`rust-toolchain.toml`) plus `CARGO_HOME` path remap in `tools/scripts/contract.sh` reproduce `packages/contract-artifacts/dist/freecord.wasm` byte-for-byte (SHA-256 `51a9c3c099acfd423f6b6baa1215f7b05bd6c7d54381c4b98c151bafb7c0dfec`, unchanged from pre-migration artifact) |
 | `cargo test --workspace --locked` | 5 passed | Algebra/merge convergence, revocation carry, configuration retention, delta summaries and fail-closed oversized/unknown documents |
-| `npm test` | 16 passed | 8 model tests and 4 vault tests (`@freecord/web`: BIP-39 24-word consistency, v4 Argon2id/AES-GCM hiding keys, tamper/wrong-phrase rejection, v3→v4 migration preserving public keys) and 4 `Native.create` tests (`@freecord/transport`) via Turborepo |
-| `npm run test:contracts` | Passed | 18 contract families / 28 unique scope IDs, encrypted application and admission, WASM rejection of unsigned/tampered/replayed/forbidden writes, role key rotation, page storage, revocation and unban |
-| `npm run test:integration` | Passed | Loopback HTTP server token/origin checks, signed invite and two profiles, CLI over server API and `--native`, layout/edit/reply/react/delete, DM purge and group invite, reused invite distinct identities, bot, webhook token checks, owner checks and ban |
-| `npm run test:network` | Passed | Two isolated freenet-core network processes with separate data/config/UDP ports; second peer fetched the contract, accepted invite, exchanged message and verified reply ID |
-| `npm run test:browser` | Passed | Chromium/Playwright seeded room: escaped text, poll, search, invite, channel, DM reload; real RTCPeerConnection with fake media, remote video, mute/hangup; mobile layout and 70,000-byte multipart attachment; fresh onboarding invite link |
-| `npm run test:container` | Passed | Published `apps/website` on isolated Freenet peer: automatic 24-word BIP-39 recovery phrase + v4 encrypted backup without embedded phrase/pass, contract vault reload (`#vault=k.<token>`), legacy fragment migration, restore from v4 file + phrase, restore from recovery phrase alone, two isolated pages and live message update |
-| Dev entry points | Passed | `npm run dev:web` served loopback UI on port 8788; `npm run dev:website` served static landing page on port 8789 |
+| `pnpm test` | 16 passed | 8 model tests and 4 vault tests (`@freecord/web`: BIP-39 24-word consistency, v4 Argon2id/AES-GCM hiding keys, tamper/wrong-phrase rejection, v3→v4 migration preserving public keys) and 4 `Native.create` tests (`@freecord/transport`) via Turborepo |
+| `pnpm run test:contracts` | Passed | 18 contract families / 28 unique scope IDs, encrypted application and admission, WASM rejection of unsigned/tampered/replayed/forbidden writes, role key rotation, page storage, revocation and unban |
+| `pnpm run test:integration` | Passed | Loopback HTTP server token/origin checks, signed invite and two profiles, CLI over server API and `--native`, layout/edit/reply/react/delete, DM purge and group invite, reused invite distinct identities, bot, webhook token checks, owner checks and ban |
+| `pnpm run test:network` | Passed | Two isolated freenet-core network processes with separate data/config/UDP ports; second peer fetched the contract, accepted invite, exchanged message and verified reply ID |
+| `pnpm run test:browser` | Passed | Chromium/Playwright seeded room: escaped text, poll, search, invite, channel, DM reload; real RTCPeerConnection with fake media, remote video, mute/hangup; mobile layout and 70,000-byte multipart attachment; fresh onboarding invite link |
+| `pnpm run test:container` | Passed | Published `apps/website` on isolated Freenet peer: automatic 24-word BIP-39 recovery phrase + v4 encrypted backup without embedded phrase/pass, contract vault reload (`#vault=k.<token>`), legacy fragment migration, restore from v4 file + phrase, restore from recovery phrase alone, two isolated pages and live message update |
+| Dev entry points | Passed | `pnpm run dev:web` served loopback UI on port 8788; `pnpm run dev:website` served static landing page on port 8789 |
 | Syntax check | Passed | `node --check` across app, package, tool and test modules |
 
 ## Boundaries

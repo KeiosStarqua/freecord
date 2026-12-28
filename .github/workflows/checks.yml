@@ -8,13 +8,15 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: rustup toolchain install 1.101.0 --profile minimal --target wasm32-unknown-unknown
       - run: cargo test --workspace --locked
-      - run: npm run build
+      - run: pnpm run build
       - run: bash tools/scripts/setup-linux.sh
-      - run: npx playwright install --with-deps chromium
-      - run: npm run verify
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run verify

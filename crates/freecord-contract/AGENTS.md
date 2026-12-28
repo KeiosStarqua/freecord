@@ -22,12 +22,12 @@ Contract Freenet (Rust, `freenet-stdlib` 0.8) lưu trạng thái cộng đồng 
 ## Work Guidance
 
 - Chạy Rust build theo luật toàn cục (justrust/pueue), không tự compile nặng cục bộ.
-- Sau khi sửa: build lại wasm bằng `bash tools/scripts/contract.sh` (hoặc `npm run build:wasm`) và commit artifact `packages/contract-artifacts/dist/freecord.wasm` cùng thay đổi trong `crates/`.
+- Sau khi sửa: build lại wasm bằng `bash tools/scripts/contract.sh` (hoặc `pnpm run build:wasm`) và commit artifact `packages/contract-artifacts/dist/freecord.wasm` cùng thay đổi trong `crates/`.
 
 ## Verification
 
-- `npm run contract:test` (`cargo test --workspace`, qua justrust/pueue).
-- `bash tools/scripts/contract.sh` rồi `npm run test:contracts`.
+- `pnpm run contract:test` (`cargo test --workspace`, qua justrust/pueue).
+- `bash tools/scripts/contract.sh` rồi `pnpm run test:contracts`.
 
 ## Child DOX Index
 

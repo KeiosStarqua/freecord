@@ -7,7 +7,7 @@
     "start": "node src/index.mjs"
   },
   "dependencies": {
-    "@freecord/sdk": "0.2.0",
-    "@freecord/web": "0.2.0"
+    "@freecord/sdk": "workspace:*",
+    "@freecord/web": "workspace:*"
   }
 }

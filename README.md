@@ -4,7 +4,7 @@
 
 ## Cấu trúc monorepo
 
-Freecord là hybrid monorepo: **npm Workspaces + Turborepo** cho JavaScript/TypeScript và **Cargo Workspace** cho Rust/Freenet contracts. Hai hệ build độc lập nhưng chung repository; Turborepo nối contract WASM với frontend qua `@freecord/contract-artifacts`.
+Freecord là hybrid monorepo: **pnpm Workspaces + Turborepo** cho JavaScript/TypeScript và **Cargo Workspace** cho Rust/Freenet contracts. Hai hệ build độc lập nhưng chung repository; Turborepo nối contract WASM với frontend qua `@freecord/contract-artifacts`.
 
 ```text
 apps/       web (UI loopback), website (container tĩnh), cli, bot
@@ -15,14 +15,14 @@ tests/      model, contract, integration, network, browser, container
 docs/       ENGINEERING, COVERAGE, VERIFICATION, giấy phép
 ```
 
-Quan hệ package chính: `@freecord/crypto` (keys/codec) → `@freecord/transport` (native/transport/browser) → `@freecord/sdk` (client/integrations) → `@freecord/cli`, `@freecord/bot`; `apps/web` export model qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm` mà transport và website dùng. `@freecord/design-tokens` viết hoàn toàn bằng TypeScript, lưu design system hiện tại và sinh CSS theme cho `apps/web/src/tokens.css` (`npm run build -w @freecord/design-tokens`).
+Quan hệ package chính: `@freecord/crypto` (keys/codec) → `@freecord/transport` (native/transport/browser) → `@freecord/sdk` (client/integrations) → `@freecord/cli`, `@freecord/bot`; `apps/web` export model qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm` mà transport và website dùng. `@freecord/design-tokens` viết hoàn toàn bằng TypeScript, lưu design system hiện tại và sinh CSS theme cho `apps/web/src/tokens.css` (`pnpm --filter @freecord/design-tokens build`).
 
 ## Chạy thử trên Ubuntu x86-64
 
 Cần Node.js 22 trở lên, Bash, curl, tar, coreutils và trình duyệt hiện đại. Mình đã chạy bằng Node 24 trên Linux x86-64. Mở terminal trong thư mục repository rồi chạy:
 
 ```bash
-bash tools/scripts/try-freecord.sh   # hoặc npm run lab
+bash tools/scripts/try-freecord.sh   # hoặc pnpm run lab
 ```
 
 Lần đầu script cài dependency nếu thiếu, tải hai bản phát hành chính thức Freenet 1.0.0 và fdev 1.0.0 từ GitHub, kiểm tra SHA-256 rồi lưu trong `.bin`. Không cần sudo, cơ sở dữ liệu hay tài khoản. Script không cài dịch vụ hệ thống. Mở hai cửa sổ:
@@ -47,7 +47,7 @@ Lab dùng một tiến trình freenet-core thật ở chế độ local và nhi�
 2. Chạy lệnh dưới đây trong thư mục mã nguồn:
 
 ```bash
-node tools/dev-server/server.mjs   # hoặc npm start
+node tools/dev-server/server.mjs   # hoặc pnpm start
 ```
 
 Mở [http://127.0.0.1:8788](http://127.0.0.1:8788). Chọn **Create community** để tạo phòng mặc định mã hóa hoặc **Join with code** để dán mã mời `FC2.`. **Invite people** tạo mã dùng lại tới khi bị thu hồi và liên kết `/?invitation=...` mở sẵn hộp thoại tham gia với mã đã điền. Khi chạy trong website container trên Freenet, liên kết dùng dạng `https://freenet.org/open#<contract-key>/?invitation=...`; mỗi người nhận tự tạo khóa thành viên riêng khi tham gia (cùng một liên kết không dùng chung danh tính). Gửi liên kết hoặc mã qua kênh riêng. Mỗi người chạy Freecord và peer của mình; nếu chạy local thì liên kết `127.0.0.1` chỉ mở được trên máy tạo.
@@ -102,18 +102,18 @@ Chọn server cụ thể bằng `--server http://127.0.0.1:8790` (lab dùng 8790
 ## Phát triển và kiểm thử
 
 ```bash
-npm install
-npm run build              # build contract artifacts rồi apps/website/index.html qua turbo
-npm test                   # unit test (node:test) qua turbo — không cần peer
-npm run test:contracts     # ACL/contract qua peer cục bộ
-npm run test:integration   # HTTP/server/bot/webhook qua peer cục bộ
-npm run test:network       # hai peer cô lập, chậm (~2 phút)
-npm run test:browser       # Playwright + Chromium + peer cục bộ + STUN loopback
-npm run test:container     # website container trên peer + Chromium
-npm run verify             # toàn bộ chuỗi trên
+pnpm install
+pnpm run build              # build contract artifacts rồi apps/website/index.html qua turbo
+pnpm test                   # unit test (node:test) qua turbo — không cần peer
+pnpm run test:contracts     # ACL/contract qua peer cục bộ
+pnpm run test:integration   # HTTP/server/bot/webhook qua peer cục bộ
+pnpm run test:network       # hai peer cô lập, chậm (~2 phút)
+pnpm run test:browser       # Playwright + Chromium + peer cục bộ + STUN loopback
+pnpm run test:container     # website container trên peer + Chromium
+pnpm run verify             # toàn bộ chuỗi trên
 ```
 
-Các lệnh khác: `npm run dev:web` (UI loopback), `npm run dev:website` (landing website tĩnh), `npm run contract:build`, `npm run contract:test` (`cargo test --workspace`), `npm run build:wasm`, `npm run build:web`, `bash tools/scripts/setup-linux.sh`. Contract WASM được build với Rust ghim trong `rust-toolchain.toml` (1.101.0) và remap đường dẫn trong `tools/scripts/contract.sh` để artifact/contract ID giữ nguyên; đổi toolchain hoặc cờ build có thể làm đổi hash WASM và key scope.
+Các lệnh khác: `pnpm run dev:web` (UI loopback; chạy kèm `pnpm --filter @freecord/web dev:css` để Tailwind watch), `pnpm run dev:website` (landing website tĩnh), `pnpm --filter @freecord/web build:css` (sinh `apps/web/src/tailwind.css`), `pnpm run contract:build`, `pnpm run contract:test` (`cargo test --workspace`), `pnpm run build:wasm`, `pnpm run build:web`, `bash tools/scripts/setup-linux.sh`. Contract WASM được build với Rust ghim trong `rust-toolchain.toml` (1.101.0) và remap đường dẫn trong `tools/scripts/contract.sh` để artifact/contract ID giữ nguyên; đổi toolchain hoặc cờ build có thể làm đổi hash WASM và key scope.
 
 Test cần Freenet trong PATH hoặc `.bin`; nếu thiếu chạy `bash tools/scripts/setup-linux.sh` (kiểm SHA-256, không tự tải bản khác). Browser test chạy trên peer local, tự tạo và xóa thư mục tạm. Có thể đặt `CHROMIUM` thành đường dẫn trình duyệt tương thích. Không chạy test trên dữ liệu người dùng. Test mạng khởi tạo hai peer cô lập trên loopback, có thể chậm do không có bản ghi trỏ đến thế hệ hợp đồng công cộng.
 

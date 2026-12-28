@@ -16,9 +16,9 @@ Package TypeScript `@freecord/design-tokens` lưu toàn bộ design system hiệ
 ## Local Contracts
 
 - Toàn bộ code trong package viết bằng TypeScript (`.ts`); Node chạy bằng `--experimental-strip-types` (không cần build JS).
-- Mọi thay đổi design system sửa `src/tokens.ts` trước, chạy `npm run build -w @freecord/design-tokens`, rồi commit cả `tokens.css` và `apps/web/src/tokens.css`.
+- Mọi thay đổi design system sửa `src/tokens.ts` trước, chạy `pnpm --filter @freecord/design-tokens build`, rồi commit cả `tokens.css` và `apps/web/src/tokens.css`.
 - Không sửa trực tiếp `tokens.css`, `apps/web/src/tokens.css` hay các biến `--bg`/`--size` trong `apps/web/src/ui.css`; giữ tương thích tên biến hiện tại cho `apps/web/src/ui.css` và `apps/web/src/main.mjs` (`data-theme`, `.dense`).
-- `apps/web/index.html` nạp `/tokens.css` trước `/ui.css`; `tools/lab/web.mjs` nội tuyến cả hai file theo thứ tự đó khi dựng website container.
+- `apps/web/index.html` nạp `/tokens.css` trước `/tailwind.css` rồi `/ui.css`; `tools/lab/web.mjs` nội tuyến cả ba file theo thứ tự đó khi dựng website container. Tailwind map token trong `apps/web/styles/tailwind.css`, không khai báo lại giá trị màu trong đó.
 
 ## Work Guidance
 
@@ -27,8 +27,8 @@ Package TypeScript `@freecord/design-tokens` lưu toàn bộ design system hiệ
 
 ## Verification
 
-- `npm test -w @freecord/design-tokens` (gồm kiểm đồng bộ CSS sinh ra).
-- `npm run build:web` để chắc website container nhận CSS token; `npm test` cho unit test chung.
+- `pnpm --filter @freecord/design-tokens test` (gồm kiểm đồng bộ CSS sinh ra).
+- `pnpm run build:web` để chắc website container nhận CSS token; `pnpm test` cho unit test chung.
 
 ## Child DOX Index
 

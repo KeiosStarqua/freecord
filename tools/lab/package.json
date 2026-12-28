@@ -9,8 +9,11 @@
     "landscape": "node landscape.mjs"
   },
   "dependencies": {
-    "@freecord/sdk": "0.2.0",
-    "@freecord/web": "0.2.0",
-    "@freecord/dev-server": "0.2.0"
+    "@freecord/sdk": "workspace:*",
+    "@freecord/web": "workspace:*",
+    "@freecord/dev-server": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

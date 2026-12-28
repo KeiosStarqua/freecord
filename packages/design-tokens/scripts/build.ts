@@ -13,7 +13,7 @@ if (check) {
     const current: string = await readFile(target, 'utf8');
     if (current !== css) {
       console.error(`Out of date: ${target.pathname}`);
-      console.error('Run `npm run build -w @freecord/design-tokens` and commit the result.');
+      console.error('Run `pnpm --filter @freecord/design-tokens build` and commit the result.');
       process.exit(1);
     }
   }

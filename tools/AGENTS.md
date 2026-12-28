@@ -10,7 +10,7 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 - `lab/peer.mjs`: spawn `freenet local` ở cổng chỉ định với các thư mục config/data/log 0700 trong home truyền vào.
 - `lab/lab.mjs`, `lab/seed.mjs`: lab nhiều profile (Kai, Mira...) dùng `Client` + `seed` dữ liệu mẫu; lab dùng peer local và STUN loopback.
 - `lab/loopback.mjs`: STUN binding responder chỉ IPv4 loopback cho test/lab.
-- `lab/web.mjs`: bundle `packages/transport/src/browser.mjs` + `apps/web/` bằng esbuild thành `apps/website/index.html` một file inline (wasm base64, CSS/JS inline).
+- `lab/web.mjs`: bundle `packages/transport/src/browser.mjs` + `apps/web/` bằng esbuild thành `apps/website/index.html` một file inline (wasm base64, CSS/JS inline; CSS gồm `tokens.css` + `tailwind.css` + `ui.css` theo thứ tự).
 - `lab/landscape.mjs`: sinh minh họa vector mẫu vào `apps/web/public/field.svg`.
 - `scripts/contract.sh`: build Rust contract `wasm32-unknown-unknown` từ workspace và copy ra `packages/contract-artifacts/dist/freecord.wasm`, kiểm export `update_state`.
 - `scripts/setup-linux.sh`: tải `freenet` và `fdev` 1.0.0 từ GitHub, kiểm SHA-256, cài vào `.bin/` ở root repo (không sudo, không cài service).
@@ -26,12 +26,12 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 
 ## Work Guidance
 
-- Sửa lab/seed/peer: chạy `npm run test:integration` hoặc `npm run test:network`; sửa web build: `npm run build:web` rồi `npm run test:container`.
+- Sửa lab/seed/peer: chạy `pnpm run test:integration` hoặc `pnpm run test:network`; sửa web build: `pnpm run build:web` rồi `pnpm run test:container`.
 - Không dùng chung `WEBSITE_HOME`/`LAB_HOME` cho nhiều tiến trình đồng thời.
 
 ## Verification
 
-- `npm run test:integration`, `npm run test:network`, `npm run test:browser`, `npm run test:container`.
+- `pnpm run test:integration`, `pnpm run test:network`, `pnpm run test:browser`, `pnpm run test:container`.
 
 ## Child DOX Index
 

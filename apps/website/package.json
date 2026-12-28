@@ -8,9 +8,9 @@
     "dev": "node server.mjs"
   },
   "dependencies": {
-    "@freecord/web": "0.2.0",
-    "@freecord/transport": "0.2.0",
-    "@freecord/crypto": "0.2.0",
-    "@freecord/contract-artifacts": "0.2.0"
+    "@freecord/web": "workspace:*",
+    "@freecord/transport": "workspace:*",
+    "@freecord/crypto": "workspace:*",
+    "@freecord/contract-artifacts": "workspace:*"
   }
 }

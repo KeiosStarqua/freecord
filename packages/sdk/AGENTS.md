@@ -19,11 +19,11 @@
 
 ## Work Guidance
 
-- Sửa adapter/integration: chạy `npm run test:integration`; logic chiếu liên quan `apps/web/src/model.mjs` thì chạy thêm `npm test`.
+- Sửa adapter/integration: chạy `pnpm run test:integration`; logic chiếu liên quan `apps/web/src/model.mjs` thì chạy thêm `pnpm test`.
 
 ## Verification
 
-- `npm run test:integration` (server, bot, webhook, peer cục bộ).
+- `pnpm run test:integration` (server, bot, webhook, peer cục bộ).
 
 ## Child DOX Index
 

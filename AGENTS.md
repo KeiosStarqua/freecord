@@ -80,44 +80,45 @@ Default section order:
 
 Freecord là ứng dụng cộng đồng chạy cục bộ trên Freenet (bản 0.2 native). Tài liệu: `README.md`, `docs/ENGINEERING.md`, `docs/COVERAGE.md`, `docs/VERIFICATION.md`.
 
-- **Monorepo lai (npm Workspaces + Turborepo + Cargo Workspace).** `apps/` chứa ứng dụng (`web`, `website`, `cli`, `bot`), `packages/` chứa thư viện dùng chung (`sdk`, `transport`, `crypto`, `contract-artifacts`, `config`, `design-tokens`), `crates/` chứa Rust/WASM (`freecord-contract`), `tools/` chứa dev-server/lab/scripts, `tests/` chứa test, `docs/` chứa tài liệu. Root `package.json` và `turbo.json` điều phối JS; root `Cargo.toml` điều phối Rust. Quan hệ workspace: `crypto` (keys/codec) ← `transport` (transport/native/browser) ← `sdk` (client/integrations) ← `cli`/`bot`; `apps/web/src/model.mjs` export qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm`.
-- **Runtime Node >= 22.12, ES modules (`"type": "module"`).** Server/lab/scripts dùng Node built-ins. Client native (`packages/sdk/src/client.mjs`, `packages/transport/src/*.mjs`, `apps/web/src/vault.mjs`) dùng `@freenetorg/freenet-stdlib` và `@noble/*`. UI loopback phục vụ trực tiếp từ `apps/web/` không bundler (route phẳng ánh xạ vào `src/` và `public/`); `apps/website/index.html` là container tĩnh dựng bằng esbuild từ `apps/web/` + `packages/transport/src/browser.mjs` + wasm (`npm run build:web`). Không thêm dependency nếu built-ins hoặc dependency hiện có làm được.
+- **Monorepo lai (pnpm Workspaces + Turborepo + Cargo Workspace).** `apps/` chứa ứng dụng (`web`, `website`, `cli`, `bot`), `packages/` chứa thư viện dùng chung (`sdk`, `transport`, `crypto`, `contract-artifacts`, `config`, `design-tokens`), `crates/` chứa Rust/WASM (`freecord-contract`), `tools/` chứa dev-server/lab/scripts, `tests/` chứa test, `docs/` chứa tài liệu. Root `package.json` và `turbo.json` điều phối JS; root `Cargo.toml` điều phối Rust. Quan hệ workspace: `crypto` (keys/codec) ← `transport` (transport/native/browser) ← `sdk` (client/integrations) ← `cli`/`bot`; `apps/web/src/model.mjs` export qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm`.
+- **Quản lý JS/TS bằng pnpm (không dùng npm/npx/yarn).** `packageManager` trong root `package.json` ghim `pnpm@12.30.1`; workspace khai báo ở `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `tools/*`), lockfile là `pnpm-lock.yaml` (không tạo `package-lock.json`). Dependency nội bộ luôn dùng `workspace:*`; script gọi nhau bằng `pnpm run`, chạy binary bằng `pnpm exec`; cài dependency bằng `pnpm install` (CI/khóa phiên bản: `pnpm install --frozen-lockfile`). Script cài đặt của dependency phải được duyệt trong `allowBuilds` của `pnpm-workspace.yaml` (hiện có `esbuild`, `@parcel/watcher`). Package root khai báo các workspace package mà test/script ở root import trực tiếp (`@freecord/crypto`, `@freecord/sdk`, `@freecord/web`, `@freecord/transport`, `@freecord/dev-server`).
+- **Runtime Node >= 22.12, ES modules (`"type": "module"`).** Server/lab/scripts dùng Node built-ins. Client native (`packages/sdk/src/client.mjs`, `packages/transport/src/*.mjs`, `apps/web/src/vault.mjs`) dùng `@freenetorg/freenet-stdlib` và `@noble/*`. UI loopback phục vụ trực tiếp từ `apps/web/` không bundler (route phẳng ánh xạ vào `src/` và `public/`); `apps/website/index.html` là container tĩnh dựng bằng esbuild từ `apps/web/` + `packages/transport/src/browser.mjs` + wasm (`pnpm run build:web`). Không thêm dependency nếu built-ins hoặc dependency hiện có làm được.
 - **Script runtime trung tính (chuyển dần, tuần tự).** Node vẫn là runtime chính thức; không đổi hàng loạt sang Bun. Khi chạm tới một script/lệnh, chỉ sửa riêng script đó để không hard-code `node`/`bun` (dùng `process.execPath`, launcher trung tính hoặc để runtime gọi trực tiếp), rồi kiểm chứng bằng cả `node` lẫn `bun` cùng test liên quan; làm từng script/workspace một, không gộp thay đổi ngoài phạm vi. Lưu ý `bun test` mặc định timeout 5 giây (test vault Argon2id cần `--timeout 60000`).
-- **Contract riêng bằng Rust/WASM.** `crates/freecord-contract/` (freenet-stdlib 0.8, `wasm32-unknown-unknown`) build ra `packages/contract-artifacts/dist/freecord.wasm` bằng `bash tools/scripts/contract.sh` (hoặc `npm run build:wasm`); đừng sửa tay wasm. Toolchain được ghim trong `rust-toolchain.toml` (Rust 1.101.0) và `contract.sh` remap `CARGO_HOME` để artifact giữ nguyên byte-for-byte (contract ID ổn định); đổi toolchain/flag sẽ đổi hash wasm và contract key. Contract thực thi ACL theo scope, mã hóa khóa theo thành viên và chữ ký khóa đầy đủ. Vai trò giao diện, chặn cục bộ, ẩn/bộ lọc từ vẫn có phần chỉ client áp dụng mà client khác có thể bỏ qua.
+- **Contract riêng bằng Rust/WASM.** `crates/freecord-contract/` (freenet-stdlib 0.8, `wasm32-unknown-unknown`) build ra `packages/contract-artifacts/dist/freecord.wasm` bằng `bash tools/scripts/contract.sh` (hoặc `pnpm run build:wasm`); đừng sửa tay wasm. Toolchain được ghim trong `rust-toolchain.toml` (Rust 1.101.0) và `contract.sh` remap `CARGO_HOME` để artifact giữ nguyên byte-for-byte (contract ID ổn định); đổi toolchain/flag sẽ đổi hash wasm và contract key. Contract thực thi ACL theo scope, mã hóa khóa theo thành viên và chữ ký khóa đầy đủ. Vai trò giao diện, chặn cục bộ, ẩn/bộ lọc từ vẫn có phần chỉ client áp dụng mà client khác có thể bỏ qua.
 - **Chỉ chạy trên máy cá nhân đáng tin cậy.** HTTP bind `127.0.0.1`, kiểm tra `Host`/`Origin`/`Sec-Fetch-Site`, token `X-Freecord` cho `/api`, CSP chặt. Không mở cổng ra LAN/Internet, không thêm reverse proxy, không tạo route thực thi CLI chung hay xuất khóa ký. Website container chỉ là shell chạy trên Freenet website, không phải backend công cộng.
 - **Một cộng đồng = một chuỗi contract Freecord theo owner key.** Khóa xác minh đầy đủ quyết định chủ phòng/deputy/ban và quyền theo scope. Không dùng member ID ngắn khi mơ hồ; nếu trùng thì ẩn đường định tuyến DM thay vì đoán. Mời dùng mã `FC2.` có chữ ký; đơn xin vào dùng receipt `FCA2.`; vault xuất/nhập mã hóa `v:2`.
-- **UI là tiếng Anh**, tài liệu người dùng (README, COVERAGE) bằng tiếng Việt. Giữ câu chữ ngắn gọn, thực tế, không phóng đại khả năng. UI hiện dùng Lucide nhúng sẵn trong `apps/web/src/icons.mjs` (giấy phép `docs/LUCIDE-LICENSE`); chỉ chuyển sang Phosphor khi có yêu cầu riêng. Design system (theme, màu, typography, spacing, layout, token component) nằm trong `packages/design-tokens/src/tokens.ts`; `apps/web/src/tokens.css` là CSS sinh tự động, không sửa tay.
+- **UI là tiếng Anh**, tài liệu người dùng (README, COVERAGE) bằng tiếng Việt. Giữ câu chữ ngắn gọn, thực tế, không phóng đại khả năng. UI hiện dùng Lucide nhúng sẵn trong `apps/web/src/icons.mjs` (giấy phép `docs/LUCIDE-LICENSE`); chỉ chuyển sang Phosphor khi có yêu cầu riêng. Design system (theme, màu, typography, spacing, layout, token component) nằm trong `packages/design-tokens/src/tokens.ts`; `apps/web/src/tokens.css` là CSS sinh tự động, không sửa tay. Feature UI trên web dùng Tailwind CSS v4 (nguồn `apps/web/styles/tailwind.css`, output commit `apps/web/src/tailwind.css` sinh bằng `pnpm --filter @freecord/web build:css`) với utility map token; `ui.css` nằm trong `@layer legacy` và chỉ được chuyển dần sang utility khi sửa feature, không thêm luật mới vào `ui.css`.
 - **Ghi chú:** sau khi thay đổi hành vi, phát hiện cạm bẫy mới hoặc giới hạn mới, cập nhật `README.md`, `docs/ENGINEERING.md` hoặc `docs/COVERAGE.md`/`docs/VERIFICATION.md` tương ứng; không ghi đè kết quả kiểm chứng bằng tuyên bố chưa chạy.
 
 ### Commit và push
 
 - Sau khi hoàn tất và kiểm chứng thay đổi, commit atomic rồi push lên **cả hai** remote: `origin` (GitHub) và `tangled` (cùng nhánh hiện tại). Không dừng ở một remote; nếu một remote từ chối, vẫn thử remote còn lại và báo rõ phần chưa push.
-- Sau khi thay đổi web/tính năng, tự động publish cập nhật lên Freenet: `npm run build:web` rồi `fdev -p 7509 website update ./apps/website --key freecord --timeout 45` (key live `freecord`, peer cục bộ cổng 7509). Báo URL/kết quả publish nếu thành công; nếu peer/key không dùng được thì báo rõ chưa publish.
+- Sau khi thay đổi web/tính năng, tự động publish cập nhật lên Freenet: `pnpm run build:web` rồi `fdev -p 7509 website update ./apps/website --key freecord --timeout 45` (key live `freecord`, peer cục bộ cổng 7509). Báo URL/kết quả publish nếu thành công; nếu peer/key không dùng được thì báo rõ chưa publish.
 
 ### Lệnh thường dùng
 
 ```bash
-bash tools/scripts/try-freecord.sh   # lab cục bộ: tải binary (nếu thiếu) + seed + Kai/Mira (hoặc npm run lab)
-node tools/dev-server/server.mjs    # dùng peer Freenet local (mặc định ws://127.0.0.1:7509; hoặc npm start)
-node apps/cli/src/index.mjs --help  # CLI JSON cho Agent, tự dùng server loopback hoặc native (hoặc npm run cli --)
+bash tools/scripts/try-freecord.sh   # lab cục bộ: tải binary (nếu thiếu) + seed + Kai/Mira (hoặc pnpm run lab)
+node tools/dev-server/server.mjs    # dùng peer Freenet local (mặc định ws://127.0.0.1:7509; hoặc pnpm start)
+node apps/cli/src/index.mjs --help  # CLI JSON cho Agent, tự dùng server loopback hoặc native (hoặc pnpm run cli --)
 bash tools/scripts/setup-linux.sh   # tải freenet 1.0.0 + fdev 1.0.0 đã ghim vào .bin/
 
-npm install                     # cài dependency workspace (Turborepo)
-npm run build                   # build contract artifacts rồi website (turbo)
-npm run build:wasm              # build crates/freecord-contract -> packages/contract-artifacts/dist/freecord.wasm
-npm run build:web               # dựng apps/website/index.html
-npm run dev:web                 # chạy UI loopback (tools/dev-server)
-npm run dev:website             # chạy landing website tĩnh
-npm run contract:test           # cargo test --workspace
-bash tools/scripts/run-website.sh   # chạy container website trên peer cô lập (--test để test; hoặc npm run website)
+pnpm install                     # cài dependency workspace (Turborepo)
+pnpm run build                   # build contract artifacts rồi website (turbo)
+pnpm run build:wasm              # build crates/freecord-contract -> packages/contract-artifacts/dist/freecord.wasm
+pnpm run build:web               # dựng apps/website/index.html
+pnpm run dev:web                 # chạy UI loopback (tools/dev-server)
+pnpm run dev:website             # chạy landing website tĩnh
+pnpm run contract:test           # cargo test --workspace
+bash tools/scripts/run-website.sh   # chạy container website trên peer cô lập (--test để test; hoặc pnpm run website)
 
-npm test                        # unit test (node:test) — không cần peer
-npm run test:contracts          # ACL/contract qua peer cục bộ
-npm run test:integration        # HTTP/server/bot/webhook qua peer cục bộ
-npm run test:network            # hai peer cô lập, chậm (~2 phút)
-npm run test:browser            # Playwright + Chromium + peer cục bộ + STUN loopback
-npm run test:container          # website container trên peer + Chromium
-npm run verify                  # toàn bộ chuỗi trên
+pnpm test                        # unit test (node:test) — không cần peer
+pnpm run test:contracts          # ACL/contract qua peer cục bộ
+pnpm run test:integration        # HTTP/server/bot/webhook qua peer cục bộ
+pnpm run test:network            # hai peer cô lập, chậm (~2 phút)
+pnpm run test:browser            # Playwright + Chromium + peer cục bộ + STUN loopback
+pnpm run test:container          # website container trên peer + Chromium
+pnpm run verify                  # toàn bộ chuỗi trên
 ```
 
 Biến môi trường chính: `PORT` (8788), `FREENET_PORT` (7509), `FREECORD_HOME` (`~/.freecord/v2`), `FREENET`, `FREECORD_ICE` (JSON RTCIceServer), `LAB_HOME`, `LAB_PORT` (8790), `LAB_PEER_PORT` (17509), `WEBSITE_PORT` (17519), `WEBSITE_HOME`, `FREECORD_BOT_HOME`, `FREECORD_BOT_INVITE`, `FREECORD_BOT_NAME`, `FREECORD_HOOK_TOKEN`, `CHROMIUM`, `TEST_PEER_PORT`.
@@ -140,10 +141,10 @@ Không chạy test trên thư mục hồ sơ người dùng thật. Test tự t�
 ### Kiểm thử
 
 - Thay đổi logic chiếu dữ liệu / phân quyền / wire format / file / DM / bot: thêm hoặc sửa test trong `tests/model.test.mjs` (và `tests/contract.mjs` cho ACL contract) trước.
-- Thay đổi HTTP/API/adapter: chạy `npm run test:integration` (cần `.bin` hoặc PATH có `freenet`).
-- Thay đổi contract/wasm: `npm run build:wasm` rồi `npm run test:contracts`.
-- Thay đổi peer/invite/network: `npm run test:network` (chậm, hai peer cô lập; đừng bỏ qua lỗi).
-- Thay đổi giao diện/luồng người dùng/voice: `npm run test:browser` với playwright + Chromium; thay đổi website container: `npm run test:container`. Nếu môi trường không có Playwright/Chromium, nói rõ là chưa kiểm và đừng tuyên bố đã pass.
+- Thay đổi HTTP/API/adapter: chạy `pnpm run test:integration` (cần `.bin` hoặc PATH có `freenet`).
+- Thay đổi contract/wasm: `pnpm run build:wasm` rồi `pnpm run test:contracts`.
+- Thay đổi peer/invite/network: `pnpm run test:network` (chậm, hai peer cô lập; đừng bỏ qua lỗi).
+- Thay đổi giao diện/luồng người dùng/voice: `pnpm run test:browser` với playwright + Chromium; thay đổi website container: `pnpm run test:container`. Nếu môi trường không có Playwright/Chromium, nói rõ là chưa kiểm và đừng tuyên bố đã pass.
 - Nếu cần cài binary, dùng `bash tools/scripts/setup-linux.sh` (kiểm tra SHA-256). Không tự tải bản khác, không sửa hash để "cho chạy".
 - Trước khi kết thúc: chạy ít nhất các test liên quan; cập nhật tài liệu nếu hành vi/giới hạn thay đổi.
 - Cạm bẫy đã biết: đừng kỳ vọng lab phản ánh hiệu năng mạng thật; River/freenet có thể cảnh báo `could not verify` khi thiếu contract pointer công khai — không coi là lỗi test; `docs/VERIFICATION.md` chỉ phản ánh lần chạy trước, không sửa thành "đã pass" khi chưa chạy lại.

@@ -1,6 +1,6 @@
 // Freecord design system, extracted from apps/web/src/ui.css and the static UI tokens in
 // apps/web/src/view.mjs, apps/web/index.html and apps/web/public/install.webmanifest.
-// Keep this file as the source of truth; run `npm run build -w @freecord/design-tokens`.
+// Keep this file as the source of truth; run `pnpm --filter @freecord/design-tokens build`.
 
 export const themeNames = ['dark', 'light', 'ink'] as const;
 export type ThemeName = (typeof themeNames)[number];

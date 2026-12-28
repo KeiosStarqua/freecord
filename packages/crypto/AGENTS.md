@@ -23,7 +23,7 @@ Cung cấp nguyên hàm mật mã dùng chung (`@freecord/crypto`) cho transport
 
 ## Verification
 
-- `npm run test:contracts`, `npm test`, `npm run test:integration`.
+- `pnpm run test:contracts`, `pnpm test`, `pnpm run test:integration`.
 
 ## Child DOX Index
 
