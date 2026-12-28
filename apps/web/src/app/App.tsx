@@ -5,6 +5,7 @@ import { Modal } from '../features/modal/Modal.tsx'
 import { RailRegion, SideRegion, TopRegion, PeopleRegion } from './regions/shell.tsx'
 import { ChatRegion, ContextRegion, ResultsRegion } from './regions/chat.tsx'
 import { VoiceRegion } from './regions/voice.tsx'
+import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
 import { compatBanner } from '../compat.ts'
 import { FreecordController } from './controller.ts'
 
@@ -84,7 +85,7 @@ export function FreecordApp() {
     c.splash ? 'splash' : '',
     c.showSide ? 'show-side' : '',
     c.showPeople ? 'show-people' : '',
-    c.hidePeople ? 'hide-people' : '',
+    c.home || c.hidePeople ? 'hide-people' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -98,11 +99,11 @@ export function FreecordApp() {
           <RailRegion controller={c} />
         </nav>
         <aside id="side">
-          <SideRegion controller={c} />
+          {c.home ? <HomeSide /> : <SideRegion controller={c} />}
         </aside>
         <main>
           <header id="top">
-            <TopRegion controller={c} />
+            {c.home ? <HomeTop /> : <TopRegion controller={c} />}
           </header>
           <div id="call">
             <VoiceRegion controller={c} />
@@ -112,6 +113,7 @@ export function FreecordApp() {
               id="chat"
               aria-label="Conversation"
               ref={chatRef}
+              className={c.home ? 'overflow-hidden p-0' : ''}
               onScroll={() => {
                 const el = chatRef.current
                 if (el)
@@ -122,7 +124,7 @@ export function FreecordApp() {
                   }
               }}
             >
-              <ChatRegion controller={c} />
+              {c.home ? <HomeMain /> : <ChatRegion controller={c} />}
             </section>
             {c.drawer ? (
               <aside id="panel">
@@ -151,7 +153,7 @@ export function FreecordApp() {
               </aside>
             ) : null}
           </div>
-          {c.friendsView ? null : (
+          {c.home ? null : (
           <div id="composer">
             <div id="context">
               <ContextRegion controller={c} />
@@ -207,7 +209,7 @@ export function FreecordApp() {
           )}
         </main>
         <aside id="people">
-          <PeopleRegion controller={c} />
+          {c.home ? null : <PeopleRegion controller={c} />}
         </aside>
         </div>
       </div>

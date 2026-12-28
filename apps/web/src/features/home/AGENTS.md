@@ -1,0 +1,37 @@
+# features/home/ — Home toàn cục (Friends + DM)
+
+## Purpose
+
+UI Home toàn cục giống Discord, mở từ logo Freecord trên rail và không phụ thuộc phòng hay snapshot phòng: danh sách DM có tìm kiếm, Friends (Online/All/Pending/Add Friend), tra User ID, hồ sơ toàn cục và hội thoại chỉ văn bản.
+
+## Ownership
+
+- `model.ts`: chuẩn hóa `g-snapshot` không tin cậy (validate khóa, bỏ dòng hỏng, không ném lỗi), `bytesLength`, `MAX_DM_BYTES`, helper hiển thị/tên/số chưa đọc.
+- `HomeSide.tsx`: rail phụ Home (`#dm-search`, Friends + badge pending, `#dm-list-items`, User ID/profile footer, nút tạo/tham gia khi chưa có cộng đồng).
+- `HomeTop.tsx`: tiêu đề Friends + tab `friend-tab` hoặc tiêu đề hội thoại với nút quay lại (`g-friends`).
+- `FriendsHome.tsx`: các trạng thái rỗng/lỗi và tab Online/All/Pending/Add Friend (`#g-your-id`, `#g-friend-id`, `g-lookup`).
+- `Conversation.tsx`: `#g-conversation`, composer `#g-draft`, gửi text-only tối đa 2.000 byte, trạng thái blocked/disabled/too-long.
+- `ProfileForm.tsx`: form hồ sơ toàn cục cho hộp thoại `g-profile`.
+- `HomeMain.tsx`/`index.ts`: điều phối idle/loading/error/data và export bề mặt feature.
+
+## Local Contracts
+
+- Chỉ dùng op `g-snapshot`, `g-send`, `g-contact`, `g-profile`, `g-lookup`; không đọc `room`/`m` cho dữ liệu Home.
+- Mọi dữ liệu là không tin cậy: render qua React (không `dangerouslySetInnerHTML`), cắt chuỗi hiển thị, khóa phải khớp `^[A-Za-z0-9_-]{16,128}$`.
+- DM toàn cục chỉ văn bản, tối đa 2.000 byte, không đính kèm; hiện dòng nhắc trong composer.
+- Giữ hook e2e: `data-act` `home`, `g-friends`, `g-add`, `g-open`, `g-accept`, `g-decline`, `g-cancel`, `g-add-friend`, `g-lookup`, `g-copy-id`, `g-profile`, `g-send`, `friend-tab`; id `#dm-search`, `#dm-list-items`, `#g-draft`, `#g-conversation`, `#g-your-id`, `#g-friend-id`.
+- Tailwind utility từ design tokens; không thêm dependency/icon mới (dùng lại icon nhúng hiện có).
+
+## Work Guidance
+
+- Đổi class Tailwind hoặc thêm component: chạy `pnpm --filter @freecord/web build:css` và commit `apps/web/src/tailwind.css`.
+- Poll `g-snapshot` dùng chung controller (`refreshGlobal`, 1.8 giây + ETag + wake/visibility) trong `controller.ts`.
+
+## Verification
+
+- `pnpm --filter @freecord/web exec tsc --noEmit`
+- `pnpm run test:e2e dm` (cần transport g-* và peer; `tests/e2e/10-dm.spec.mjs`)
+
+## Child DOX Index
+
+Không có child doc.
