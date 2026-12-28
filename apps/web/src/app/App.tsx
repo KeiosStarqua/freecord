@@ -6,6 +6,7 @@ import { RailRegion, SideRegion, TopRegion, PeopleRegion } from './regions/shell
 import { ChatRegion, ContextRegion, ResultsRegion } from './regions/chat.tsx'
 import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
+import { ActionProvider } from '@freecord/ui/freecord/primitives'
 import { compatBanner } from '../compat.ts'
 import { FreecordController } from './controller.ts'
 
@@ -90,11 +91,26 @@ export function FreecordApp() {
     .filter(Boolean)
     .join(' ')
 
+  const runAction = (op: string, id = '', el: HTMLElement | null = null) => {
+    c.handle(op, id, el).catch((err: unknown) => c.error(err))
+  }
+
   return (
     <ControllerContext.Provider value={c}>
+    <ActionProvider value={runAction}>
       <div className="flex h-dvh flex-col">
         <UpgradeBanner controller={c} />
-        <div id="layout" className={layoutClass}>
+        <div
+          id="layout"
+          className={layoutClass}
+          onClick={(e) => {
+            // Only rich() HTML (channel mentions, spoilers) has no React handler of its own.
+            const el = (e.target as Element | null)?.closest('[data-act]') as HTMLElement | null
+            if (!el || el.hasAttribute('data-react') || (el as HTMLButtonElement).disabled) return
+            e.preventDefault()
+            runAction(el.dataset.act ?? '', el.dataset.id, el)
+          }}
+        >
         <nav aria-label="Communities" id="rail">
           <RailRegion controller={c} />
         </nav>
@@ -131,10 +147,13 @@ export function FreecordApp() {
                 <header>
                   <h3>{c.panelTitle}</h3>
                   <button
+                    type="button"
                     className="ic"
                     title="Close panel"
                     aria-label="Close panel"
                     data-act="close-drawer"
+                    data-react
+                    onClick={() => runAction('close-drawer')}
                   >
                     <Icon name="X" />
                   </button>
@@ -160,10 +179,13 @@ export function FreecordApp() {
             </div>
             <div id="write">
               <button
+                type="button"
                 data-act="add"
+                data-react
                 aria-label="Add attachment or poll"
                 title="Add attachment or poll"
                 disabled={c.draftDisabled}
+                onClick={() => runAction('add')}
               >
                 <Icon name="CirclePlus" size={22} />
               </button>
@@ -181,26 +203,35 @@ export function FreecordApp() {
                 onPaste={(e) => c.draftPaste(e)}
               />
               <button
+                type="button"
                 data-act="emoji"
+                data-react
                 aria-label="Emoji"
                 title="Emoji"
                 disabled={c.draftDisabled}
+                onClick={() => runAction('emoji')}
               >
                 <Icon name="Smile" size={19} />
               </button>
               <button
+                type="button"
                 data-act="record"
+                data-react
                 aria-label="Voice message"
                 title="Voice message"
                 disabled={c.draftDisabled}
+                onClick={() => runAction('record')}
               >
                 <Icon name={c.record ? 'CircleStop' : 'Mic'} size={19} />
               </button>
               <button
+                type="button"
                 data-act="send"
+                data-react
                 aria-label="Send"
                 title="Send"
                 disabled={c.draftDisabled || c.sendBusy}
+                onClick={() => runAction('send')}
               >
                 <Icon name={c.sendBusy ? 'Clock' : 'Send'} size={18} />
               </button>
@@ -213,7 +244,14 @@ export function FreecordApp() {
         </aside>
         </div>
       </div>
-      <button id="scrim" data-act="close-side" aria-label="Close navigation" />
+      <button
+        type="button"
+        id="scrim"
+        data-act="close-side"
+        data-react
+        aria-label="Close navigation"
+        onClick={() => runAction('close-side')}
+      />
       <input
         type="file"
         hidden
@@ -232,6 +270,7 @@ export function FreecordApp() {
       >
         {c.noticeState.msg}
       </div>
+    </ActionProvider>
     </ControllerContext.Provider>
   )
 }

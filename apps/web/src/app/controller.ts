@@ -730,7 +730,7 @@ export class FreecordController {
     if (!this.g) return peerName(this.g, peer)
     const conversation = this.g.conversations.find((c) => c.peer === peer)
     const label = this.g.contacts.find((c) => c.peer === peer)?.label
-    return conversation?.name || label || peerName(this.g, peer)
+    return conversation?.name || label || this.labelForPeer(peer) || peerName(this.g, peer)
   }
   labelForPeer(peer: string): string {
     const contact = this.g?.contacts.find((c) => c.peer === peer)
@@ -2197,13 +2197,6 @@ export class FreecordController {
     )
 
     // Bind DOM listeners once.
-    this.onClick = (e: MouseEvent) => {
-      const el = (e.target as Element | null)?.closest('[data-act]') as HTMLElement | null
-      // data-react: owned by a React onClick handler; keep data-act only as a stable test/a11y hook.
-      if (!el || el.hasAttribute('data-react') || (el as HTMLButtonElement).disabled) return
-      e.preventDefault()
-      this.handle(el.dataset.act ?? '', el.dataset.id, el).catch((err: any) => this.error(err))
-    }
     this.onKeyUp = (e: KeyboardEvent) => this.keyup(e)
     this.onBlur = () => this.blur()
     this.onKeyDown = (e: KeyboardEvent) => this.keydown(e)
@@ -2215,7 +2208,6 @@ export class FreecordController {
     this.onHashChange = () => {
       this.follow().catch((err: any) => this.error(err))
     }
-    document.addEventListener('click', this.onClick)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('blur', this.onBlur)
     document.addEventListener('keydown', this.onKeyDown)
@@ -2239,6 +2231,8 @@ export class FreecordController {
     }
     this.pendingInvite = this.readInviteUrl()
     await this.boot()
+    // Ensure this user's global mailbox/identity exists even if Home is never opened (others may DM them).
+    this.api('g-init', {}).catch(() => {})
     if (vaultError) this.error(vaultError)
     else if (this.migratedPhrase) await this.showBackup(this.migratedPhrase)
     if (this.m) {

@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { ActionButton, Empty, Icon, IconButton } from './primitives'
+import { ActionButton, Empty, Icon, IconButton, useAct } from './primitives'
 import { Avatar } from './avatar'
 import { face } from './avatar-art'
 
@@ -38,9 +38,10 @@ export interface RailRoom {
 }
 
 export function RailView({ rooms }: { rooms: RailRoom[] }) {
+  const bind = useAct()
   return (
     <>
-      <button data-act="home" title="Home" aria-label="Home" className="brand">
+      <button {...bind('home')} title="Home" aria-label="Home" className="brand">
         <img src="/logo.svg" width="42" />
       </button>
       <hr />
@@ -51,8 +52,7 @@ export function RailView({ rooms }: { rooms: RailRoom[] }) {
           style={{ '--h': String(r.hue) } as CSSProperties}
           title={r.name}
           aria-label={r.name}
-          data-id={r.key}
-          data-act="room"
+          {...bind('room', r.key)}
         >
           <Icon name={r.icon} size={24} />
         </button>
@@ -81,10 +81,11 @@ export interface ChannelItemProps {
 }
 
 export function ChannelItem({ id, name, icon, active, unread, muted, admin, live }: ChannelItemProps) {
+  const bind = useAct()
   return (
     <>
       <div className={`channel ${active ? 'active' : ''}`}>
-        <button data-act="channel" data-id={id}>
+        <button {...bind('channel', id)}>
           <Icon name={icon} size={18} />
           <span>{name}</span>
           {unread ? <b>{unread}</b> : muted ? <Icon name="BellOff" size={14} /> : null}
@@ -112,10 +113,11 @@ export interface MemberRowProps {
 }
 
 export function MemberRow({ id, name, avatarIndex, hue, owner, active, detail }: MemberRowProps) {
+  const bind = useAct()
   return (
     <div className="person">
       <Avatar id={id} name={name} index={avatarIndex} size={36} />
-      <button className="name" data-act="person" data-id={id}>
+      <button className="name" {...bind('person', id)}>
         <strong style={{ color: hue }}>
           {name}
           {owner ? <Icon name="Crown" size={14} /> : null}
@@ -139,11 +141,11 @@ export interface DmItemProps {
 }
 
 export function DmItem({ id, name, avatarIndex, online, unread, active }: DmItemProps) {
+  const bind = useAct()
   return (
     <button
       className={`flex w-full items-center gap-10 rounded-3xl px-10 py-7 text-left ${active ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'}`}
-      data-act="dm"
-      data-id={id}
+      {...bind('dm', id)}
     >
       <AvatarBadge index={avatarIndex} online={online} size={32} />
       <span className="min-w-0 flex-1 truncate text-lg font-medium">{name}</span>
@@ -162,6 +164,7 @@ export interface DmSidebarProps {
 }
 
 export function DmSidebar({ query, friendsActive, pending, items, empty, onQuery }: DmSidebarProps) {
+  const bind = useAct()
   return (
     <div className="flex flex-col gap-8">
       <input
@@ -175,7 +178,7 @@ export function DmSidebar({ query, friendsActive, pending, items, empty, onQuery
         className="w-full rounded-2xl border border-border bg-rail px-12 py-9 text-md text-text"
       />
       <button
-        data-act="friends"
+        {...bind('friends')}
         className={`flex w-full items-center gap-10 rounded-3xl px-10 py-7 text-left text-lg font-medium ${friendsActive ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'}`}
       >
         <Icon name="Users" size={18} />
@@ -216,6 +219,7 @@ export interface SideViewProps {
 }
 
 export function SideView({ name, showBackup, dm, dmSidebar, groups, statusText, online, sessionMode, privateMode, self }: SideViewProps) {
+  const bind = useAct()
   const status = statusText || (online ? 'Freenet · ' + sessionMode : 'Disconnected')
   return (
     <>
@@ -225,7 +229,7 @@ export function SideView({ name, showBackup, dm, dmSidebar, groups, statusText, 
         <IconButton act="prefs" icon="Settings" label="Preferences" />
       </div>
       <div className="navscroll">
-        <button className="hero" data-act="manage">
+        <button className="hero" {...bind('manage')}>
           <span>
             {name} <Icon name="ChevronDown" size={18} />
           </span>
@@ -241,7 +245,7 @@ export function SideView({ name, showBackup, dm, dmSidebar, groups, statusText, 
           groups.map((g) => (
             <Fragment key={g.name}>
               <div className="cap">
-                <button data-act="fold" data-id={g.name}>
+                <button {...bind('fold', g.name)}>
                   <Icon name={g.folded ? 'ChevronRight' : 'ChevronDown'} size={13} />
                   {g.name}
                 </button>
@@ -252,14 +256,14 @@ export function SideView({ name, showBackup, dm, dmSidebar, groups, statusText, 
           ))
         )}
       </div>
-      <button className="status" data-act="about">
+      <button className="status" {...bind('about')}>
         <Icon name="Network" size={15} />
         <span id="status">{status}</span>
         <Icon name={privateMode ? 'Lock' : 'Globe'} size={13} />
       </button>
       <div className="me">
         <Avatar id={self.id} name={self.name} index={self.avatarIndex} size={35} />
-        <button className="name" data-act="profile">
+        <button className="name" {...bind('profile')}>
           <strong>{self.name}</strong>
           <small>{self.status}</small>
         </button>
@@ -276,13 +280,13 @@ export type TopViewProps =
   | { friends: false; channel: { name: string; topic: string; icon: string; muted: boolean } }
 
 export function TopView(props: TopViewProps) {
+  const bind = useAct()
   if (props.friends) {
     const { friendTab, pending } = props
     const tab = (id: FriendTab, label: string, extra?: ReactNode) => (
       <button
         key={id}
-        data-act="friend-tab"
-        data-id={id}
+        {...bind('friend-tab', id)}
         className={`flex items-center gap-6 rounded-2xl px-12 py-6 text-lg font-medium ${friendTab === id ? 'bg-field text-text' : 'text-sub hover:bg-surface hover:text-text'}`}
       >
         {label}
@@ -326,7 +330,7 @@ export function TopView(props: TopViewProps) {
         <IconButton act="pins" icon="Pin" label="Pinned messages" />
         <IconButton act="saved" icon="Bookmark" label="Saved messages" />
         <IconButton act="people" icon="Users" label="Members" className="members-btn" />
-        <button className="search" data-act="search">
+        <button className="search" {...bind('search')}>
           <Icon name="Search" size={16} />
           <span>Search</span>
           <kbd>⌘ K</kbd>

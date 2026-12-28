@@ -1,7 +1,28 @@
-import { useState } from 'react'
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { createContext, useContext, useState } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
 import { cn } from '@freecord/ui/lib/utils'
 import { iconPath } from './icons'
+
+export type ActionDispatch = (act: string, id: string, el: HTMLElement | null) => void
+const ActionContext = createContext<ActionDispatch>(() => {})
+export const ActionProvider = ActionContext.Provider
+
+/** Returns props that route a button click through the React action handler (keeping data-act for tests/a11y). */
+export function useAct() {
+  const dispatch = useContext(ActionContext)
+  return (op: string, id = '') => ({
+    'data-act': op,
+    ...(id ? { 'data-id': id } : {}),
+    'data-react': true,
+    onClick: (e: MouseEvent<HTMLElement>) => {
+      e.preventDefault()
+      dispatch(op, id, e.currentTarget as HTMLElement)
+    },
+  })
+}
+export function useActionDispatch(): ActionDispatch {
+  return useContext(ActionContext)
+}
 
 /** Lucide icon from the embedded set (`icons.ts`). */
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
@@ -23,7 +44,7 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
 
 type Btn = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'>
 
-/** Icon-only button. `act`/`id` become `data-act`/`data-id`, handled by the controller's delegated click. */
+/** Icon-only button. `act`/`id` become `data-act`/`data-id` and dispatch through the React action context. */
 export function IconButton({ act, icon, label, id = '', className, size = 18, ...rest }: Btn & {
   act: string
   icon: string
@@ -31,8 +52,9 @@ export function IconButton({ act, icon, label, id = '', className, size = 18, ..
   id?: string
   size?: number
 }) {
+  const bind = useAct()
   return (
-    <button type="button" className={cn('ic', className)} title={label} aria-label={label} data-act={act} data-id={id} {...rest}>
+    <button type="button" className={cn('ic', className)} title={label} aria-label={label} {...bind(act, id)} {...rest}>
       <Icon name={icon} size={size} />
     </button>
   )
@@ -46,8 +68,9 @@ export function ActionButton({ act, label, icon = '', id = '', className, childr
   id?: string
   children?: ReactNode
 }) {
+  const bind = useAct()
   return (
-    <button type="button" className={className} data-act={act} data-id={id} {...rest}>
+    <button type="button" className={className} {...bind(act, id)} {...rest}>
       {icon ? <Icon name={icon} size={17} /> : null}
       {label}
       {children}

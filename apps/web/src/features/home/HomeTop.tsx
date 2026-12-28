@@ -1,4 +1,5 @@
 import { AvatarBadge } from '@freecord/ui/freecord/shell'
+import { useAct } from '@freecord/ui/freecord/primitives'
 import { Icon } from '../../shared/Icon.tsx'
 import { useController } from '../../shared/controller-context.tsx'
 import { avatarIndexFor, type HomeTab } from './model.ts'
@@ -12,6 +13,7 @@ const TABS: { id: HomeTab; label: string }[] = [
 
 export function HomeTop() {
   const c = useController()
+  const bind = useAct()
   const g = c.g
   if (c.gPeer) {
     const name = c.homePeerName(c.gPeer)
@@ -21,7 +23,7 @@ export function HomeTop() {
         <button
           type="button"
           className="ic mobile"
-          data-act="mobile"
+          {...bind('mobile')}
           title="Navigation"
           aria-label="Navigation"
         >
@@ -30,7 +32,7 @@ export function HomeTop() {
         <button
           type="button"
           className="ic"
-          data-act="g-friends"
+          {...bind('g-friends')}
           title="Back to Friends"
           aria-label="Back to Friends"
         >
@@ -46,7 +48,7 @@ export function HomeTop() {
   const pending = g?.incoming.length || 0
   return (
     <>
-      <button type="button" className="ic mobile" data-act="mobile" title="Navigation" aria-label="Navigation">
+      <button type="button" className="ic mobile" {...bind('mobile')} title="Navigation" aria-label="Navigation">
         <Icon name="Menu" size={18} />
       </button>
       <div className="title">
@@ -66,8 +68,7 @@ export function HomeTop() {
               type="button"
               role="tab"
               aria-selected={active}
-              data-act="friend-tab"
-              data-id={tab.id}
+              {...bind('friend-tab', tab.id)}
               className={`flex flex-none items-center gap-6 rounded-2xl px-12 py-6 text-lg font-medium transition-colors ${
                 active ? 'bg-field text-text' : 'text-sub hover:bg-surface hover:text-text'
               }`}

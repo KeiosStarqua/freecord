@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Icon } from '../../shared/Icon.tsx'
+import { useAct } from '@freecord/ui/freecord/primitives'
 import { useController } from '../../shared/controller-context.tsx'
 import { Banner } from './FriendsHome.tsx'
 import { MAX_DM_BYTES, bytesLength, conversationFor } from './model.ts'
@@ -16,6 +17,7 @@ function stamp(t: number): string {
 
 export function Conversation() {
   const c = useController()
+  const bind = useAct()
   const g = c.g
   const peer = c.gPeer
   const name = c.homePeerName(peer)
@@ -107,7 +109,7 @@ export function Conversation() {
           />
           <button
             type="button"
-            data-act="g-send"
+            {...bind('g-send')}
             aria-label="Send"
             title="Send"
             disabled={disabled || !c.gDraft.trim()}

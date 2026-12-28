@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { AvatarBadge } from '@freecord/ui/freecord/shell'
+import { useAct } from '@freecord/ui/freecord/primitives'
 import { Icon } from '../../shared/Icon.tsx'
 import { useController } from '../../shared/controller-context.tsx'
 import { avatarIndexFor, contactFor, shortKey, type HomeView } from './model.ts'
@@ -61,6 +62,7 @@ const linkButton =
 
 function FriendList({ g, onlineOnly }: { g: HomeView; onlineOnly: boolean }) {
   const c = useController()
+  const bind = useAct()
   const list = g.friends
     .filter((contact) => !onlineOnly || contact.online)
     .sort((a, b) => c.homePeerName(a.peer).localeCompare(c.homePeerName(b.peer)))
@@ -89,7 +91,7 @@ function FriendList({ g, onlineOnly }: { g: HomeView; onlineOnly: boolean }) {
           detail={'User ID · ' + shortKey(contact.peer)}
           online={contact.online}
           actions={
-            <button type="button" data-act="g-open" data-id={contact.peer} className={primary}>
+            <button type="button" {...bind('g-open', contact.peer)} className={primary}>
               <Icon name="MessageCircle" size={15} />
               Message
             </button>
@@ -102,6 +104,7 @@ function FriendList({ g, onlineOnly }: { g: HomeView; onlineOnly: boolean }) {
 
 function PendingList({ g }: { g: HomeView }) {
   const c = useController()
+  const bind = useAct()
   const incoming = g.incoming.filter((peer) => !g.blocked.has(peer))
   const outgoing = g.outgoing.filter((peer) => !g.blocked.has(peer))
   if (!incoming.length && !outgoing.length) {
@@ -123,11 +126,11 @@ function PendingList({ g }: { g: HomeView }) {
                 online={!!contact?.online}
                 actions={
                   <>
-                    <button type="button" data-act="g-accept" data-id={peer} className={primary}>
+                    <button type="button" {...bind('g-accept', peer)} className={primary}>
                       <Icon name="Check" size={15} />
                       Accept
                     </button>
-                    <button type="button" data-act="g-decline" data-id={peer} className={secondary}>
+                    <button type="button" {...bind('g-decline', peer)} className={secondary}>
                       Decline
                     </button>
                   </>
@@ -148,7 +151,7 @@ function PendingList({ g }: { g: HomeView }) {
               detail={'Request sent · ' + shortKey(peer)}
               online={false}
               actions={
-                <button type="button" data-act="g-cancel" data-id={peer} className={secondary}>
+                <button type="button" {...bind('g-cancel', peer)} className={secondary}>
                   Cancel request
                 </button>
               }
@@ -162,6 +165,7 @@ function PendingList({ g }: { g: HomeView }) {
 
 function AddFriend({ g }: { g: HomeView }) {
   const c = useController()
+  const bind = useAct()
   const lookup = c.gLookup
   const key = lookup?.result?.key || lookup?.key || ''
   const contact = key ? contactFor(g, key) : undefined
@@ -186,7 +190,7 @@ function AddFriend({ g }: { g: HomeView }) {
             </code>
             <button
               type="button"
-              data-act="g-copy-id"
+              {...bind('g-copy-id')}
               className={linkButton}
               title="Copy your User ID"
               aria-label="Copy your User ID"
@@ -223,8 +227,7 @@ function AddFriend({ g }: { g: HomeView }) {
           />
           <button
             type="submit"
-            data-act="g-lookup"
-            data-react
+            {...bind('g-lookup')}
             disabled={!c.gLookupKey.trim() || !!lookup?.loading}
             className={primary}
           >
@@ -258,8 +261,7 @@ function AddFriend({ g }: { g: HomeView }) {
               ) : incoming ? (
                 <button
                   type="button"
-                  data-act="g-accept"
-                  data-id={lookup.result.key || key}
+                  {...bind('g-accept', lookup.result.key || key)}
                   disabled={busy}
                   className={primary}
                 >
@@ -276,8 +278,7 @@ function AddFriend({ g }: { g: HomeView }) {
               ) : (
                 <button
                   type="button"
-                  data-act="g-add-friend"
-                  data-id={lookup.result.key || key}
+                  {...bind('g-add-friend', lookup.result.key || key)}
                   disabled={busy}
                   className={primary}
                 >

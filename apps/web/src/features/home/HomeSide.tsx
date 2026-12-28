@@ -1,4 +1,5 @@
 import { AvatarBadge } from '@freecord/ui/freecord/shell'
+import { useAct } from '@freecord/ui/freecord/primitives'
 import { Icon } from '../../shared/Icon.tsx'
 import { useController } from '../../shared/controller-context.tsx'
 import { avatarIndexFor, contactFor, isOnlineContact, shortKey, unreadCount } from './model.ts'
@@ -50,6 +51,7 @@ function DmRow({
 
 export function HomeSide() {
   const c = useController()
+  const bind = useAct()
   const g = c.g
   const query = c.dmQuery.trim().toLowerCase()
   const conversations = (g?.conversations || [])
@@ -76,7 +78,7 @@ export function HomeSide() {
           className="ic"
           title="Preferences"
           aria-label="Preferences"
-          data-act="prefs"
+          {...bind('prefs')}
         >
           <Icon name="Settings" size={17} />
         </button>
@@ -94,7 +96,7 @@ export function HomeSide() {
         />
         <button
           type="button"
-          data-act="g-friends"
+          {...bind('g-friends')}
           aria-current={!c.gPeer ? 'page' : undefined}
           className={`flex w-full items-center gap-10 rounded-3xl px-10 py-7 text-left text-lg font-medium transition-colors ${
             !c.gPeer ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'
@@ -112,7 +114,7 @@ export function HomeSide() {
           <span className="text-xs font-bold uppercase tracking-caps text-sub">Direct Messages</span>
           <button
             type="button"
-            data-act="g-add"
+            {...bind('g-add')}
             title="Add a friend"
             aria-label="Add a friend"
             className="ic h-28 w-28"
@@ -155,14 +157,14 @@ export function HomeSide() {
             <div className="flex flex-wrap gap-6">
               <button
                 type="button"
-                data-act="new"
+                {...bind('new')}
                 className="rounded-xl bg-purple px-12 py-8 text-md font-medium text-white hover:bg-accent hover:text-bg"
               >
                 Create community
               </button>
               <button
                 type="button"
-                data-act="join"
+                {...bind('join')}
                 className="rounded-xl border border-border px-12 py-8 text-md font-medium text-sub hover:bg-field hover:text-text"
               >
                 Join with code
@@ -180,7 +182,7 @@ export function HomeSide() {
         <button
           type="button"
           className="ic"
-          data-act="g-profile"
+          {...bind('g-profile')}
           title="Edit global profile"
           aria-label="Edit global profile"
         >

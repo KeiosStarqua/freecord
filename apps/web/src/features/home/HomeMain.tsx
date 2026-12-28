@@ -1,10 +1,12 @@
 import { Icon } from '../../shared/Icon.tsx'
+import { useAct } from '@freecord/ui/freecord/primitives'
 import { useController } from '../../shared/controller-context.tsx'
 import { Conversation } from './Conversation.tsx'
 import { FriendsHome } from './FriendsHome.tsx'
 
 export function HomeMain() {
   const c = useController()
+  const bind = useAct()
   if (!c.g) {
     if (c.gLoading) {
       return (
@@ -24,7 +26,7 @@ export function HomeMain() {
         <p className="max-w-[360px] text-md">{c.gError || 'Could not load your global messages.'}</p>
         <button
           type="button"
-          data-act="g-retry"
+          {...bind('g-retry')}
           className="rounded-xl bg-purple px-14 py-9 text-md font-medium text-white hover:bg-accent hover:text-bg"
         >
           Retry

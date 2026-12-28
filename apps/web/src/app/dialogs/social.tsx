@@ -6,6 +6,7 @@ import {
   IconList,
   SelectField,
   TextField,
+  useAct,
 } from '@freecord/ui/freecord/primitives'
 import { color, emoji, face } from '../../view.ts'
 
@@ -146,15 +147,22 @@ export const profileForm = ({
 
 export const messageMenuForm = (items: string[][]): ReactNode => <IconList items={menuItems(items)} />
 
+function EmojiButton({ act, id, emoji }: { act: string; id: string; emoji: string }) {
+  const bind = useAct()
+  return (
+    <button type="button" {...bind(act, id)} data-emoji={emoji}>
+      {emoji}
+    </button>
+  )
+}
+
 export const emojiPickerForm = ({ id, emotes }: { id: string; emotes: { name: string }[] }): ReactNode => {
   const act = id ? 'react' : 'insert'
   return (
     <>
       <div className="emoji">
         {emoji.map((x, i) => (
-          <button key={i} type="button" data-act={act} data-id={id} data-emoji={x}>
-            {x}
-          </button>
+          <EmojiButton key={i} act={act} id={id} emoji={x} />
         ))}
       </div>
       {id

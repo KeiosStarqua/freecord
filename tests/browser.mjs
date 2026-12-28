@@ -88,21 +88,26 @@ try {
   await a.locator('#top h2').getByText('release-notes').waitFor();
   await b.bringToFront();
   await b.locator('#side').getByText('release-notes').waitFor();
-  await click(b, 'dm-list', '#side');
-  await b.locator('#side [data-act=dm]').filter({ hasText: 'Kai' }).click();
-  await send(b, 'Private hello');
+  await b.locator('#people [data-act=person]').filter({ hasText: 'Kai' }).first().click();
+  await b.locator('dialog [data-act=g-open]').click();
+  await b.locator('#g-draft').fill('Private hello');
+  await b.locator('#g-draft').press('Enter');
+  await b.getByText('Private hello').waitFor();
   await a.bringToFront();
-  await click(a, 'dm-list', '#side');
-  await a.locator('#side [data-act=dm]').filter({ hasText: 'Mira' }).click();
-  await a.getByText('Private hello').waitFor();
+  await click(a, 'home', '#rail');
+  await a.locator('#dm-list-items [data-act=g-open]').filter({ hasText: 'Mira' }).click();
+  await a.locator('#chat').getByText('Private hello').waitFor();
   await a.reload();
-  await a.getByText('Private hello').waitFor();
+  await a.locator('#chat .picture img').first().waitFor();
+  await click(a, 'home', '#rail');
+  await a.locator('#dm-list-items [data-act=g-open]').filter({ hasText: 'Mira' }).click();
+  await a.locator('#chat').getByText('Private hello').waitFor();
   console.log(
-    '✓ Two browsers · literal text escaping, poll, search, navigation, invite, new channel, private DM and reload',
+    '✓ Two browsers · literal text escaping, poll, search, navigation, invite, new channel, global DM and reload',
   );
   for (const p of [a, b]) {
     await p.bringToFront();
-    await click(p, 'dm-list', '#side');
+    await click(p, 'room', '#rail');
     await channel(p, 'lounge');
     await click(p, 'voice');
     await submit(p);

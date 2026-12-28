@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Avatar } from './avatar'
-import { ActionButton, Empty, Icon, IconButton } from './primitives'
+import { ActionButton, Empty, Icon, IconButton, useAct } from './primitives'
 
 /** Pre-escaped rich text produced by the app's `rich()` grammar (the only allowed HTML injection point). */
 export function RichText({ html, className }: { html: string; className?: string }) {
@@ -20,9 +20,10 @@ export function Media({
   file?: ChatFile | null
   unavailable?: boolean
 }) {
+  const bind = useAct()
   if (art)
     return (
-      <button data-act="preview" data-id={id} className="picture">
+      <button {...bind('preview', id)} className="picture">
         <img src="/field.svg" alt="Dusk across a violet mountain lake" />
       </button>
     )
@@ -30,7 +31,7 @@ export function Media({
     return unavailable ? <small>Attachment unavailable · part of this file has left room history</small> : null
   if (file.url.startsWith('data:image/'))
     return (
-      <button data-act="preview" data-id={id} className="picture">
+      <button {...bind('preview', id)} className="picture">
         <img src={file.url} alt={file.name} />
       </button>
     )
@@ -54,6 +55,7 @@ export type PollData = {
 }
 
 export function Poll({ id, event, options, deadline, counts = [], total = 0, chosen = null }: PollData & { id: string }) {
+  const bind = useAct()
   if (!options) return null
   const expired = !!deadline && Number(deadline) < Date.now()
   return (
@@ -68,8 +70,7 @@ export function Poll({ id, event, options, deadline, counts = [], total = 0, cho
         <button
           key={i}
           className={chosen === i ? 'voted' : ''}
-          data-act="vote"
-          data-id={id}
+          {...bind('vote', id)}
           data-option={i}
           disabled={expired}
           style={{ '--share': `${(100 * (counts[i] ?? 0)) / (total || 1)}%` } as CSSProperties}
@@ -129,10 +130,11 @@ export function ChatBubble({
   thread?: { label: string }
   dm: boolean
 }) {
+  const bind = useAct()
   return (
     <article id={`p${id}`} className={`post ${pinned ? 'pinned' : ''}`}>
       {quote ? (
-        <button data-act="jump" data-id={quote.id} className="quote">
+        <button {...bind('jump', quote.id)} className="quote">
           <Icon name="Reply" size={13} />
           <b>{quote.author}</b> {quote.text}
         </button>
@@ -141,7 +143,7 @@ export function ChatBubble({
         <Avatar id={authorKey} name={authorName} index={authorIndex} />
         <div className="bodytext">
           <div className="by">
-            <button data-act="person" data-id={authorKey} style={{ color: authorHue }}>
+            <button {...bind('person', authorKey)} style={{ color: authorHue }}>
               {authorName}
             </button>
             {isOwner ? <Icon name="Crown" size={14} /> : null}
@@ -159,8 +161,7 @@ export function ChatBubble({
               {reactions.map((r) => (
                 <button
                   key={r.emoji}
-                  data-act="react"
-                  data-id={id}
+                  {...bind('react', id)}
                   data-emoji={r.emoji}
                   className={`reaction ${r.mine ? 'mine' : ''}`}
                 >
