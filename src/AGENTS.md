@@ -1,0 +1,36 @@
+# src/ — Native binding và crypto
+
+## Purpose
+
+Cầu nối giữa UI/Node client và contract Freenet WASM: transport WebSocket, sinh khóa/chữ ký/mã hóa và lớp `Native` thực thi các thao tác cộng đồng.
+
+## Ownership
+
+- `transport.mjs`: `Transport` mở WebSocket `/v1/contract/command`, mô tả scope (blake3 wasm hash + params), đọc/ghi contract.
+- `keys.mjs`: Ed25519/X25519, HKDF, AES-GCM, blake3, base64url, `scope`/`policy`/`row`, `encrypt`/`decrypt`/`pair`.
+- `native.mjs`: `Native` với `call` serialize tuần tự, `create`/`accept`/`invite`/`snapshot`, `cleanSpace`, `allScopes`, policy ACL và các `op` (`send`, `edit`, `delete`, `react`, `dm`, `ban`, `deputize`, `apply`, `claim`, `page`...).
+- `browser.mjs`: bundle entry cho Freenet website; tạo `globalThis.freecordClient` dùng transport cùng origin và store trong bộ nhớ.
+
+## Local Contracts
+
+- Khóa là chuỗi base64url 43 ký tự; mọi kiểm tra quyền dùng khóa đầy đủ, không dùng member ID ngắn.
+- Scope contract gồm loại chính (`guild`, `members`, `audit`, `dm`, `social`, `signals`, `presence`, `requests`, `listing`, `reports`, `moderation`, `admissions`) và scope theo kênh (`chat`, `files`, `events`, `votes`, `activity`, `calls` nếu voice/stage).
+- `Native.call` không chạy song song trên cùng client; lỗi một call không làm kẹt hàng đợi.
+- `create` tạo layout v1 với `history:500`, `size:64000`, `public` theo yêu cầu; chỉ owner được `saveLayout`, `invite`, `ban`, `deputize`, `decide`.
+- Invite bắt đầu `FC2.`, receipt đơn `FCA2.`; từ chối chữ ký/khóa sai hoặc tự tham gia trùng.
+- `snapshot` cache 45 giây, xóa cache khi contract đổi; phải giữ tương thích với shape `build()` trong `app/model.mjs`.
+- Không log khóa, seed, invite hay vault.
+
+## Work Guidance
+
+- Sửa wire format/ACL phải phối hợp `contracts/` và test `test/contract.mjs` + `test/model.test.mjs`.
+- Không thêm `op` thực thi CLI chung hay xuất khóa; allowlist rõ ràng từng thao tác.
+
+## Verification
+
+- `npm run test:contracts` (ACL, mã hóa, invite/apply).
+- `npm test`, `npm run test:integration`.
+
+## Child DOX Index
+
+Không có child doc.

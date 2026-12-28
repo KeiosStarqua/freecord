@@ -1,0 +1,31 @@
+# docs/ — Tài liệu dự án
+
+## Purpose
+
+Tài liệu người dùng và kỹ thuật bằng tiếng Việt cùng giấy phép tài nguyên nhúng: thiết kế/định dạng dữ liệu, bảng tính năng, báo cáo kiểm chứng và giấy phép Lucide.
+
+## Ownership
+
+- `ENGINEERING.md`: kiến trúc, wire format, vận hành bot/webhook, giới hạn.
+- `COVERAGE.md`: bảng đối chiếu tính năng và rủi ro trước khi mở công khai.
+- `VERIFICATION.md`: kết quả kiểm chứng đã chạy kèm ngày/môi trường và ranh giới.
+- `LUCIDE-LICENSE`: giấy phép icon Lucide nhúng trong `app/icons.mjs`.
+
+## Local Contracts
+
+- `VERIFICATION.md` chỉ ghi kết quả đã thực sự chạy; không sửa thành "đã pass" khi chưa chạy lại, và ghi rõ phần chưa kiểm.
+- `COVERAGE.md` mô tả giới hạn thật, không phóng đại tương đương Discord; không có tính năng thanh toán/giả lập.
+- Tài liệu kỹ thuật phải khớp code/contract hiện tại (native 0.2); xóa ghi chú lỗi thời thay vì giải thích lịch sử.
+- Giữ văn phong ngắn gọn, thực tế; thuật ngữ kỹ thuật giữ nguyên.
+
+## Work Guidance
+
+- Sau khi đổi hành vi/giới hạn: cập nhật `README.md` (root) hoặc file tương ứng ở đây; không trùng lặp nội dung giữa các file.
+
+## Verification
+
+Không có lệnh kiểm riêng; đọc chéo với code/test khi cập nhật.
+
+## Child DOX Index
+
+Không có child doc.
