@@ -1,23 +1,25 @@
-# Freecord 0.1 · Verification record
+# Freecord 0.2 · Verification record
 
-Executed on Linux x86-64 using Node 24.24.0, freenet-core 1.0.0 (7907b3fce619) and riverctl 0.2.37. The environment had loopback networking for the application processes. The binary downloads were checked against the digests in the release metadata. Neither executable is redistributed in the source archive.
+Executed on Linux x86-64 using Node 24.22.2, npm 11.19.1, Turborepo 2.11.17, Cargo 1.100.1 (Rust host target plus `wasm32-unknown-unknown`), freenet-core 1.0.0 and fdev 1.0.0. Rust builds used the shared pueue `rust` group; browser tests used Playwright 1.62.1 with the locally installed Chromium 157. The environment had loopback networking for application processes. Binaries are not redistributed in the source tree.
+
+## Monorepo migration checks
 
 | Check | Result | Evidence exercised |
 | --- | --- | --- |
-| JS syntax | Passed | Node syntax check of server, app modules, library, scripts and test modules |
-| `npm test` | 8 passed | Full owner key, duplicate votes, active content rejection, mention-safe encoding, ambiguous short keys, role and timeout policy, same-author attachment parts and rejection of public posts claiming a DM channel |
-| `npm run test:integration` | Passed | Real peer in local mode, HTTP origin and token checks, private room and invitations, two profiles, post/edit/reply/react/unreact/delete, DM purge, group invite via DM, reused invite creating distinct member identities, nickname, deputy grant and revocation, bot, rejected/accepted webhook, owner checks, River ban |
-| `npm run test:network` | Passed | Two freenet-core network processes, disjoint profile/config/data directories and UDP ports, one isolated gateway and one joining peer. The second peer accepted the invite and sent a message. The first verified the original ID and replied. The second verified the parent ID |
-| `npm run test:browser` | Passed | Chromium and Playwright, seeded room and two browser contexts. Escaped text, poll voting, search, `?invitation=` link, new channel, DM and reload. Also two empty profiles running first-time create and join, followed by a first message |
-| `npm run test:container` | Passed | Published website in an isolated Freenet peer with Chromium and Playwright: two isolated pages, invitation link, identity vault in a Freenet contract reopened on reload without a passphrase (`#vault=k.<token>`), automatic encrypted backup with generated passphrase and copyable content shown after identity creation, legacy URL-fragment identity migrated to the contract vault, encrypted backup downloaded and restored in a fresh page without a passphrase prompt with owner access |
-| Browser media | Passed under synthetic input | Real peer connections, local test STUN, remote audio track unmuted in each browser, camera frame received, soundboard and push-to-talk controls exercised, mute label and hangup. The test does not assess audio quality or verify the notes by listening |
-| Browser layout and attachments | Passed | Desktop and narrow browser viewports, navigation at 390 px and a 70,000-byte file split over River messages. Sender length and receiver byte values checked |
-| Setup and lab | Passed | Verified Linux downloads and versions, started the local lab, reopened stored sample profiles. Interface visually checked at 1370 × 880 and 390 × 844 |
-
-The network test took about 2 minutes 17 seconds in this disconnected two-peer environment, including startup, multiple generation checks, room creation and shutdown. This is an entire test duration, not a latency measurement. The isolated network did not have the official contract pointer. River warned about that lookup and used its bundled generation. The lab can also show this warning.
+| `npm install` | Passed | npm workspaces linked `apps/*`, `packages/*` and `tools/*`; Turborepo installed and lockfile updated |
+| Workspace resolution | Passed | `@freecord/sdk`, `@freecord/transport`, `@freecord/web/model` import cleanly in Node; dependency graph `crypto → transport → sdk → cli/bot` has no cycle |
+| `npm run build` | Passed | `@freecord/contract-artifacts` compiled `crates/freecord-contract` to `packages/contract-artifacts/dist/freecord.wasm` (exports checked) and `@freecord/website` produced the self-contained `apps/website/index.html` |
+| `npm run build:wasm` / Turbo cache | Passed | Contract build task tracks `crates/**`, `Cargo.toml`, `Cargo.lock` and `tools/scripts/contract.sh`; website build tracks contract sources and artifact. Repeated build hits local Turbo cache |
+| `cargo test --workspace --locked` | 5 passed | Algebra/merge convergence, revocation carry, configuration retention, delta summaries and fail-closed oversized/unknown documents |
+| `npm test` | 12 passed | 8 model tests (`@freecord/web`) and 4 `Native.create` tests (`@freecord/transport`) via Turborepo |
+| `npm run test:contracts` | Passed | 18 contract families / 28 unique scope IDs, encrypted application and admission, WASM rejection of unsigned/tampered/replayed/forbidden writes, role key rotation, page storage, revocation and unban |
+| `npm run test:integration` | Passed | Loopback HTTP server token/origin checks, signed invite and two profiles, CLI over server API and `--native`, layout/edit/reply/react/delete, DM purge and group invite, reused invite distinct identities, bot, webhook token checks, owner checks and ban |
+| `npm run test:network` | Passed | Two isolated freenet-core network processes with separate data/config/UDP ports; second peer fetched the contract, accepted invite, exchanged message and verified reply ID |
+| `npm run test:browser` | Passed | Chromium/Playwright seeded room: escaped text, poll, search, invite, channel, DM reload; real RTCPeerConnection with fake media, remote video, mute/hangup; mobile layout and 70,000-byte multipart attachment; fresh onboarding invite link |
+| `npm run test:container` | Passed | Published `apps/website` on isolated Freenet peer: automatic identity backup, contract vault reload without passphrase (`#vault=k.<token>`), legacy fragment migration, backup restore with owner access, two isolated pages and live message update |
+| Dev entry points | Passed | `npm run dev:web` served loopback UI on port 8788; `npm run dev:website` served static landing page on port 8789 |
+| Syntax check | Passed | `node --check` across app, package, tool and test modules |
 
 ## Boundaries
 
-No public network posting or public deployment was performed. The tests do not establish cross-ISP connectivity, reachability through NAT, real-device microphone/camera behavior, screen capture, profile recovery, resilience to partitions, moderation of malicious clients, high-load performance or accessibility compliance. The browser test used the runtime’s Playwright 1.62.1 with a locally supplied headless Chromium 143 executable. The CI workflow uses a separate pinned Playwright download and was not executed on GitHub. The live app requires an installed and compatible Freenet peer. A passing test on the isolated peer cannot establish current compatibility with the public network.
-
-No independent code or cryptography audit was conducted. Review COVERAGE.md before inviting real users.
+No public network posting or public deployment was performed. Tests do not establish cross-ISP connectivity, NAT traversal, real-device microphone/camera behavior, profile recovery from device loss, partition resilience, moderation of malicious clients, high-load performance or accessibility compliance. Pass on the isolated peer does not establish compatibility with the public network. No independent code or cryptography audit was conducted. Review COVERAGE.md before inviting real users.

@@ -1,0 +1,16 @@
+{
+  "name": "@freecord/lab",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node lab.mjs",
+    "dev": "node lab.mjs",
+    "landscape": "node landscape.mjs"
+  },
+  "dependencies": {
+    "@freecord/sdk": "0.2.0",
+    "@freecord/web": "0.2.0",
+    "@freecord/dev-server": "0.2.0"
+  }
+}

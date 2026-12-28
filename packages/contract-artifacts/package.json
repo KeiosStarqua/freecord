@@ -1,0 +1,13 @@
+{
+  "name": "@freecord/contract-artifacts",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    "./freecord.wasm": "./dist/freecord.wasm"
+  },
+  "scripts": {
+    "build": "bash ../../tools/scripts/contract.sh"
+  }
+}

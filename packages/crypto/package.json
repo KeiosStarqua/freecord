@@ -1,0 +1,15 @@
+{
+  "name": "@freecord/crypto",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/keys.mjs",
+    "./codec": "./src/codec.mjs"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1"
+  }
+}

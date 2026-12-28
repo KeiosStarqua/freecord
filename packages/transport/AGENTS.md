@@ -1,0 +1,38 @@
+# packages/transport/ — Native binding và transport Freenet
+
+## Purpose
+
+Cầu nối giữa UI/Node client và contract Freenet WASM (`@freecord/transport`): transport WebSocket, lớp `Native` thực thi các thao tác cộng đồng và browser bootstrap.
+
+## Ownership
+
+- `src/transport.mjs`: `Transport` mở WebSocket `/v1/contract/command`, mô tả scope (blake3 wasm hash + params), đọc/ghi contract; re-export `enc`/`dec` từ `@freecord/crypto/codec`.
+- `src/native.mjs`: `Native` với `call` serialize tuần tự, `create`/`accept`/`invite`/`snapshot`, `cleanSpace`, `allScopes`, policy ACL và các `op` (`send`, `edit`, `delete`, `react`, `dm`, `ban`, `deputize`, `apply`, `claim`, `page`...).
+- `src/browser.mjs`: bundle entry cho Freenet website; import wasm từ `packages/contract-artifacts/dist/freecord.wasm`; tạo `globalThis.freecordClient` dùng transport cùng origin; đọc/ghi khóa vault `#vault=k.<token>` trong fragment URL qua cầu nối hash của shell vì iframe sandbox không có Web Storage; đọc fragment cũ (JSON danh tính hoặc salt passphrase) để tương thích/di chuyển. Khóa riêng/seed không bao giờ nằm trong URL.
+- `package.json`: export `.`, `./browser`, `./transport`; dependency `@freecord/crypto`, `@freecord/web`, `@freecord/contract-artifacts`, `@noble/*`, `@freenetorg/freenet-stdlib`.
+
+## Local Contracts
+
+- Scope contract dùng danh sách chính/channel như `packages/crypto/AGENTS.md`; hash wasm lấy từ artifact contract.
+- `Native.call` không chạy song song trên cùng client; lỗi một call không làm kẹt hàng đợi.
+- `create` tạo layout v1 với `history:500`, `size:64000`, `public` theo yêu cầu, khởi tạo các scope với tối đa 4 PUT song song (`CREATE_CONCURRENCY`; bắn hết cùng lúc làm PUT cuối vượt timeout 30 giây `Request timeout` của stdlib), mỗi scope thử lại tối đa 3 lần với lỗi timeout/disconnect, và gọi `p.progress(done,total)` nếu có. Scope lỗi hẳn thì `create` ném lỗi có `done`/`total` và giữ `this.draft` (seed, layout, scope đã xong); gọi lại `create` với cùng tên/nick/public sẽ chỉ gửi phần còn lại, đổi biểu mẫu thì tạo cộng đồng mới; chỉ owner được `saveLayout`, `invite`, `ban`, `deputize`, `decide`.
+- Invite bắt đầu `FC2.`, receipt đơn `FCA2.`; từ chối chữ ký/khóa sai hoặc tự tham gia trùng. Mã mời chứa voucher + grant của owner, không chứa khóa riêng thành viên; mỗi lần `accept` sinh seed mới nên cùng một mã mời không tạo trùng danh tính (xem River #1308).
+- `snapshot` cache 45 giây, xóa cache khi contract đổi; phải giữ tương thích với shape `build()` trong `apps/web/src/model.mjs` (import qua `@freecord/web/model`).
+- Vault danh tính container: `openAutoVault`/`createAutoVault` dùng token ngẫu nhiên 43 ký tự trong fragment (`#vault=k.<token>`) với salt cố định, dẫn xuất seed ký và khóa AES qua PBKDF2 600.000, lưu blob AES-GCM trong contract `audit` riêng do owner ký và tự cập nhật mỗi lần `persist`; reload tự mở không hỏi passphrase. Vẫn giữ `openVault`/`createVault` cho vault passphrase cũ; sai khóa hoặc thiếu contract báo lỗi, không lưu seed vào URL.
+- Không log khóa, seed, invite hay vault.
+
+## Work Guidance
+
+- Sửa wire format/ACL phải phối hợp `crates/freecord-contract/` và test `tests/contract.mjs` + `tests/model.test.mjs`.
+- Không thêm `op` thực thi CLI chung hay xuất khóa; allowlist rõ ràng từng thao tác.
+- Sửa `Native.create`: chạy `tests/native-create.test.mjs` qua `npm test`.
+
+## Verification
+
+- `npm test` (`tests/native-create.test.mjs` qua `@freecord/transport`).
+- `npm run test:contracts` (ACL, mã hóa, invite/apply).
+- `npm run test:integration`.
+
+## Child DOX Index
+
+Không có child doc.

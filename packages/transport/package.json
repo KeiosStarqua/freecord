@@ -1,0 +1,21 @@
+{
+  "name": "@freecord/transport",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/native.mjs",
+    "./browser": "./src/browser.mjs",
+    "./transport": "./src/transport.mjs"
+  },
+  "scripts": {
+    "test": "node --test ../../tests/native-create.test.mjs"
+  },
+  "dependencies": {
+    "@freenetorg/freenet-stdlib": "0.4.0",
+    "@noble/hashes": "2.5.1",
+    "@freecord/crypto": "0.2.0",
+    "@freecord/web": "0.2.0",
+    "@freecord/contract-artifacts": "0.2.0"
+  }
+}

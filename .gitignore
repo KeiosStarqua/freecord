@@ -4,6 +4,7 @@ node_modules/
 *.log
 .env
 .cache/
+.turbo/
 playwright-report/
 test-results/
-contracts/target/
+target/

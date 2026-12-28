@@ -1,0 +1,37 @@
+// In a Freenet website, the shell proxies this socket to the serving peer.
+// Its opaque iframe has no persistent Web Storage; the shell only keeps a URL
+// fragment, so the fragment holds a random vault key (or legacy data) and the
+// encrypted identity vault itself lives in a Freenet contract.
+import wasm from '../../contract-artifacts/dist/freecord.wasm'
+import {Native} from './native.mjs'
+const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/v1/contract/command'
+const b64ToBytes=s=>{
+  const bin=atob(s.replaceAll('-','+').replaceAll('_','/'))
+  return Uint8Array.from(bin,c=>c.charCodeAt(0))
+}
+let data={}
+const auto=location.hash.match(/^#vault=k\.([A-Za-z0-9_-]{43})$/)
+const salt=location.hash.match(/^#vault=([A-Za-z0-9_-]{16,64})$/)
+if(location.hash.startsWith('#vault=')&&!auto&&!salt){
+  // Migrate the pre-contract fragment that stored the identity JSON directly.
+  try{
+    const out=JSON.parse(new TextDecoder().decode(b64ToBytes(location.hash.slice(7))))
+    if(out&&typeof out==='object'&&!Array.isArray(out))data=out
+  }catch{}
+}
+const client=new Native({wasm,url,store:{load:()=>data,save:v=>{data=v}}})
+if(auto)client.vaultToken=auto[1]
+else if(salt)client.vaultSalt=salt[1]
+client.onVaultToken=token=>{
+  client.vaultToken=token;client.vaultSalt=''
+  try{
+    if(window.parent!==window)window.parent.postMessage({__freenet_shell__:true,type:'hash',hash:'#vault=k.'+token},'*')
+  }catch{}
+}
+client.onVaultSalt=salt=>{
+  client.vaultSalt=salt;client.vaultToken=''
+  try{
+    if(window.parent!==window)window.parent.postMessage({__freenet_shell__:true,type:'hash',hash:'#vault='+salt},'*')
+  }catch{}
+}
+globalThis.freecordClient=client

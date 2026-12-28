@@ -80,11 +80,12 @@ Default section order:
 
 Freecord là ứng dụng cộng đồng chạy cục bộ trên Freenet (bản 0.2 native). Tài liệu: `README.md`, `docs/ENGINEERING.md`, `docs/COVERAGE.md`, `docs/VERIFICATION.md`.
 
-- **Runtime Node >= 22.12, ES modules (`"type": "module"`).** Server/lab/scripts dùng Node built-ins. Client native (`lib/client.mjs`, `src/*.mjs`, `app/vault.mjs`) dùng `@freenetorg/freenet-stdlib` và `@noble/*`. UI loopback phục vụ trực tiếp từ `app/` không bundler; `website/index.html` là container tĩnh dựng bằng esbuild từ `app/` + `src/browser.mjs` + wasm (`npm run build:web`). Không thêm dependency nếu built-ins hoặc dependency hiện có làm được.
-- **Contract riêng bằng Rust/WASM.** `contracts/` (freenet-stdlib 0.8, `wasm32-unknown-unknown`) build ra `app/freecord.wasm` bằng `bash scripts/contract.sh`; đừng sửa tay wasm. Contract thực thi ACL theo scope, mã hóa khóa theo thành viên và chữ ký khóa đầy đủ. Vai trò giao diện, chặn cục bộ, ẩn/bộ lọc từ vẫn có phần chỉ client áp dụng mà client khác có thể bỏ qua.
+- **Monorepo lai (npm Workspaces + Turborepo + Cargo Workspace).** `apps/` chứa ứng dụng (`web`, `website`, `cli`, `bot`), `packages/` chứa thư viện dùng chung (`sdk`, `transport`, `crypto`, `contract-artifacts`, `config`), `crates/` chứa Rust/WASM (`freecord-contract`), `tools/` chứa dev-server/lab/scripts, `tests/` chứa test, `docs/` chứa tài liệu. Root `package.json` và `turbo.json` điều phối JS; root `Cargo.toml` điều phối Rust. Quan hệ workspace: `crypto` (keys/codec) ← `transport` (transport/native/browser) ← `sdk` (client/integrations) ← `cli`/`bot`; `apps/web/src/model.mjs` export qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm`.
+- **Runtime Node >= 22.12, ES modules (`"type": "module"`).** Server/lab/scripts dùng Node built-ins. Client native (`packages/sdk/src/client.mjs`, `packages/transport/src/*.mjs`, `apps/web/src/vault.mjs`) dùng `@freenetorg/freenet-stdlib` và `@noble/*`. UI loopback phục vụ trực tiếp từ `apps/web/` không bundler (route phẳng ánh xạ vào `src/` và `public/`); `apps/website/index.html` là container tĩnh dựng bằng esbuild từ `apps/web/` + `packages/transport/src/browser.mjs` + wasm (`npm run build:web`). Không thêm dependency nếu built-ins hoặc dependency hiện có làm được.
+- **Contract riêng bằng Rust/WASM.** `crates/freecord-contract/` (freenet-stdlib 0.8, `wasm32-unknown-unknown`) build ra `packages/contract-artifacts/dist/freecord.wasm` bằng `bash tools/scripts/contract.sh` (hoặc `npm run build:wasm`); đừng sửa tay wasm. Contract thực thi ACL theo scope, mã hóa khóa theo thành viên và chữ ký khóa đầy đủ. Vai trò giao diện, chặn cục bộ, ẩn/bộ lọc từ vẫn có phần chỉ client áp dụng mà client khác có thể bỏ qua.
 - **Chỉ chạy trên máy cá nhân đáng tin cậy.** HTTP bind `127.0.0.1`, kiểm tra `Host`/`Origin`/`Sec-Fetch-Site`, token `X-Freecord` cho `/api`, CSP chặt. Không mở cổng ra LAN/Internet, không thêm reverse proxy, không tạo route thực thi CLI chung hay xuất khóa ký. Website container chỉ là shell chạy trên Freenet website, không phải backend công cộng.
 - **Một cộng đồng = một chuỗi contract Freecord theo owner key.** Khóa xác minh đầy đủ quyết định chủ phòng/deputy/ban và quyền theo scope. Không dùng member ID ngắn khi mơ hồ; nếu trùng thì ẩn đường định tuyến DM thay vì đoán. Mời dùng mã `FC2.` có chữ ký; đơn xin vào dùng receipt `FCA2.`; vault xuất/nhập mã hóa `v:2`.
-- **UI là tiếng Anh**, tài liệu người dùng (README, COVERAGE) bằng tiếng Việt. Giữ câu chữ ngắn gọn, thực tế, không phóng đại khả năng. UI hiện dùng Lucide nhúng sẵn trong `app/icons.mjs` (giấy phép `docs/LUCIDE-LICENSE`); chỉ chuyển sang Phosphor khi có yêu cầu riêng.
+- **UI là tiếng Anh**, tài liệu người dùng (README, COVERAGE) bằng tiếng Việt. Giữ câu chữ ngắn gọn, thực tế, không phóng đại khả năng. UI hiện dùng Lucide nhúng sẵn trong `apps/web/src/icons.mjs` (giấy phép `docs/LUCIDE-LICENSE`); chỉ chuyển sang Phosphor khi có yêu cầu riêng.
 - **Ghi chú:** sau khi thay đổi hành vi, phát hiện cạm bẫy mới hoặc giới hạn mới, cập nhật `README.md`, `docs/ENGINEERING.md` hoặc `docs/COVERAGE.md`/`docs/VERIFICATION.md` tương ứng; không ghi đè kết quả kiểm chứng bằng tuyên bố chưa chạy.
 
 ### Commit và push
@@ -94,15 +95,19 @@ Freecord là ứng dụng cộng đồng chạy cục bộ trên Freenet (bản 
 ### Lệnh thường dùng
 
 ```bash
-bash try-freecord.sh            # lab cục bộ: tải binary (nếu thiếu) + seed + Kai/Mira
-node server.mjs                 # dùng peer Freenet local (mặc định ws://127.0.0.1:7509)
-node scripts/cli.mjs --help     # CLI JSON cho Agent, tự dùng server loopback hoặc native
-bash scripts/setup-linux.sh     # tải freenet 1.0.0 + fdev 1.0.0 đã ghim vào .bin/
+bash tools/scripts/try-freecord.sh   # lab cục bộ: tải binary (nếu thiếu) + seed + Kai/Mira (hoặc npm run lab)
+node tools/dev-server/server.mjs    # dùng peer Freenet local (mặc định ws://127.0.0.1:7509; hoặc npm start)
+node apps/cli/src/index.mjs --help  # CLI JSON cho Agent, tự dùng server loopback hoặc native (hoặc npm run cli --)
+bash tools/scripts/setup-linux.sh   # tải freenet 1.0.0 + fdev 1.0.0 đã ghim vào .bin/
 
-npm install                     # cài dependency native/website/test
-npm run build:wasm              # build contracts/ -> app/freecord.wasm (cần cargo + wasm32 target)
-npm run build:web               # dựng website/index.html
-bash run-website.sh             # chạy container website trên peer cô lập (--test để test)
+npm install                     # cài dependency workspace (Turborepo)
+npm run build                   # build contract artifacts rồi website (turbo)
+npm run build:wasm              # build crates/freecord-contract -> packages/contract-artifacts/dist/freecord.wasm
+npm run build:web               # dựng apps/website/index.html
+npm run dev:web                 # chạy UI loopback (tools/dev-server)
+npm run dev:website             # chạy landing website tĩnh
+npm run contract:test           # cargo test --workspace
+bash tools/scripts/run-website.sh   # chạy container website trên peer cô lập (--test để test; hoặc npm run website)
 
 npm test                        # unit test (node:test) — không cần peer
 npm run test:contracts          # ACL/contract qua peer cục bộ
@@ -119,8 +124,8 @@ Không chạy test trên thư mục hồ sơ người dùng thật. Test tự t�
 
 ### Bất biến bảo mật và wire format
 
-- Mọi thay đổi logic chiếu dữ liệu / phân quyền / wire format / file / DM / bot phải giữ test trong `test/model.test.mjs` và `test/contract.mjs` (về hành vi ACL phía contract).
-- **Record/space:** object Freecord là JSON có `k`; `space` (layout snapshot) chỉ chủ phòng đăng được, version cao hơn thắng, không có đồng thuận khi chủ phòng sửa đồng thời. `app/model.mjs` là điểm chiếu trạng thái dùng chung cho server và contract binding.
+- Mọi thay đổi logic chiếu dữ liệu / phân quyền / wire format / file / DM / bot phải giữ test trong `tests/model.test.mjs` và `tests/contract.mjs` (về hành vi ACL phía contract).
+- **Record/space:** object Freecord là JSON có `k`; `space` (layout snapshot) chỉ chủ phòng đăng được, version cao hơn thắng, không có đồng thuận khi chủ phòng sửa đồng thời. `apps/web/src/model.mjs` (export `@freecord/web/model`) là điểm chiếu trạng thái dùng chung cho server và contract binding.
 - **File:** data URL ảnh/audio/octet-stream an toàn (không SVG/JS/URL ngoài), URL < 710000 ký tự; record `part` tối đa 16 mảnh, đủ bộ và cùng khóa tác giả đầy đủ. Mọi bản tải về là dữ liệu không tin cậy.
 - **Không cho bài public giả làm DM.** Kiểm tra kênh DM phải bị từ chối ở phía model/contract.
 - **Giới hạn mặc định:** 500 mục gần nhất/phòng (cấu hình 50–1000), mỗi mục <= 64.000 byte (1000–64000), file kênh tối đa 512 KiB, DM 8.000 byte; channel có thể thêm `pages` (tối đa 16) để mở rộng lịch sử. Cửa sổ lịch sử vẫn có thể làm mất layout nếu chủ phòng vắng lâu — giới hạn đã biết.
@@ -128,16 +133,16 @@ Không chạy test trên thư mục hồ sơ người dùng thật. Test tự t�
 - **Khóa và vault:** khóa/token/invite không bao giờ vào git, log hay test fixture. `process.umask(0o077)`, thư mục hồ sơ `0o700`, file ghi `0o600`; vault dùng PBKDF2 600.000 + AES-GCM v2.
 - **Bot/webhook:** webhook chỉ nhận POST không có `Origin` vào đúng một kênh, so token timing-safe >= 32 ký tự, giới hạn 1 request/giây. Không nhận room ID hay lệnh từ body. Bot poll tuần tự, bỏ qua lịch sử cũ, edit/echo và tin không có thành viên hiện tại; giao tin best-effort, không phải hàng đợi đảm bảo.
 - **Voice:** WebRTC mesh, tối đa 6 peer từ xa mỗi browser, không SFU/TURN mặc định ngoài lab. Call record sống 90 giây, làm mới 44 giây; bên so khóa từ điển chọn offerer. Đừng thêm hứa hẹn về độ bền kết nối.
-- **Client nạp tài nguyên từ `app/` qua route tĩnh cố định** (`/[A-Za-z0-9_-]+\.(mjs|css|html|svg|webp|webmanifest)`); không inline script, không tài nguyên ngoài trong CSP.
+- **Client nạp tài nguyên từ `apps/web/` qua route tĩnh cố định** (`/[A-Za-z0-9_-]+\.(mjs|css|html|svg|webp|webmanifest)`; `.mjs`/`.css` ánh xạ vào `src/`, `.svg`/`.webmanifest` vào `public/`); không inline script, không tài nguyên ngoài trong CSP.
 
 ### Kiểm thử
 
-- Thay đổi logic chiếu dữ liệu / phân quyền / wire format / file / DM / bot: thêm hoặc sửa test trong `test/model.test.mjs` (và `test/contract.mjs` cho ACL contract) trước.
+- Thay đổi logic chiếu dữ liệu / phân quyền / wire format / file / DM / bot: thêm hoặc sửa test trong `tests/model.test.mjs` (và `tests/contract.mjs` cho ACL contract) trước.
 - Thay đổi HTTP/API/adapter: chạy `npm run test:integration` (cần `.bin` hoặc PATH có `freenet`).
 - Thay đổi contract/wasm: `npm run build:wasm` rồi `npm run test:contracts`.
 - Thay đổi peer/invite/network: `npm run test:network` (chậm, hai peer cô lập; đừng bỏ qua lỗi).
 - Thay đổi giao diện/luồng người dùng/voice: `npm run test:browser` với playwright + Chromium; thay đổi website container: `npm run test:container`. Nếu môi trường không có Playwright/Chromium, nói rõ là chưa kiểm và đừng tuyên bố đã pass.
-- Nếu cần cài binary, dùng `bash scripts/setup-linux.sh` (kiểm tra SHA-256). Không tự tải bản khác, không sửa hash để "cho chạy".
+- Nếu cần cài binary, dùng `bash tools/scripts/setup-linux.sh` (kiểm tra SHA-256). Không tự tải bản khác, không sửa hash để "cho chạy".
 - Trước khi kết thúc: chạy ít nhất các test liên quan; cập nhật tài liệu nếu hành vi/giới hạn thay đổi.
 - Cạm bẫy đã biết: đừng kỳ vọng lab phản ánh hiệu năng mạng thật; River/freenet có thể cảnh báo `could not verify` khi thiếu contract pointer công khai — không coi là lỗi test; `docs/VERIFICATION.md` chỉ phản ánh lần chạy trước, không sửa thành "đã pass" khi chưa chạy lại.
 
@@ -175,12 +180,13 @@ Use [Phosphor Icons](https://github.com/phosphor-icons/homepage#phosphor-icons) 
 
 ## Child DOX Index
 
-- `app/AGENTS.md` — UI loopback, model chiếu dữ liệu, view, voice, vault và wasm nhúng
-- `src/AGENTS.md` — binding native, transport Freenet, crypto/keys và browser bootstrap
-- `contracts/AGENTS.md` — contract Rust/WASM (ACL, mã hóa, chữ ký)
-- `lib/AGENTS.md` — adapter client và tích hợp bot/webhook
-- `scripts/AGENTS.md` — lab, peer cô lập, seed, bot mẫu, loopback STUN, build website, cài binary
-- `test/AGENTS.md` — unit, contract, integration, network, browser và container test
+- `apps/web/AGENTS.md` — UI loopback, model chiếu dữ liệu, view, voice và vault
+- `packages/crypto/AGENTS.md` — khóa, chữ ký, mã hóa và codec dùng chung
+- `packages/transport/AGENTS.md` — binding native, transport Freenet và browser bootstrap
+- `packages/sdk/AGENTS.md` — adapter client và tích hợp bot/webhook
+- `crates/freecord-contract/AGENTS.md` — contract Rust/WASM (ACL, mã hóa, chữ ký)
+- `tools/AGENTS.md` — dev-server, lab, peer cô lập, seed, loopback STUN, build website, scripts cài binary
+- `tests/AGENTS.md` — unit, contract, integration, network, browser và container test
 - `docs/AGENTS.md` — tài liệu thiết kế, coverage, verification và giấy phép nhúng
 
-Root owns `server.mjs`, `website/index.html` (generated), `package.json`, `run-website.sh`, `try-freecord.sh`, `.github/workflows/checks.yml` và `README.md`; các file này vẫn theo toàn bộ luật ở trên.
+Root owns `package.json`, `turbo.json`, `Cargo.toml`, `Cargo.lock`, `apps/website/index.html` (generated), `apps/website/server.mjs`, `.github/workflows/checks.yml` và `README.md`; các file trong `apps/website/` và root vẫn theo toàn bộ luật ở trên.

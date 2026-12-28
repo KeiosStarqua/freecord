@@ -1,0 +1,13 @@
+{
+  "name": "@freecord/web",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./model": "./src/model.mjs"
+  },
+  "scripts": {
+    "dev": "node ../../tools/dev-server/server.mjs",
+    "test": "node --test ../../tests/model.test.mjs"
+  }
+}

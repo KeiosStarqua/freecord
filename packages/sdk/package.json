@@ -1,0 +1,15 @@
+{
+  "name": "@freecord/sdk",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/client.mjs",
+    "./integrations": "./src/integrations.mjs"
+  },
+  "dependencies": {
+    "@freecord/transport": "0.2.0",
+    "@freecord/web": "0.2.0",
+    "@freecord/contract-artifacts": "0.2.0"
+  }
+}

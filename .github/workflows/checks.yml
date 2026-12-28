@@ -13,8 +13,8 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: rustup target add wasm32-unknown-unknown
-      - run: cargo test --manifest-path contracts/Cargo.toml --locked
+      - run: cargo test --workspace --locked
       - run: npm run build
-      - run: bash scripts/setup-linux.sh
+      - run: bash tools/scripts/setup-linux.sh
       - run: npx playwright install --with-deps chromium
       - run: npm run verify
