@@ -69,6 +69,7 @@ html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs, body
       return `<script${attrs}>${body
         .replace(/preloads:(\$R\[\d+\])=\["[^"]*"\]/g, 'preloads:$1=[]')
         .replace(/scripts:(\$R\[\d+\])=\[\$R\[\d+\]=\{attrs:\$R\[\d+\]=\{[^}]*\}\}\]/g, 'scripts:$1=[]')
+        .replace(/css:(\$R\[\d+\])=\["[^"]*"\]/g, 'css:$1=[]')
         .replaceAll('</script', '<\\/script')}</script>`
     }
     return tag
