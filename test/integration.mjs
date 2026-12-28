@@ -4,16 +4,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { peer } from '../scripts/peer.mjs';
-import { River } from '../lib/river.mjs';
+import { Client } from '../lib/client.mjs';
 import { Bot, webhook } from '../lib/integrations.mjs';
 import { serve } from '../server.mjs';
 import { build, defaults, pack } from '../app/model.mjs';
+// Delivery is asynchronous even when both clients share a loopback peer.
+async function waitForPost(read, text) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const state = await read();
+    if (state.posts.some(post => post.text === text)) return;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.fail('Missing post after six seconds: ' + text);
+}
 const path = mkdtempSync(join(tmpdir(), 'freecord-')),
   port = Number(process.env.TEST_PEER_PORT || 18509);
 const node = await peer(path, port),
   servers = [];
 async function client(n) {
-  const s = await serve({ river: new River(join(path, n), port), port: 0 });
+  const s = await serve({ client: new Client(join(path, n), port), port: 0 });
   servers.push(s);
   const url = 'http://127.0.0.1:' + s.address().port;
   const { token } = await (await fetch(url + '/session')).json();
@@ -47,7 +56,7 @@ try {
   assert.equal(m.members.length, 2);
   assert.equal(m.owner, room);
   assert.ok(m.self !== room);
-  console.log('✓ HTTP origin, token, private room, one-time invite and two profiles');
+  console.log('✓ HTTP origin, token, private room, signed invitation and two profiles');
   const target = m.self;
   const space = { ...defaults(), v: 1, name: 'News' };
   await act(a, 'send', { text: pack(space) });
@@ -90,13 +99,14 @@ try {
   await act(a, 'revoke-deputy', { target });
   assert.equal((await snap(b)).byKey.get(target).deputized_by.length, 0);
   console.log('✓ DM, purge, nickname, delegated moderation and revocation');
-  const botClient = new River(join(path, 'bot'), port);
+  const botClient = new Client(join(path, 'bot'), port);
   await botClient.call('accept', { ...(await act(a, 'invite')), nick: 'Helper' });
   const bot = new Bot(botClient, room).on('ping', () => 'Pong!');
   await bot.poll();
   await act(a, 'send', { text: '/ping' });
+  await waitForPost(() => bot.read(), '/ping');
   await bot.poll();
-  assert.equal((await snap(a)).posts.at(-1).text, 'Pong!');
+  await waitForPost(() => snap(a), 'Pong!');
   const token = 'local-integration-test-only-token';
   const hook = await webhook({ bot, channel: 'general', token, port: 0 });
   servers.push(hook);
@@ -108,14 +118,14 @@ try {
     });
   assert.equal((await post('wrong')).status, 403);
   assert.equal((await post(token)).status, 200);
-  assert.equal((await snap(b)).posts.at(-1).text, 'Build complete');
+  await waitForPost(() => snap(b), 'Build complete');
   console.log('✓ Bot slash reply and local webhook with token validation');
   await assert.rejects(() => act(b, 'name', { name: 'Unauthorized' }));
   await assert.rejects(() => act(b, 'ban', { target: 'short' }));
   await assert.rejects(() => act(a, 'exec', {}));
   await act(a, 'ban', { target });
   assert.ok((await act(a, 'bans')).length);
-  console.log('✓ Owner checks, invalid requests and actual River ban');
+  console.log('✓ Owner checks, invalid requests and contract-backed ban');
 } finally {
   for (const s of servers) s.close();
   node.kill();

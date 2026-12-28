@@ -35,11 +35,11 @@ test('No active content in user attachments', () => {
     assert.equal(attachment({ url, name: 'f' }), null);
   assert.ok(attachment({ url: 'data:image/webp;base64,AA==', name: 'x' }));
 });
-test('Wire preserves special text and cannot trigger River mention rewriting', () => {
+test('Wire preserves special text and keeps mention syntax', () => {
   const o = { k: 'post', text: 'Hi @a 😶 <tag>\n "hello"', c: 'general' };
-  assert.equal(pack(o).includes('@'), false);
+  assert.ok(pack(o).includes('@'));
   assert.deepEqual(unpack(pack(o)), o);
-  assert.equal(unpack('~fc1:broken').text, '~fc1:broken');
+  assert.equal(unpack('invalid').text, 'invalid');
 });
 test('Conflicting short IDs suppress DM routing', () => {
   const data = view([], {

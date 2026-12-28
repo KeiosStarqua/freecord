@@ -1,3 +1,7 @@
+import {seal,restore} from './vault.mjs'
+const native=globalThis.freecordClient
+const cacheMem=new Map()
+const storage=native?{getItem:k=>cacheMem.get(k)??null,setItem:(k,v)=>cacheMem.set(k,v)}:localStorage
 import { I } from './icons.mjs';
 import { build, pack, canPost, attachment } from './model.mjs';
 import {
@@ -25,16 +29,16 @@ const $ = (s) => document.querySelector(s),
   modal = $('#modal'),
   chat = $('#chat'),
   draft = $('#draft');
-const session = await (await fetch('/session')).json();
+const session = native?{mode:'Web contract',profile:'web',ice:[]}:await (await fetch('/session')).json();
 const key = 'freecord-' + session.profile;
 const get = (k, d) => {
   try {
-    return JSON.parse(localStorage.getItem(key + k)) ?? d;
+    return JSON.parse(storage.getItem(key + k)) ?? d;
   } catch {
     return d;
   }
 };
-const set = (k, v) => localStorage.setItem(key + k, JSON.stringify(v));
+const set = (k, v) => storage.setItem(key + k, JSON.stringify(v));
 const pref = get('prefs', { theme: 'dark', density: false, alerts: false });
 const apply = () => {
   document.body.dataset.theme = pref.theme;
@@ -67,7 +71,7 @@ const save = () => set('.' + room, local);
 const isDM = () => dest.startsWith('@');
 const current = () =>
   isDM()
-    ? { id: dest, type: 'dm', name: nick(m, dest.slice(1)), topic: 'Private · River direct message' }
+    ? { id: dest, type: 'dm', name: nick(m, dest.slice(1)), topic: 'Private · Freecord direct message' }
     : m.space.channels.find((x) => x.id === dest) || m.space.channels[0];
 const posts = () =>
   [...m.posts, ...m.dms].filter(
@@ -88,6 +92,15 @@ function notice(msg, bad = false) {
   timer = setTimeout(() => ($('#notice').className = ''), bad ? 6500 : 3200);
 }
 async function api(op, args = {}, cache = false) {
+  if(native){
+     const value=await native.call(op,{room,...args})
+     if(op==='snapshot'){
+       const tag=JSON.stringify([value.space.v,value.messages.map(x=>[x.message_id,x.edited,x.content,x.reactions]),value.inbox,value.reports,value.moderation,value.presence,value.requests,value.activity])
+       if(cache&&etag===tag)return null
+       value.tag=tag
+     }
+     return value
+  }
   const res = await fetch('/api', {
     method: 'POST',
     headers: {
@@ -203,7 +216,7 @@ function welcome(msg = '') {
   $('#side').innerHTML = '';
   $('#people').innerHTML = '';
   $('#top').innerHTML = '';
-  chat.innerHTML = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a River invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('reload', 'Retry', 'RefreshCw')}</div>${rooms.map((r) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`;
+  chat.innerHTML = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory','Find by key','Compass')+action('claim','Check application','KeyRound')+(native?action('restore','Open identity file','KeyRound'):'')+action('reload', 'Retry', 'RefreshCw')}</div>${rooms.map((r) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`;
 }
 async function refresh(force = false) {
   if (!room) return;
@@ -250,18 +263,6 @@ async function refresh(force = false) {
     root.classList.remove('splash');
     render();
     if (voice.sid) voice.update(m, local.blocked);
-    if (
-      m.admin &&
-      m.space.v &&
-      (m.checkpoint < 0 ||
-        m.messages.length - m.checkpoint > Math.max(30, m.config.max_recent_messages * 0.75)) &&
-      !republishing
-    ) {
-      republishing = true;
-      api('send', { text: pack(m.space) })
-        .catch(error)
-        .finally(() => (republishing = false));
-    }
   })();
   try {
     await refreshing;
@@ -275,7 +276,7 @@ async function refresh(force = false) {
     refreshing = null;
   }
 }
-let republishing = false;
+
 async function write(op, p = {}) {
   const out = await api(op, p);
   try {
@@ -340,7 +341,9 @@ const item = (c) => {
 };
 function member(k) {
   const bio = m.statuses.get(k);
-  return `<div class="person">${avatar(m, k, 36)}<button class="name" data-act="person" data-id="${esc(k)}"><strong style="color:${hue(m, k)}">${esc(nick(m, k))}${k === m.owner ? I('Crown', 14) : ''}</strong><small>${esc(bio?.bio || bio?.status || m.byKey.get(k)?.member_id)}</small></button></div>`;
+  const active=m.presence.some(x=>x.who===k&&x.status==='Online'&&Math.abs(Date.now()-Date.parse(x.at))<95000)
+
+  return `<div class="person">${avatar(m, k, 36)}<button class="name" data-act="person" data-id="${esc(k)}"><strong style="color:${hue(m, k)}">${esc(nick(m, k))}${k === m.owner ? I('Crown', 14) : ''}</strong><small>${active?"● Online · ":""}${esc(bio?.bio || bio?.status || m.byKey.get(k)?.member_id)}</small></button></div>`;
 }
 function nav() {
   const c = current(),
@@ -354,6 +357,7 @@ function nav() {
   $('#side').innerHTML =
     `<div class="brandline"><b>Freecord</b>${btn('inbox', 'Inbox', 'Inbox') + btn('prefs', 'Settings', 'Preferences')}</div>
  <div class="navscroll"><button class="hero" data-act="manage"><span>${esc(name)} ${I('ChevronDown', 18)}</span></button>
+ ${native?action('backup','Save identity before closing','KeyRound','','wide'):''}
  <div class="shorts">${action('invite', 'Invite people', 'UserRoundPlus') + action('dm-list', dm ? 'Channels' : 'Direct messages', dm ? 'Hash' : 'MessageCircle') + action('events', 'Events', 'CalendarDays')}</div>
  ${
    dm
@@ -603,7 +607,9 @@ function channelForm(existing, group) {
         [['', 'All eligible members'], ...m.space.roles.map((r) => [r.id, r.name])],
         c.write,
       ) +
-      '<small>Everyone in this River room can read this channel. For private groups, create a separate encrypted community.</small>' +
+      (c.id==='general'?'':select('Who can decrypt new messages','read',[['','Community'],...m.space.roles.map(r=>[r.id,r.name])],c.read))+
+      '<small>Restricted channels use a separate key. Changes apply to future messages. Channel names and roles are visible within the community.</small>' +
+      (existing?action('page','Add a history page','Plus',c.id):'')+
       (existing && c.id !== 'general'
         ? action('remove-channel', 'Remove channel', 'Trash2', c.id, 'danger')
         : ''),
@@ -621,7 +627,13 @@ function channelForm(existing, group) {
 }
 function manage() {
   const cmds = [
-    ['invite', 'Invite people', 'UserPlus'],
+    ...(native?[['backup','Save encrypted identity file','KeyRound']]:[]),
+    ...(m.admin?[['reports','Member reports','ShieldCheck']]:[]),
+    ...(m.admin||m.space.deputies?.includes(m.self)?[['moderation','Moderation queue','EyeOff']]:[]),
+    ['directory','Find community by key','Compass'],['claim','Check application','KeyRound'],
+    ['game','Play rock, paper, scissors','Gamepad2'],
+    ['contracts','Contract instances','Network'],
+    ...(m.admin?[['invite', 'Invite people', 'UserPlus'],['requests','Member applications','UserPlus']]:[]),
     ['profile', 'Edit my profile', 'CircleUserRound'],
     ['rules', 'Community rules', 'BookOpen'],
     ['about', 'Peer and room details', 'Network'],
@@ -669,7 +681,7 @@ function person(id) {
         : ['deputize', 'Grant deputy', 'ShieldCheck', id],
     );
   }
-  if (id !== m.owner) list.push(['ban', 'Ban from River room', 'Ban', id, 'danger']);
+  if (m.admin && id !== m.owner) list.push(['ban', 'Ban from Freecord room', 'Ban', id, 'danger']);
   dialog(
     nick(m, id),
     `<small>${esc(p.member_id)} · ${esc(m.statuses.get(id)?.status || 'Member')}</small><p>${esc(m.statuses.get(id)?.bio)}</p><code>${esc(id)}</code>` +
@@ -689,7 +701,7 @@ function profile() {
         ['Available', 'Away', 'Busy', 'Invisible'].map((t) => [t, t]),
         p?.status,
       ) +
-      '<small>Saved as a River profile message visible to members. Status is manual.</small>',
+      '<small>Saved as a Freecord profile message visible to members. Status is manual.</small>',
     async (v) => {
       if (v.nick !== nick(m, m.self)) await api('nick', { nick: v.nick });
       await write('send', {
@@ -713,6 +725,8 @@ function messageMenu(id) {
       ['react-picker', 'React', 'SmilePlus', id],
     );
     if (m.admin) cmds.push(['pin', m.space.pins.includes(id) ? 'Unpin' : 'Pin message', 'Pin', id]);
+    if(p.key!==m.self && !m.admin)cmds.push(['report','Report privately to owner','Shield',id])
+    if(p.key!==m.owner && m.space.deputies?.includes(m.self))cmds.push(['mod-hide','Hide as deputy','EyeOff',id])
     if (p.key === m.self)
       cmds.push(['edit', 'Edit', 'Pencil', id], ['delete', 'Delete', 'Trash2', id, 'danger']);
     else if (m.admin) cmds.push(['hide', 'Hide in Freecord', 'EyeOff', id, 'danger']);
@@ -747,8 +761,8 @@ function go(id) {
   el?.classList.add('flash');
 }
 async function copy(t) {
-  await navigator.clipboard.writeText(t);
-  notice('Copied');
+  try{await navigator.clipboard.writeText(t);notice('Copied')}
+  catch{dialog('Copy manually',area('Select and copy','manual',t,20000));modal.querySelector('textarea').select()}
 }
 async function sendPost(extra) {
   const c = current();
@@ -776,7 +790,7 @@ async function sendPost(extra) {
       notice('Sending file · ' + (parts.length + 1) + ' / ' + Math.ceil(source.url.length / size));
       const res = await api('send', {
         room: destination,
-        text: pack({ k: 'part', data: source.url.slice(i, i + size) }),
+        text: pack({ k: 'part', c:obj.c, data: source.url.slice(i, i + size) }),
       });
       parts.push(res.message_id);
     }
@@ -882,6 +896,7 @@ async function voiceNote() {
     record.stop();
     return;
   }
+  if(native)throw Error('Use the local media client to record audio.')
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const format = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((x) =>
     MediaRecorder.isTypeSupported(x),
@@ -930,7 +945,32 @@ async function handle(op, id = '', el = null) {
     return;
   if (modal.open && !['reveal'].includes(op)) close();
   if (op === 'close') return;
-  if (op === 'reload') return boot();
+  if(op==='backup'&&native)return dialog('Encrypted identity backup',input('Passphrase · 12 characters or longer','pass','',200,'password')+'<small>Save this file before leaving the sandbox. It contains every current identity and key. A lost passphrase cannot be reset.</small>',async v=>{
+ const data=await seal(native.users,v.pass)
+ const a=document.createElement('a')
+ a.download='freecord-vault.json';a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),20000)
+ },'Download')
+ if(op==='restore'&&native)return dialog('Open identity file','<input required name="vault" type="file">'+input('Passphrase','pass','',200,'password'),async v=>{
+   const out=await restore(await v.vault.text(),v.pass)
+   const entries=Object.entries(out)
+   if(!entries.length||!entries.every(([k,u])=>/^[A-Za-z0-9_-]{43}$/.test(k)&&typeof u.seed==='string'))throw Error('Invalid identity file')
+   for(const [k,u] of entries)native.users[k]=u
+   native.persist();await boot()
+ },'Open')
+ if(op==='claim')return dialog('Check application',area('Private receipt','receipt','',2048),async v=>{
+   const out=await api('claim',{receipt:v.receipt})
+   await boot(out.room)
+   if(native)notice('Export your encrypted identity before closing.')
+ },'Check and join')
+ if(op==='directory')return dialog('Find community',input('Community owner key','owner','',48),async v=>{
+   const result=await api('lookup',{owner:v.owner})
+   if(!result.open)return dialog(result.name,'<p>'+esc(result.description)+'</p><small>Applications closed.</small>')
+   dialog(result.name,'<p>'+esc(result.description)+'</p>'+input('Your nickname','nick')+area('Why do you want to join? Sent privately to the owner.','note','',320),async x=>{
+   const {receipt}=await api('apply',{owner:v.owner,...x})
+   dialog('Save your private receipt',area('Anyone holding this can claim your membership','code',receipt,2048)+'<small>Keep this secret. Use Check application with this receipt after approval.</small>'+action('copy-key','Copy receipt','Copy',receipt))},'Apply')
+ },'Look up')
+ if (op === 'reload') return boot();
   if (op === 'add-room')
     return dialog(
       'Add community',
@@ -946,12 +986,12 @@ async function handle(op, id = '', el = null) {
         (op === 'new'
           ? input('Community name', 'name') +
             check('Public room · anyone with the key may read', 'public') +
-            '<small>Encrypted by default. Each community is a River room.</small>'
-          : area('Portable River invite code', 'code', '', 20000)),
+            '<small>Encrypted by default. Each community is a Freecord room.</small>'
+          : area('Portable Freecord invite code', 'code', '', 20000)),
       async (v) => {
         const out = await api(op === 'new' ? 'create' : 'accept', { ...v, public: !!v.public });
         await boot(out.room);
-        if (out.warning) error(out.warning);
+        if (out.warning) error(out.warning);if(native)notice('Save your identity before closing · Community menu → Save encrypted identity file')
       },
       op === 'new' ? 'Create' : 'Join',
     );
@@ -961,7 +1001,22 @@ async function handle(op, id = '', el = null) {
     return boot(id);
   }
   if (!m) return;
-  if (op === 'soundboard')
+  if(op==='contracts')return dialog('Native Freenet contracts',m.topics.map(t=>'<small>'+esc(t.kind)+' / '+esc(t.slot)+' · '+t.rows+' records · policy '+t.version+'</small><code>'+esc(t.key)+'</code>').join(''))
+ if(op==='report')return dialog('Report a message',area('Reason · encrypted for the owner','note','',800),v=>write('report',{id,note:v.note}),'Send report')
+ if(op==='reports')return dialog('Member reports',m.reports.map(r=>'<p><b>'+esc(nick(m,r.who))+'</b> · '+esc(r.note)+'</p>'+action('jump','View reported message','MessageCircle',r.message)).join('')||'<p>No reports.</p>')
+ if(op==='moderation')return dialog('Deputy actions',m.moderation.map(r=>'<p>'+esc(nick(m,r.who))+' · '+esc(new Date(r.at).toLocaleString())+'</p><code>'+esc(r.message)+'</code>'+(r.who===m.self?action('mod-show','Undo hiding','Eye',r.message):'')).join('')||'<p>No hidden posts.</p>')
+ if(op==='mod-hide'||op==='mod-show')return write('moderate',{id,hidden:op==='mod-hide'})
+ if(op==='approve'||op==='decline')return write('decide',{target:id,allow:op==='approve'})
+ if(op==='requests')return dialog('Applications',m.requests.map(v=>'<div><b>'+esc(v.name)+'</b><p>'+esc(v.note)+'</p>'+(v.decision==='pending'?action('approve','Approve','UserPlus',v.who)+action('decline','Decline','UserMinus',v.who):esc(v.decision))+'</div>').join('')||'<p>No applications yet. Enable applications in community settings.</p>')
+ if(op==='game'){
+   if(isDM())throw Error('Open a channel to play.')
+   const moves=m.activity.filter(x=>x.c===dest&&['rock','paper','scissors'].includes(x.move))
+   const mine=moves.find(x=>x.who===m.self)
+   const verdict=other=>!mine?'':mine.move===other?'Draw':({rock:'scissors',scissors:'paper',paper:'rock'})[mine.move]===other?'You win':'You lose'
+   return dialog('Rock, paper, scissors','<small>Open moves in this channel. Play again to change your move.</small>'+iconList(['rock','paper','scissors'].map(x=>['move',x,'Gamepad2',x]))+moves.map(x=>'<p>'+esc(nick(m,x.who))+' · '+esc(x.move)+' '+(x.who===m.self?'':verdict(x.move))+'</p>').join(''))
+ }
+ if(op==='move'){await write('move',{c:dest,move:id});return handle('game')}
+ if (op === 'soundboard')
     return dialog(
       'Soundboard',
       '<small>Plays into the call, including when your microphone is muted.</small>' +
@@ -1010,7 +1065,7 @@ async function handle(op, id = '', el = null) {
   if (op === 'remove-channel')
     return yes(
       'Remove channel',
-      'Messages remain in River history.',
+      'Messages remain in Freecord history.',
       async () => {
         await manifest(
           'Removed a channel',
@@ -1020,11 +1075,12 @@ async function handle(op, id = '', el = null) {
       },
       'Remove',
     );
+  if(op==='invite'&&!m.admin)return dialog('Community access','<p>Ask the owner to generate a signed invitation.</p>'+action('copy-key','Copy community key','Copy',room))
   if (op === 'invite') {
     const { code } = await api('invite');
     return dialog(
       'Invite people',
-      area('Single-use River invite', 'code', code, 20000) +
+      area('Freecord invite · reusable until revoked', 'code', code, 20000) +
         '<small>Share privately. Another person can paste this code into Join community.</small>' +
         action('copy-invite', 'Copy invite', 'Copy', code, 'primary'),
     );
@@ -1049,13 +1105,13 @@ async function handle(op, id = '', el = null) {
       'Community settings',
       input('Name', 'name', m.space.name || rooms.find((x) => x.owner_key === room).name) +
         area('Rules', 'rules', m.space.rules, 1500, false) +
-        input('History size · 50–1000', 'history', m.config.max_recent_messages, 4, 'number') +
+        check('Allow key lookup of this community','listed',m.space.listed)+check('Allow public applications','requests',m.space.openRequests)+input('Public description','description',m.space.description||'',180,'text',false)+
         input('Message bytes · 1000–64000', 'size', m.config.max_message_size, 5, 'number') +
-        '<small>Reducing history can discard old messages. All channels share this limit.</small>',
+        '<small>Listings are public. Applications are encrypted for the owner. The message size setting applies to this client.</small>',
       async (v) => {
-        await api('name', { name: v.name });
-        await api('limits', { size: +v.size, history: +v.history });
+        if(+v.size<1000||+v.size>64000)throw Error('Use 1,000 to 64,000 bytes')
         await manifest('Changed community settings', (s) => {
+          s.listed=!!v.listed;s.openRequests=!!v.requests;s.description=v.description;s.size=+v.size;
           s.rules = v.rules;
           s.name = v.name;
         });
@@ -1066,14 +1122,14 @@ async function handle(op, id = '', el = null) {
   if (op === 'roles')
     return dialog(
       'Roles & moderation',
-      '<small>Only River bans and deputy grants are enforced by the contract. Other rules apply in Freecord.</small>' +
+      '<small>Contracts enforce signed membership, bans and channel posting access. Slow mode, filters and timeouts are client rules.</small>' +
         iconList([
           ['role', 'New role', 'Plus'],
           ...m.space.roles.map((r) => ['role', r.name, 'Shield', r.id]),
           ['filter', 'Word filter', 'ShieldAlert'],
-          ['bans', 'River bans', 'Ban'],
+          ['bans', 'Freecord bans', 'Ban'],
         ]) +
-        '<small>Click a member to assign a role or grant moderation rights.</small>',
+        '<small>Deputies can hide posts and publish announcements. Only the owner can ban members.</small>',
     );
   if (op === 'filter')
     return dialog(
@@ -1112,7 +1168,7 @@ async function handle(op, id = '', el = null) {
   if (op === 'drop-role')
     return manifest('Removed role', (s) => {
       s.roles = s.roles.filter((x) => x.id !== id);
-      for (const c of s.channels) if (c.write === id) c.write = '';
+      if(s.channels.some(c=>c.write===id||c.read===id))throw Error('Update channel permissions before deleting this role.')
       for (const k in s.assign) if (s.assign[k] === id) delete s.assign[k];
     });
   if (op === 'assign')
@@ -1134,7 +1190,7 @@ async function handle(op, id = '', el = null) {
         [5, '5 minutes'],
         [60, 'One hour'],
         [1440, 'One day'],
-      ]) + '<small>Applies in this client. It cannot stop a River user posting directly.</small>',
+      ]) + '<small>Applies in this client. It cannot block a custom client.</small>',
       (v) =>
         manifest(
           'Timeout changed for ' + nick(m, id),
@@ -1148,17 +1204,18 @@ async function handle(op, id = '', el = null) {
   if (['ban', 'deputize', 'revoke-deputy'].includes(op))
     return yes(
       op + ' · ' + nick(m, id),
-      'River will apply this moderation action to the full key ' +
+      'Freecord will apply this moderation action to the full key ' +
         id +
-        '. A ban may also affect invited members.',
+        '. Banning also revokes the shared invitation credential.',
       () => write(op, { target: id }),
     );
-  if (op === 'bans')
-    return dialog('River bans', '<pre>' + esc(JSON.stringify(await api('bans'), null, 2)) + '</pre>');
+  if(op==='page')return yes('Add a history page','Create four new contracts for future posts, polls, votes and attachments. The current history stays visible.',()=>write('page',{c:id}),'Add storage')
+  if(op==='unban')return yes('Restore member','Restore this signer and their invitation credential. Anyone who kept the same invitation can use its membership rights again.',()=>write('unban',{target:id}),'Restore')
+  if (op === 'bans')return dialog('Freecord bans',(await api('bans')).map(b=>'<p>'+esc(b.time)+'</p><code>'+esc(b.key)+'</code>'+action('unban','Restore access','UserPlus',b.key)).join('')||'<p>No bans.</p>')
   if (op === 'audit')
     return dialog(
       'Community changes',
-      '<small>Owner updates still in River history</small>' +
+      '<small>Owner updates still in Freecord history</small>' +
         m.logs
           .slice()
           .reverse()
@@ -1170,7 +1227,7 @@ async function handle(op, id = '', el = null) {
   if (op === 'about')
     return dialog(
       'Freenet peer',
-      `<p>${esc(session.mode)} · ${esc(m.config.privacy_mode)} room</p><label>Room owner key<code>${room}</code></label><label>My verifying key<code>${esc(m.self)}</code></label><p>${m.messages.length} / ${m.config.max_recent_messages} recent messages · ${m.config.max_message_size} bytes each</p><small>Last snapshot ${time(lastSnapshot)}. ${esc(m.warning || '')} All channels share room access.</small>` +
+      `<p>${esc(session.mode)} · ${esc(m.config.privacy_mode)} room</p><label>Room owner key<code>${room}</code></label><label>My verifying key<code>${esc(m.self)}</code></label><p>${m.messages.length} visible records · ${m.config.max_message_size} bytes each</p><small>Last sync ${time(lastSnapshot)}. ${esc(m.warning || '')} Restricted channels have separate keys.</small>` +
         action('reload', 'Refresh peer', 'RefreshCw'),
     );
   if (op === 'prefs')
@@ -1186,7 +1243,7 @@ async function handle(op, id = '', el = null) {
         ],
         pref.theme,
       ) +
-        check('Compact messages', 'density', pref.density) +
+        check('Compact messages', 'density', pref.density) +check('Share online status in the active community','presence',pref.presence)+
         check('Desktop alerts while in background', 'alerts', pref.alerts) +
         check('Hide notification previews', 'private', pref.private) +
         action('help', 'Keyboard & commands', 'Keyboard'),
@@ -1198,11 +1255,11 @@ async function handle(op, id = '', el = null) {
           throw Error('Allow notifications in the browser first.');
         Object.assign(pref, {
           theme: v.theme,
-          density: !!v.density,
+          density: !!v.density,presence:!!v.presence,
           alerts: !!v.alerts,
           private: !!v.private,
         });
-        set('prefs', pref);
+        set('prefs', pref);heartbeat();
         apply();
       },
     );
@@ -1251,7 +1308,7 @@ async function handle(op, id = '', el = null) {
     return dialog(
       'New encrypted group',
       input('Group name', 'title') +
-        '<small>Creates a new private River room and sends individual invitations in this community.</small>' +
+        '<small>Creates a new private Freecord room and sends individual invitations in this community.</small>' +
         candidates.map((x) => check(nick(m, x.verifying_key), 'to-' + x.verifying_key)).join(''),
       async (v) => {
         const targets = candidates.filter((x) => v['to-' + x.verifying_key]);
@@ -1309,7 +1366,7 @@ async function handle(op, id = '', el = null) {
     );
   if (op === 'accept-dm') {
     const invite = recordOf(id);
-    const other = invite.text.match(/room ([A-Za-z0-9]{8})/)?.[1];
+    const other = invite.text.match(/room ([A-Za-z0-9_-]{8})/)?.[1];
     return dialog(
       'Join invited community',
       input('Nickname', 'nick', nick(m, m.self)),
@@ -1331,7 +1388,7 @@ async function handle(op, id = '', el = null) {
   if (op === 'delete' || op === 'purge')
     return yes(
       'Remove message',
-      'This operation updates River. Others may retain copies. Uploaded chunks remain until history rotates.',
+      'This operation updates Freecord. Others may retain copies. Uploaded chunks can remain in their file contract.',
       () => write(op, { id }),
       'Remove',
     );
@@ -1470,10 +1527,11 @@ async function handle(op, id = '', el = null) {
       'Publish',
     );
   }
+  if (op === 'voice' && native && !navigator.mediaDevices?.getUserMedia)throw Error('This sandbox cannot open your mic. Use the local client for calls.')
   if (op === 'voice')
     return yes(
       'Join ' + current().name,
-      'Direct WebRTC calls may reveal your IP to participants. Voice sessions are announced in this room. Signaling travels in River DMs.',
+      'Direct WebRTC calls may reveal your IP to participants. Voice sessions are announced in this room. Signaling travels in Freecord DMs.',
       () => voice.join(m, current()),
       'Join',
     );
@@ -1555,9 +1613,27 @@ if (m) {
   }
   await follow();
 }
-setInterval(() => {
-  if (m && (!document.hidden || pref.alerts || voice.sid)) refresh().catch(() => {});
-}, 1800);
+function heartbeat(){
+ if(m&&pref.presence&&!document.hidden&&m.statuses.get(m.self)?.status!=='Invisible')api('presence',{status:'Online'}).catch(error)
+}
+setInterval(heartbeat,45000)
+heartbeat()
+let pendingPush
+function wake(){
+ clearTimeout(pendingPush)
+ pendingPush=setTimeout(async()=>{
+   if(refreshing)await refreshing.catch(()=>{})
+   if(m)refresh().catch(error)
+ },125)
+}
+if(native)native.changed(wake)
+else{
+ const updates=new EventSource('/changes')
+ updates.onmessage=wake
+ updates.onopen=wake
+}
+setInterval(()=>{if(m&&voice.sid)voice.update(m,local.blocked)},8000)
+setInterval(()=>{if(m)refresh().catch(()=>{})},60000)
 document.onvisibilitychange = () => {
   if (!document.hidden && m) refresh(true).catch(error);
 };

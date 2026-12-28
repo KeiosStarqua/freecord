@@ -11,10 +11,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm test
+      - run: npm ci
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo test --manifest-path contracts/Cargo.toml --locked
+      - run: npm run build
       - run: bash scripts/setup-linux.sh
-      - run: npm run test:integration
-      - run: npm run test:network
-      - run: npm install --no-save --ignore-scripts playwright@1.55.1
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: npm run verify

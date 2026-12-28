@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { tool, River } from '../lib/river.mjs';
+import { tool, Client } from '../lib/client.mjs';
 export async function peer(home, port) {
   const args = [
     'local',
@@ -20,14 +20,14 @@ export async function peer(home, port) {
   const node = spawn(tool('freenet'), args, { stdio: ['ignore', 'ignore', 'inherit'] });
   let failure;
   node.on('error', (e) => (failure = e));
-  const check = new River(join(home, 'ready'), port);
+  const check = new Client(join(home, 'ready'), port);
   try {
     for (let i = 0; i < 100; i++) {
       await sleep(100);
       if (failure) throw failure;
       if (node.exitCode !== null) throw Error('Freenet exited. Is the lab port occupied?');
       try {
-        await check.rooms();
+        await check.net.open();check.close();
         return node;
       } catch (e) {
         if (!e.message.includes('Cannot reach')) throw e;

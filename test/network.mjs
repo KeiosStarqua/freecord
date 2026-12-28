@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import { River, tool } from '../lib/river.mjs';
+import { Client, tool } from '../lib/client.mjs';
 import { pack, build } from '../app/model.mjs';
 process.umask(0o077);
 const base = mkdtempSync(join(tmpdir(), 'freecord-net-'));
@@ -58,7 +58,7 @@ async function start(i) {
   node.stderr.on('data', (buf) => {
     if (!buf.toString().includes('Graceful shutdown')) process.stderr.write(buf);
   });
-  const client = new River(join(home, 'profile'), port);
+  const client = new Client(join(home, 'profile'), port);
   for (let j = 0; j < 40; j++) {
     await sleep(250);
     if (node.exitCode !== null) throw Error('Node startup failed');

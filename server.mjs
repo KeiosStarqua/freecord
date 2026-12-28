@@ -4,7 +4,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { River, check } from './lib/river.mjs';
+import { Client, check } from './lib/client.mjs';
 
 const types = {
   html: 'text/html',
@@ -14,9 +14,9 @@ const types = {
   webp: 'image/webp',
   webmanifest: 'application/manifest+json',
 };
-export async function serve({ river, port = 8788, mode = 'Peer', ice = [], label = 'Freecord' }) {
+export async function serve({ client, port = 8788, mode = 'Peer', ice = [], label = 'Freecord' }) {
   const token = randomBytes(32).toString('hex');
-  const profile = createHash('sha256').update(river.dir).digest('hex').slice(0, 16);
+  const profile = createHash('sha256').update(client.dir).digest('hex').slice(0, 16);
   const server = createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port;
     res.setHeader(
@@ -38,6 +38,15 @@ export async function serve({ river, port = 8788, mode = 'Peer', ice = [], label
     )
       return json({ error: 'Local origin required' }, 403);
     try {
+      if(req.url==='/changes'&&req.method==='GET'){
+        res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive'})
+        res.write(': connected\n\n')
+        const off=client.changed(()=>res.write('data: changed\n\n'))
+        const tick=setInterval(()=>res.write(': ping\n\n'),15000)
+        tick.unref()
+        res.on('close',()=>{clearInterval(tick);off()})
+        return
+      }
       if (req.url === '/session' && req.method === 'GET')
         return json({ token, profile, mode, ice, label });
       if (req.url === '/api' && req.method === 'POST') {
@@ -50,7 +59,7 @@ export async function serve({ river, port = 8788, mode = 'Peer', ice = [], label
           check(body.length <= 160000, 'Request too large');
         }
         const { op, ...p } = JSON.parse(body);
-        const out = await river.call(op, p);
+        const out = await client.call(op, p);
         const encoded = JSON.stringify(out);
         const tag = '"' + createHash('sha256').update(encoded).digest('hex') + '"';
         if (op === 'snapshot' && req.headers['if-none-match'] === tag) {
@@ -77,14 +86,15 @@ export async function serve({ river, port = 8788, mode = 'Peer', ice = [], label
   });
   await new Promise((ok, fail) => server.once('error', fail).listen(port, '127.0.0.1', ok));
   console.log(label + ' · ' + mode + ' · http://127.0.0.1:' + server.address().port);
+  server.on('close',()=>client.close())
   return server;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   process.umask(0o077);
   const env = process.env;
   await serve({
-    river: new River(
-      env.FREECORD_HOME || join(homedir(), '.freecord', 'river'),
+    client: new Client(
+      env.FREECORD_HOME || join(homedir(), '.freecord', 'v2'),
       Number(env.FREENET_PORT || 7509),
     ),
     port: Number(env.PORT || 8788),

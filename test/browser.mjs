@@ -1,4 +1,4 @@
-import { River } from '../lib/river.mjs';
+import { Client } from '../lib/client.mjs';
 import { loopback } from '../scripts/loopback.mjs';
 const stun = await loopback();
 import { createRequire } from 'node:module';
@@ -46,8 +46,8 @@ try {
     ],
   });
   const profiles = await seed(dir, port);
-  for (const river of profiles.slice(0, 2)) {
-    const s = await serve({ river, ice: stun.ice, mode: 'Local lab', port: 0 });
+  for (const client of profiles.slice(0, 2)) {
+    const s = await serve({ client, ice: stun.ice, mode: 'Local lab', port: 0 });
     servers.push(s);
     const p = await browser.newPage({ viewport: { width: 1370, height: 880 } });
     pages.push(p);
@@ -166,7 +166,7 @@ try {
   );
   const clean = [];
   for (const i of [0, 1]) {
-    const s = await serve({ river: new River(join(dir, 'fresh' + i), port), port: 0 });
+    const s = await serve({ client: new Client(join(dir, 'fresh' + i), port), port: 0 });
     servers.push(s);
     const p = await browser.newPage({ viewport: { width: 1300, height: 850 } });
     p.setDefaultTimeout(12000);

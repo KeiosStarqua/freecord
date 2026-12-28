@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { River } from '../lib/river.mjs';
+import { Client } from '../lib/client.mjs';
 import { Bot, webhook } from '../lib/integrations.mjs';
 process.umask(0o077);
 const e = process.env;
-const client = new River(
+const client = new Client(
   e.FREECORD_BOT_HOME || join(homedir(), '.freecord', 'bot'),
   Number(e.FREENET_PORT || 7509),
 );

@@ -1,9 +1,9 @@
 import { defaults, pack } from '../app/model.mjs';
-import { River } from '../lib/river.mjs';
+import { Client } from '../lib/client.mjs';
 import { join } from 'node:path';
 export async function seed(home, port) {
   const people = ['Kai', 'Mira', 'Atlas', 'Nova', 'Sora', 'Jules'];
-  const profiles = people.map((_, i) => new River(join(home, 'p' + i), port));
+  const profiles = people.map((_, i) => new Client(join(home, 'p' + i), port));
   const [owner, b] = profiles;
   if ((await owner.rooms()).length) return profiles;
   console.log('Creating local sample communities on the isolated peer…');
@@ -12,7 +12,7 @@ export async function seed(home, port) {
   for (const [i, r] of profiles.entries()) {
     if (i)
       await r.call('accept', { code: (await owner.call('invite', { room })).code, nick: people[i] });
-    ids.push((await r.cli('identity', 'whoami', room)).verifying_key);
+    ids.push((await r.rooms()).find(x=>x.owner_key===room).self_member_id);
   }
   const send = (who, o) => profiles[who].call('send', { room, text: pack(o) });
   const post = (who, text, extra = {}) => send(who, { k: 'post', text, c: 'general', ...extra });

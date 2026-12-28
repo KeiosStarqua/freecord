@@ -1,14 +1,10 @@
-// Wire format. River supplies the sender and signature. Never honor identity fields in a message.
-export const prefix = '~fc1:';
-export const pack = (o) => prefix + JSON.stringify(o).replaceAll('@', '\\u0040');
-export function unpack(text) {
-  if (typeof text === 'string' && text.startsWith(prefix)) {
-    try {
-      const val = JSON.parse(text.slice(prefix.length));
-      if (val && typeof val.k === 'string') return val;
-    } catch {}
-  }
-  return { k: 'post', c: 'general', text: String(text ?? '') };
+// Objects are projected from independently authenticated Freecord contracts.
+export const pack = JSON.stringify
+export function unpack(text){
+ if(typeof text==='string'){
+   try{const v=JSON.parse(text);if(v&&typeof v.k==='string')return v}catch{}
+ }
+ return {k:'post',c:'general',text:String(text??'')}
 }
 export const channels = () => [
   {
@@ -77,7 +73,7 @@ export function attachment(f) {
     : null;
 }
 // Large attachments are committed by the final post. Resolve every part
-// by its River message ID and require the same authenticated sender throughout.
+// by its Freecord message ID and require the same authenticated sender throughout.
 function resolveFile(f, key, chunks) {
   if (!f?.parts) return attachment(f);
   if (
@@ -102,15 +98,15 @@ export function canPost(space, c, key, owner, at = Date.now()) {
   const timeout = space.timeouts[key];
   if (timeout?.start <= at && timeout.end > at) return false;
   const role = space.roles.find((r) => r.id === space.assign[key]);
-  if (c.type === 'announcement' && role?.announce !== true) return false;
+  if (c.type === 'announcement' && !space.deputies?.includes(key) && role?.announce !== true) return false;
   return !c.write || c.write === role?.id;
 }
 export function build(data, prior = null) {
   const owner = data.me.room,
     me = data.me.verifying_key;
-  let space = prior && manifest(prior) ? prior : defaults(),
+  let space = data.space || (prior && manifest(prior) ? prior : defaults()),
     checkpoint = -1;
-  const logs = [],
+  const logs = [...(data.logs||[])],
     statuses = new Map(),
     sessions = new Map(),
     friends = new Map(),
@@ -120,7 +116,7 @@ export function build(data, prior = null) {
   const history = data.messages.map((m, i) => {
     const o = unpack(m.content),
       key = m.author_verifying_key;
-    if (o.k === 'space' && key === owner && manifest(o)) {
+    if (!data.space && o.k === 'space' && key === owner && manifest(o)) {
       if (o.v >= space.v) {
         space = o;
         checkpoint = i;
@@ -129,6 +125,7 @@ export function build(data, prior = null) {
     }
     return { o, m, key };
   });
+  const hiddenByMods=new Set((data.moderation||[]).filter(h=>h.who===owner||!h.message.startsWith(owner+'.')).map(h=>h.message))
   const chunks = new Map(
     history
       .filter(({ o }) => o.k === 'part')
@@ -147,7 +144,7 @@ export function build(data, prior = null) {
     }
     if (o.k === 'vote' && key && string(o.id) && Number.isInteger(o.option))
       votes.push({ key, o, at: Date.parse(m.timestamp) });
-    if (o.k !== 'post' || !validId(o.c) || !string(o.text) || space.hidden.includes(m.message_id))
+    if (o.k !== 'post' || !validId(o.c) || !string(o.text) || space.hidden.includes(m.message_id)||hiddenByMods.has(m.message_id))
       continue;
     if (
       key !== owner &&
@@ -182,7 +179,7 @@ export function build(data, prior = null) {
   const byMessage = new Map(posts.map((x) => [x.id, x]));
   for (const { key, o, at } of votes) {
     const post = byMessage.get(o.id);
-    if (!post?.options || o.option >= post.options.length || (post.deadline && at > post.deadline))
+    if (!post?.options || (o.c&&post.channel!==o.c) || o.option >= post.options.length || (post.deadline && at > post.deadline))
       continue;
     if (o.option < 0) post.votes.delete(key);
     else post.votes.set(key, o.option);

@@ -6,7 +6,7 @@ import { peer } from './peer.mjs';
 import { seed } from './seed.mjs';
 import { serve } from '../server.mjs';
 process.umask(0o077);
-const base = process.env.LAB_HOME || join(homedir(), '.freecord', 'lab');
+const base = process.env.LAB_HOME || join(homedir(), '.freecord', 'lab-v2');
 const port = Number(process.env.LAB_PEER_PORT || 17509);
 const node = await peer(base, port);
 const servers = [];
@@ -24,7 +24,7 @@ try {
   for (const i of [0, 1])
     servers.push(
       await serve({
-        river: profiles[i],
+        client: profiles[i],
         ice: stun.ice,
         mode: 'Local lab',
         port: Number(process.env.LAB_PORT || 8790) + i,

@@ -6,3 +6,4 @@ node_modules/
 .cache/
 playwright-report/
 test-results/
+contracts/target/
