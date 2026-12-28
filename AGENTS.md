@@ -95,6 +95,10 @@ Freecord là ứng dụng cộng đồng chạy cục bộ trên Freenet (bản 
 - Sau khi hoàn tất và kiểm chứng thay đổi, commit atomic rồi push lên **cả hai** remote: `origin` (GitHub) và `tangled` (cùng nhánh hiện tại). Không dừng ở một remote; nếu một remote từ chối, vẫn thử remote còn lại và báo rõ phần chưa push.
 - Sau khi thay đổi web/tính năng, tự động publish cập nhật lên Freenet: `pnpm run build:web` rồi `fdev -p 7509 website update ./apps/website --key freecord --timeout 45` (key live `freecord`, peer cục bộ cổng 7509). Báo URL/kết quả publish nếu thành công; nếu peer/key không dùng được thì báo rõ chưa publish.
 
+### Subagent
+
+- Luôn spawn subagent OpenCode (công cụ subagent/session gốc, không dùng `hc`) cho phần việc có thể tách rời, và dùng model DeepSeek cho subagent đó (truyền `model` dạng `providerID/modelID` của DeepSeek, tra bằng công cụ models). Agent chính chỉ điều phối, xác minh diff và tích hợp.
+
 ### Lệnh thường dùng
 
 ```bash
