@@ -92,6 +92,7 @@ Freecord là ứng dụng cộng đồng chạy cục bộ trên Freenet (bản 
 ```bash
 bash try-freecord.sh            # lab cục bộ: tải binary (nếu thiếu) + seed + Kai/Mira
 node server.mjs                 # dùng peer Freenet local (mặc định ws://127.0.0.1:7509)
+node scripts/cli.mjs --help     # CLI JSON cho Agent, tự dùng server loopback hoặc native
 bash scripts/setup-linux.sh     # tải freenet 1.0.0 + fdev 1.0.0 đã ghim vào .bin/
 
 npm install                     # cài dependency native/website/test

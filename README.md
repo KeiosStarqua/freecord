@@ -54,6 +54,27 @@ Không gửi dữ liệu nhạy cảm trong giai đoạn thử nghiệm. Chỉ t
 
 Trên Windows hoặc macOS, cài Node, Freenet và riverctl theo hướng dẫn chính thức rồi dùng `node server.mjs` hoặc `node scripts/lab.mjs`. Chỉ Linux x86-64 đã được thử. Windows có giới hạn độ dài đối số dòng lệnh thấp hơn, có thể chặn một số tệp.
 
+## Điều khiển bằng CLI (cho Agent, không cần Web UI)
+
+`scripts/cli.mjs` gọi cùng các hành động như giao diện và in JSON ra stdout. Nếu một server Freecord đang chạy ở loopback, CLI tự dùng API của server đó (an toàn với hồ sơ đang mở). Nếu không có server, CLI nối trực tiếp peer Freenet bằng `Client` native; khi đó không được chạy chung hồ sơ với tiến trình khác.
+
+```bash
+node scripts/cli.mjs --help
+node scripts/cli.mjs rooms
+node scripts/cli.mjs create "My room" --nick An
+node scripts/cli.mjs invite <room>
+node scripts/cli.mjs accept '<FC2....>' --nick Binh
+node scripts/cli.mjs snapshot <room>
+node scripts/cli.mjs send <room> "hello" --channel general
+node scripts/cli.mjs send <room> "reply" --reply <message-id>
+node scripts/cli.mjs react <room> <message-id> 🔥
+node scripts/cli.mjs vote <room> <message-id> 0
+node scripts/cli.mjs dm <room> <target-key> "private"
+node scripts/cli.mjs call snapshot '{"room":"<room>"}'
+```
+
+Chọn server cụ thể bằng `--server http://127.0.0.1:8790` (lab dùng 8790 cho Kai và 8791 cho Mira), hoặc ép nối trực tiếp bằng `--native`. Biến môi trường: `FREECORD_URL`/`PORT` cho server, `FREECORD_HOME` (mặc định `~/.freecord/v2`) và `FREENET_PORT` (mặc định 7509) cho native. Mã mời `FC2.` và receipt `FCA2.` chỉ in ra khi bạn yêu cầu tạo/áp dụng; đừng ghi chúng vào log công khai.
+
 ## Danh tính, lưu trữ và giới hạn
 
 - Trong Freecord, một cộng đồng là một River room. Kênh là cách nhóm nội dung trong phòng. **Mọi thành viên phòng đều có thể đọc dữ liệu mọi kênh của phòng.** Mọi thông báo, sự kiện và trạng thái giơ tay trong room cũng chia sẻ phạm vi này. Muốn tách quyền đọc, tạo phòng mã hóa riêng và chỉ mời đúng người.

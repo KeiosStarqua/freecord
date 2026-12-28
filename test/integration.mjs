@@ -3,6 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { peer } from '../scripts/peer.mjs';
 import { Client } from '../lib/client.mjs';
 import { Bot, webhook } from '../lib/integrations.mjs';
@@ -31,7 +34,7 @@ async function client(n) {
     403,
   );
   assert.equal((await fetch(url + '/api', { method: 'POST' })).status, 403);
-  return async (op, p = {}) => {
+  const call = async (op, p = {}) => {
     const r = await fetch(url + '/api', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-freecord': token },
@@ -41,6 +44,17 @@ async function client(n) {
     if (!r.ok) throw Error(result.error);
     return result;
   };
+  call.url = url;
+  return call;
+}
+const root = fileURLToPath(new URL('..', import.meta.url));
+const run = promisify(execFile);
+async function cli(...args) {
+  const { stdout } = await run(process.execPath, ['scripts/cli.mjs', ...args], {
+    cwd: root,
+    env: { ...process.env, FREENET_PORT: String(port), FREECORD_HOME: join(path, 'cli-native') },
+  });
+  return JSON.parse(stdout);
 }
 try {
   const a = await client('a'),
@@ -57,6 +71,15 @@ try {
   assert.equal(m.owner, room);
   assert.ok(m.self !== room);
   console.log('✓ HTTP origin, token, private room, signed invitation and two profiles');
+  assert.equal((await cli('--server', a.url, 'rooms'))[0].owner_key, room);
+  await cli('--server', a.url, 'send', room, 'CLI hello');
+  assert.ok(
+    (await cli('--server', a.url, 'snapshot', room)).messages.some((x) =>
+      x.content.includes('CLI hello'),
+    ),
+  );
+  assert.deepEqual(await cli('--native', 'rooms'), []);
+  console.log('✓ CLI over loopback server API and direct native Client');
   const target = m.self;
   const space = { ...defaults(), v: 1, name: 'News' };
   await act(a, 'send', { text: pack(space) });

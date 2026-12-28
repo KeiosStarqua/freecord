@@ -11,6 +11,7 @@
 | `app/view.mjs` | Escaped display, limited markup grammar, profile art and cards |
 | `app/voice.mjs` | Membership announcements, signaling, peer connections, audio mixing, screen or camera track replacement |
 | `lib/integrations.mjs` | Small Bot SDK and a loopback incoming hook scoped to a single channel |
+| `scripts/cli.mjs` | Agent-facing JSON CLI: prefers the running loopback server API, or uses `Client` directly with `--native` when no server is listening |
 | `scripts/peer.mjs`, `scripts/lab.mjs`, `scripts/seed.mjs` | Temporary or persistent isolated local peer, multiple independent profiles, sample content |
 | `scripts/loopback.mjs` | Lab-only STUN binding responder. It listens solely on IPv4 loopback |
 | `scripts/landscape.mjs` | Regenerates the original vector sample illustration |
@@ -20,7 +21,7 @@ The implementation uses Node built-ins and standards-based browser modules. No d
 
 ## Transport
 
-The browser loads the loopback-only frontend, requests `GET /session` and posts JSON with `X-Freecord` to `/api`. The browser may submit only the action names in the adapter. No generic CLI execution or signing-key export route is exposed. The node adapter invokes riverctl in a dedicated config directory against `ws://127.0.0.1:7509/v1/contract/command?encodingProtocol=native` by default. The Freenet peer stores and replicates the River room contract.
+The browser loads the loopback-only frontend, requests `GET /session` and posts JSON with `X-Freecord` to `/api`. The browser may submit only the action names in the adapter. No generic CLI execution or signing-key export route is exposed. `scripts/cli.mjs` automates those same actions without a browser: it reads `/session` on loopback and posts to `/api` when a server is running, or constructs `Client` directly for the local Freenet peer (same action names, no new privileged operations). The node adapter invokes riverctl in a dedicated config directory against `ws://127.0.0.1:7509/v1/contract/command?encodingProtocol=native` by default. The Freenet peer stores and replicates the River room contract.
 
 Snapshots combine identity, roster, config, up to 1,000 room messages and the DM list. A per-profile queue prevents concurrent local storage rewrites. The UI normally polls the selected room every 1.8 seconds, skipping overlapping refreshes. A matching ETag suppresses the response body. This still costs several CLI invocations. In a disconnected custom network, upstream contract-generation lookups can add seconds per invocation. Do not infer live responsiveness from the local lab. The path to scale here is a persistent subscriber with periodic reconciliation, batched lookups and a bounded encrypted cache.
 

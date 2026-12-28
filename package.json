@@ -10,6 +10,7 @@
    "lab":"bash try-freecord.sh",
    "website":"bash run-website.sh",
    "bot":"node scripts/bot.mjs",
+   "cli":"node scripts/cli.mjs",
    "build:web":"node scripts/web.mjs",
    "build:wasm":"bash scripts/contract.sh",
    "build":"npm run build:wasm && npm run build:web",
