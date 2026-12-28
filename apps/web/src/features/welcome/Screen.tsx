@@ -15,7 +15,7 @@ function Loading({ text }: { text: string }) {
         aria-hidden="true"
       />
       <p role="status">{text}</p>
-      <small>A new peer may take a minute to load a room.</small>
+      <small>A new peer may take a minute to load a community.</small>
     </div>
   )
 }

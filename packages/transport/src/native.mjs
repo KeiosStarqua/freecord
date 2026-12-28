@@ -404,7 +404,7 @@ export class Native {
          if(r.op==='purge'){if(who===me)purged.add(x.id);continue}
          const other=who===me?x.to:who
          if(!inbox.has(other))inbox.set(other,{counterparty:other,messages:[]})
-         const body=kind==='signals'?pack({...x.payload,k:'rtc'}):kind==='social'?pack({k:'friend',add:x.add}):r.op==='invite'?'[Invitation to room '+String(x.room).slice(0,8)+'…]':pack({k:'post',text:String(x.text||''),file:x.file})
+         const body=kind==='signals'?pack({...x.payload,k:'rtc'}):kind==='social'?pack({k:'friend',add:x.add}):r.op==='invite'?'[Invitation to community '+String(x.room).slice(0,8)+'…]':pack({k:'post',text:String(x.text||''),file:x.file})
          inbox.get(other).messages.push({direction:who===me?'outgoing':'incoming',body,timestamp:at,purge_token:id,is_invitation:r.op==='invite',code:r.op==='invite'?x.code:undefined})
          continue
        }

@@ -136,7 +136,7 @@ export const profileForm = ({
     <TextField label="Nickname" name="nick" value={nickname} max={30} />
     <TextField label="About me" name="bio" value={bio} max={100} type="text" required={false} />
     <SelectField
-      label="Status shared with this room"
+      label="Status shared with this community"
       name="status"
       options={['Available', 'Away', 'Busy', 'Invisible'].map((t): [string, string] => [t, t])}
       value={status}
@@ -258,7 +258,7 @@ export const shortcutsForm = (): ReactNode => (
 export const newGroupForm = ({ members }: { members: { key: string; name: string }[] }): ReactNode => (
   <>
     <TextField label="Group name" name="title" value="" />
-    <small>Creates a new private Freecord room and sends individual invitations in this community.</small>
+    <small>Creates a new private Freecord community and sends individual invitations in this community.</small>
     {members.map((x) => (
       <CheckField key={x.key} label={x.name} name={'to-' + x.key} />
     ))}
@@ -310,7 +310,7 @@ export const pollEventForm = ({ poll }: { poll: boolean }): ReactNode => (
     ) : (
       <TextField label="Local date & time" name="date" value="" max={30} type="datetime-local" />
     )}
-    <small>Votes are visible to room members.</small>
+    <small>Votes are visible to community members.</small>
   </>
 )
 

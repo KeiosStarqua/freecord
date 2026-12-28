@@ -262,10 +262,10 @@ export const peerForm = ({
 }): ReactNode => (
   <>
     <p>
-      {mode} · {privacy} room
+      {mode} · {privacy} community
     </p>
     <label>
-      Room owner key<code>{room}</code>
+      Community owner key<code>{room}</code>
     </label>
     <label>
       My verifying key<code>{selfKey}</code>

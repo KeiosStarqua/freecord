@@ -930,7 +930,7 @@ export class FreecordController {
   fits(s: string): void {
     const bytes = new TextEncoder().encode(s).length
     if (bytes > Math.min(62000, this.m.config.max_message_size - 80))
-      throw Error('Message exceeds the room limit. Shorten it or use a smaller file.')
+      throw Error('Message exceeds the community limit. Shorten it or use a smaller file.')
   }
   unread(id: string): number {
     return this.posts().filter(
@@ -1107,7 +1107,7 @@ export class FreecordController {
       ...(m.admin ? [['invite', 'Invite people', 'UserPlus'], ['requests', 'Member applications', 'UserPlus']] : []),
       ['profile', 'Edit my profile', 'CircleUserRound'],
       ['rules', 'Community rules', 'BookOpen'],
-      ['about', 'Peer and room details', 'Network'],
+      ['about', 'Peer and community details', 'Network'],
       ['audit', 'Community changes', 'History'],
       ['read-all', 'Mark all as read', 'CheckCheck'],
       ['export', 'Export visible messages', 'Download'],
@@ -1156,7 +1156,7 @@ export class FreecordController {
           : ['deputize', 'Grant deputy', 'ShieldCheck', id],
       )
     }
-    if (m.admin && id !== m.owner) list.push(['ban', 'Ban from Freecord room', 'Ban', id, 'danger'])
+    if (m.admin && id !== m.owner) list.push(['ban', 'Ban from Freecord community', 'Ban', id, 'danger'])
     this.dialog(
       nick(m, id),
       memberProfileForm({
@@ -1264,7 +1264,7 @@ export class FreecordController {
       const destination = this.room
       const source = obj.file
       const size = Math.min(54000, m.config.max_message_size - 250)
-      if (size < 1 || source.url.length > size * 16) throw Error('File too large for this room.')
+      if (size < 1 || source.url.length > size * 16) throw Error('File too large for this community.')
       const parts = []
       for (let i = 0; i < source.url.length; i += size) {
         if (this.room !== destination) throw Error('Community changed. Upload stopped.')
@@ -1985,7 +1985,7 @@ export class FreecordController {
       )
     if (op === 'accept-dm') {
       const invite = this.recordOf(id)
-      const other = invite.text.match(/room ([A-Za-z0-9_-]{8})/)?.[1]
+      const other = invite.text.match(/(?:room|community) ([A-Za-z0-9_-]{8})/)?.[1]
       return this.dialog(
         'Join invited community',
         joinInvitedCommunityForm(nick(m, m.self)),

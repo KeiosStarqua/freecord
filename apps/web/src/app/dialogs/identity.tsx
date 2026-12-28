@@ -124,8 +124,8 @@ export function createCommunityForm(nickname: string) {
     <>
       <TextField label="Your nickname" name="nick" value={nickname} max={25} />
       <TextField label="Community name" name="name" />
-      <CheckField label="Public room · anyone with the key may read" name="public" />
-      <small>Encrypted by default. Each community is a Freecord room.</small>
+      <CheckField label="Public community · anyone with the key may read" name="public" />
+      <small>Encrypted by default. Communities are private unless made public.</small>
     </>
   )
 }
@@ -161,7 +161,7 @@ export function joinInvitedCommunityForm(nickname: string) {
 export function joinVoiceNotice() {
   return (
     <p>
-      Direct WebRTC calls may reveal your IP to participants. Voice sessions are announced in this room. Signaling
+      Direct WebRTC calls may reveal your IP to participants. Voice sessions are announced in this community. Signaling
       travels in Freecord DMs.
     </p>
   )

@@ -28,7 +28,7 @@ export function Media({
       </button>
     )
   if (!file)
-    return unavailable ? <small>Attachment unavailable · part of this file has left room history</small> : null
+    return unavailable ? <small>Attachment unavailable · part of this file has left community history</small> : null
   if (file.url.startsWith('data:image/'))
     return (
       <button {...bind('preview', id)} className="picture">
