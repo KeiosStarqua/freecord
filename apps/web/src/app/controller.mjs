@@ -318,7 +318,7 @@ export class FreecordController {
   loading(text) {
     this.splash = true
     this.chatHtml =
-      '<div class="welcome"><div class="hill"></div><img width="56" src="/logo.svg" alt=""><h1>Freecord</h1><p role="status">' +
+      '<div class="welcome"><div class="hill"></div><img width="56" src="/logo.svg" alt=""><h1>Freecord</h1><div class="mx-auto mt-14 h-26 w-26 animate-spin rounded-full border-2 border-border border-t-accent" aria-hidden="true"></div><p role="status">' +
       esc(text) +
       '</p><small>A new peer may take a minute to load a room.</small></div>'
     this.emit()
@@ -2000,6 +2000,7 @@ export class FreecordController {
   async init() {
     if (this.initialized) return
     this.initialized = true
+    this.loading('Connecting to Freecord…')
     if (this.native) {
       this.session = { mode: 'Web contract', profile: 'web', ice: [] }
       const cacheMem = new Map()
@@ -2046,7 +2047,10 @@ export class FreecordController {
     let vaultError = ''
     if (this.native && !this.native.vaultCtx) {
       try {
-        if (this.native.vaultToken) await this.native.openAutoVault(this.native.vaultToken)
+        if (this.native.vaultToken) {
+          this.loading('Opening your encrypted identity…')
+          await this.native.openAutoVault(this.native.vaultToken)
+        }
         else if (Object.keys(this.native.users).length) this.migratedPhrase = await this.newRecoveryIdentity()
         else if (this.native.vaultSalt)
           vaultError = 'This link uses an older vault format. Open your identity backup file instead.'
