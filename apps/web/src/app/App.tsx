@@ -11,6 +11,8 @@ import { ActionProvider } from '@freecord/ui/freecord/primitives'
 import { compatBanner } from '../compat.ts'
 import { FreecordController } from './controller.ts'
 
+declare const __FREECORD_VERSION__: string
+
 function UpgradeBanner({ controller }: { controller: FreecordController }) {
   const banner = compatBanner(controller.compatStatus, controller.compatDismissed)
   if (!banner.visible) return null
@@ -286,6 +288,22 @@ export function FreecordApp() {
         }}
       />
       <Modal />
+      <div
+        title={`Build ${__FREECORD_VERSION__}`}
+        style={{
+          position: 'fixed',
+          right: 6,
+          bottom: 4,
+          zIndex: 60,
+          font: '10px ui-monospace, monospace',
+          color: 'var(--sub)',
+          opacity: 0.55,
+          pointerEvents: 'none',
+          userSelect: 'none',
+        }}
+      >
+        {__FREECORD_VERSION__}
+      </div>
       <div
         id="notice"
         role="status"

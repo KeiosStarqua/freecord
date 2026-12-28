@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
@@ -5,6 +6,14 @@ import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 const container = process.env.FREECORD_CONTAINER === '1'
+const commit = (() => {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim()
+  } catch {
+    return 'unknown'
+  }
+})()
+const version = `${commit} ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
 
 export default defineConfig({
   server: {
@@ -13,6 +22,7 @@ export default defineConfig({
   },
   define: {
     __FREECORD_CONTAINER__: JSON.stringify(container),
+    __FREECORD_VERSION__: JSON.stringify(version),
   },
   build: container
     ? {
