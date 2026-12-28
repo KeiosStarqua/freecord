@@ -2,107 +2,194 @@ import {RelatedContractsT} from '@freenetorg/freenet-stdlib/client-request'
 import * as F from '@freenetorg/freenet-stdlib'
 import {ContractCodeT} from '@freenetorg/freenet-stdlib/common'
 import {blake3} from '@noble/hashes/blake3.js'
-import {concatBytes} from '@noble/hashes/utils.js'
 import {enc,dec} from '@freecord/crypto/codec'
+import {physical,logicalId} from './resolver.mjs'
 export {enc,dec}
 const eq=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i])
 const noop=()=>{}
 const NOT_FOUND=/not found|missing contract/i
+const TRANSIENT=/timeout|disconnect/i
 const ABSENT_MS=30000
+const RECONCILE_MS=30000
 const hex=h=>typeof h==='string'?Uint8Array.from(h.match(/../g)||[],b=>parseInt(b,16)):h
+const hexStr=h=>typeof h==='string'?h:Array.from(h,b=>b.toString(16).padStart(2,'0')).join('')
 // Contract keys embed the wasm hash, so a new wasm means new keys. `legacy` lists
 // earlier wasm hashes (newest first); a scope missing under the current wasm is
-// copied from the first legacy key that still has it (see contracts.json).
+// copied from the first legacy key that still has it, then later legacy writes are
+// reconciled into the current key (see reconcile below and contracts.json).
 export class Transport{
- constructor(url,wasm,notify=noop,legacy=[]){
-   this.url=url;this.wasm=wasm;this.hash=blake3(wasm);this.notify=notify;this.live=new Set()
-   this.legacy=legacy.map(hex).filter(h=>h.length===32&&!eq(h,this.hash))
-   this.moving=new Map();this.absent=new Map()
- }
- describe(scope,hash=this.hash){
-   const params=enc(scope)
-   const key=new F.ContractKey(blake3(concatBytes(hash,params)),hash)
-   return {params,key,id:key.encode()}
- }
- async open(){
-   if(!this.ready)this.ready=new Promise((resolve,reject)=>{
-     const timer=setTimeout(()=>{this.close();reject(Error('Freenet connection timeout'))},9000)
-     this.client=new F.FreenetWsApi(new URL(this.url),{
-       onContractPut:noop,onContractGet:noop,onContractUpdate:noop,onDelegateResponse:noop,onContractNotFound:noop,
-       onContractUpdateNotification:r=>this.notify(r.key.encode()),
-       onErr:err=>this.lastError=err.cause,
-       onOpen:()=>{clearTimeout(timer);resolve()},
-       onClose:()=>{clearTimeout(timer);this.ready=null;this.live.clear();reject(Error('Freenet disconnected'));if(!this.closed)this.notify(null)}
-     },'')
-   })
-   await this.ready
-   return this.client
- }
- create(scope,doc){return this.put(scope,enc(doc))}
- async put(scope,state){
-   const c=await this.open(),{key,params,id}=this.describe(scope)
-   const code=new ContractCodeT(Array.from(this.wasm),Array.from(this.hash))
-   const contract=new F.WasmContractV1(code,Array.from(params),key)
-   const container=new F.ContractContainer(F.ContractType.WasmContractV1,contract)
-   const r=await c.put(new F.PutRequest(container,Array.from(state),new RelatedContractsT([]),true))
-   if(r.key.encode()!==id)throw Error('Unexpected Freenet instance key')
-   await c.subscribe(new F.SubscribeRequest(key,[]))
-   this.live.add(id)
-   this.absent.delete(id)
-   return id
- }
- async fetch(scope,hash){
-   const c=await this.open(),{key,id}=this.describe(scope,hash)
-   let out=await c.get(new F.GetRequest(key,false,false))
-   if(!hash&&!this.live.has(id)){
-      await c.subscribe(new F.SubscribeRequest(key,[]))
-      out=await c.get(new F.GetRequest(key,false,false))
-   }
-   if(!hash)this.live.add(id)
-   return out.state
- }
- async read(scope){
-   try{return dec(await this.fetch(scope))}
-   catch(e){
-     if(!NOT_FOUND.test(e?.message)||!await this.migrate(scope))throw e
-     return dec(await this.fetch(scope))
-   }
- }
- // Copy a scope's state from the newest legacy contract that has it. Only a
- // definite "not found" moves on; timeouts and disconnects propagate so a flaky
- // peer never triggers a copy of stale state.
- migrate(scope){
-   const {id}=this.describe(scope)
-   if(Date.now()-(this.absent.get(id)||0)<ABSENT_MS)return Promise.resolve(false)
-   if(!this.moving.has(id))this.moving.set(id,this.copyLegacy(scope,id).finally(()=>this.moving.delete(id)))
-   return this.moving.get(id)
- }
- async copyLegacy(scope,id){
-   for(const hash of this.legacy){
-     let state
-     try{state=await this.fetch(scope,hash)}
-     catch(e){if(NOT_FOUND.test(e?.message))continue;throw e}
-     await this.put(scope,state)
-     this.migrated?.(id)
-     return true
-   }
-   this.absent.set(id,Date.now())
-   return false
- }
- async update(scope,delta){
-   try{await this.push(scope,delta)}
-   catch(e){
-     if(!NOT_FOUND.test(e?.message)||!await this.migrate(scope))throw e
-     await this.push(scope,delta)
-   }
- }
- async push(scope,delta){
-   const c=await this.open(),{key}=this.describe(scope)
-   await c.update(new F.UpdateRequest(key,new F.UpdateData(F.UpdateDataType.DeltaUpdate,new F.DeltaUpdate(Array.from(enc(delta))))))
- }
- close(){
-   this.closed=true
-   this.client?.ws?.close()
-   this.ready=null
- }
+  constructor(url,wasm,notify=noop,legacy=[],opts){
+    opts=opts||{}
+    this.url=url;this.wasm=wasm;this.hash=blake3(wasm);this.notify=notify;this.live=new Set()
+    this.legacy=legacy.map(hex).filter(h=>h.length===32&&!eq(h,this.hash))
+    this.moving=new Map();this.absent=new Map()
+    this.reconciled=opts.reconciled||noop
+    this.reconcileInterval=opts.reconcileInterval||RECONCILE_MS
+    this.cpStore=opts.store||null
+    this.checkpoints=this.cpStore?.load?.()||{}
+    this.reconciling=new Map()
+  }
+  cpSave(){if(this.cpStore?.save)try{this.cpStore.save(this.checkpoints)}catch{}}
+  describe(scope,hash=this.hash){
+    const {params,key,address}=physical(scope,hash)
+    return {params,key,id:address}
+  }
+  async open(){
+    if(!this.ready)this.ready=new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{this.close();reject(Error('Freenet connection timeout'))},9000)
+      this.client=new F.FreenetWsApi(new URL(this.url),{
+        onContractPut:noop,onContractGet:noop,onContractUpdate:noop,onDelegateResponse:noop,onContractNotFound:noop,
+        onContractUpdateNotification:r=>this.notify(r.key.encode()),
+        onErr:err=>this.lastError=err.cause,
+        onOpen:()=>{clearTimeout(timer);resolve()},
+        onClose:()=>{clearTimeout(timer);this.ready=null;this.live.clear();reject(Error('Freenet disconnected'));if(!this.closed)this.notify(null)}
+      },'')
+    })
+    await this.ready
+    return this.client
+  }
+  create(scope,doc){return this.put(scope,enc(doc))}
+  async put(scope,state){
+    const c=await this.open(),{key,params,id}=this.describe(scope)
+    const code=new ContractCodeT(Array.from(this.wasm),Array.from(this.hash))
+    const contract=new F.WasmContractV1(code,Array.from(params),key)
+    const container=new F.ContractContainer(F.ContractType.WasmContractV1,contract)
+    const r=await c.put(new F.PutRequest(container,Array.from(state),new RelatedContractsT([]),true))
+    if(r.key.encode()!==id)throw Error('Unexpected Freenet instance key')
+    await c.subscribe(new F.SubscribeRequest(key,[]))
+    this.live.add(id)
+    this.absent.delete(id)
+    return id
+  }
+  async fetch(scope,hash){
+    const c=await this.open(),{key,id}=this.describe(scope,hash)
+    let out=await c.get(new F.GetRequest(key,false,false))
+    if(!hash&&!this.live.has(id)){
+       await c.subscribe(new F.SubscribeRequest(key,[]))
+       out=await c.get(new F.GetRequest(key,false,false))
+    }
+    if(!hash)this.live.add(id)
+    return out.state
+  }
+  async read(scope){
+    let doc
+    try{doc=dec(await this.fetch(scope))}
+    catch(e){
+      if(!NOT_FOUND.test(e?.message)||!await this.migrate(scope))throw e
+      doc=dec(await this.fetch(scope))
+    }
+    if(this.legacy.length)try{await this.reconcile(scope)}catch{}
+    return doc
+  }
+  // Copy a scope's state from the newest legacy contract that has it. Only a
+  // definite "not found" moves on; timeouts and disconnects propagate so a flaky
+  // peer never triggers a copy of stale state.
+  migrate(scope){
+    const {id}=this.describe(scope)
+    if(Date.now()-(this.absent.get(id)||0)<ABSENT_MS)return Promise.resolve(false)
+    if(!this.moving.has(id))this.moving.set(id,this.copyLegacy(scope,id).finally(()=>this.moving.delete(id)))
+    return this.moving.get(id)
+  }
+  async copyLegacy(scope,id){
+    for(const hash of this.legacy){
+      let state
+      try{state=await this.fetch(scope,hash)}
+      catch(e){if(NOT_FOUND.test(e?.message))continue;throw e}
+      await this.put(scope,state)
+      this.migrated?.(id)
+      return true
+    }
+    this.absent.set(id,Date.now())
+    return false
+  }
+  // Reconcile legacy generations into the current key. Runs at most once per
+  // scope per `reconcileInterval` (the first read/update of a scope is always
+  // allowed). Rejected rows are skipped and counted; timeouts/disconnects throw
+  // and leave the per-generation checkpoint undone so the next pass retries.
+  reconcile(scope){
+    if(!this.legacy.length)return Promise.resolve({applied:0,skipped:0})
+    const {id}=this.describe(scope)
+    const lid=logicalId(scope)
+    const cp=this.checkpoints[lid]
+    if(cp&&Date.now()-(cp.last||0)<this.reconcileInterval)return Promise.resolve({applied:0,skipped:0})
+    if(this.reconciling.has(id))return this.reconciling.get(id)
+    const p=this.doReconcile(scope,id,lid).finally(()=>this.reconciling.delete(id))
+    this.reconciling.set(id,p)
+    return p
+  }
+  async doReconcile(scope,id,lid){
+    const cp=this.checkpoints[lid]||(this.checkpoints[lid]={last:0,gens:{}})
+    cp.last=Date.now();this.cpSave()
+    let current
+    try{current=dec(await this.fetch(scope))}
+    catch(e){if(NOT_FOUND.test(e?.message))return {applied:0,skipped:0};throw e}
+    const rows=Array.isArray(current.rows)?current.rows:[]
+    const pending=[]
+    for(const hash of this.legacy){
+      const hs=hexStr(hash)
+      const g=cp.gens[hs]||(cp.gens[hs]={done:false,lastRowCount:0})
+      if(g.done)continue
+      let state
+      try{state=dec(await this.fetch(scope,hash))}
+      catch(e){if(NOT_FOUND.test(e?.message)){g.done=true;this.cpSave();continue}throw e}
+      pending.push({hash:hs,g,rows:Array.isArray(state.rows)?state.rows:[],p:state.p})
+    }
+    const plan=reconcilePlan(rows,pending.map(p=>({hash:p.hash,rows:p.rows})))
+    let applied=0,skipped=plan.skipped
+    const byHash=new Map(pending.map(p=>[p.hash,p]))
+    for(const {hash,row} of plan.push){
+      const gen=byHash.get(hash)
+      try{
+        await this.push(scope,{p:gen.p,rows:[row]})
+        rows.push(row);applied++
+      }catch(e){
+        if(TRANSIENT.test(e?.message||''))throw e
+        skipped++ // rejected by the contract (invalid/ACL/policy) — skip, not fatal
+      }
+    }
+    for(const {hash,g,rows:lr} of pending){g.done=true;g.lastRowCount=lr.length}
+    this.cpSave()
+    if(applied||skipped)this.reconciled?.(id,{applied,skipped})
+    return {applied,skipped}
+  }
+  async update(scope,delta){
+    try{await this.push(scope,delta)}
+    catch(e){
+      if(!NOT_FOUND.test(e?.message)||!await this.migrate(scope))throw e
+      await this.push(scope,delta)
+    }
+    if(this.legacy.length)try{await this.reconcile(scope)}catch{}
+  }
+  async push(scope,delta){
+    const c=await this.open(),{key}=this.describe(scope)
+    await c.update(new F.UpdateRequest(key,new F.UpdateData(F.UpdateDataType.DeltaUpdate,new F.DeltaUpdate(Array.from(enc(delta))))))
+  }
+  close(){
+    this.closed=true
+    this.client?.ws?.close()
+    this.ready=null
+  }
+}
+
+// Pure merge plan: given current rows and legacy generations (newest first),
+// decide which legacy rows must be pushed to make current a superset. Dedup by
+// (who,id); a row already present with equal-or-higher (rev,sig) is skipped so a
+// tombstone/edit in current is never resurrected by an older live row; malformed
+// rows are skipped. Mirrors the contract merge's (rev,sig) ordering.
+const rowKey=r=>r.who+'\u0000'+r.id
+const validRow=r=>r&&typeof r==='object'&&typeof r.who==='string'&&r.who.length===43
+  &&typeof r.id==='string'&&typeof r.rev==='number'&&typeof r.sig==='string'&&typeof r.policy==='string'
+const better=(a,b)=>!a||b.rev>a.rev||(b.rev===a.rev&&(b.sig||'')>(a.sig||''))
+export function reconcilePlan(currentRows,generations){
+  const have=new Map()
+  for(const r of currentRows)if(validRow(r)){const k=rowKey(r);if(better(have.get(k),r))have.set(k,r)}
+  const push=[];let skipped=0
+  for(const g of generations)for(const r of g.rows){
+    if(!validRow(r)){skipped++;continue}
+    const k=rowKey(r),cur=have.get(k)
+    if(cur&&!better(cur,r)){skipped++;continue}
+    have.set(k,r)
+    push.push({hash:g.hash,row:r})
+  }
+  return {push,skipped}
 }

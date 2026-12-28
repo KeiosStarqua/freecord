@@ -20,7 +20,7 @@ if(location.hash.startsWith('#vault=')&&!auto&&!salt){
     if(out&&typeof out==='object'&&!Array.isArray(out))data=out
   }catch{}
 }
-const client=new Native({wasm,url,legacy:contracts.legacy.map(x=>x.hash),store:{load:()=>data,save:v=>{data=v}}})
+const client=new Native({wasm,url,registry:contracts,store:{load:()=>data,save:v=>{data=v}}})
 if(auto)client.vaultToken=auto[1]
 else if(salt)client.vaultSalt=salt[1]
 client.onVaultToken=token=>{

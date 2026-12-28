@@ -68,6 +68,32 @@ try {
   assert.equal(opened.length, count, 'already-migrated scopes must not be copied again');
   after.close();
   console.log('✓ Migration is one-time per contract');
+
+  // Transition window: an old-generation client writes AFTER the new generation
+  // already exists. Reconcile must pull that late write into the current key.
+  const before2 = new Native({ wasm: old, url, store: memory() });
+  await before2.openAutoVault(token);
+  await before2.call('send', { room, text: pack({ k: 'post', c: 'general', text: 'written to the old generation after the new one existed' }) });
+  before2.close();
+
+  const after2 = new Native({ wasm: wasmNow, url, store: memory(), legacy: registry.legacy.map((x) => x.hash) });
+  const reconciled = [];
+  after2.net.reconciled = (id, r) => reconciled.push(r);
+  await after2.openAutoVault(token);
+  const snap2 = async () => build(await after2.call('snapshot', { room }));
+  const posts2 = (await snap2()).posts;
+  assert.ok(posts2.some((x) => x.text === 'written under the old contract'));
+  assert.ok(posts2.some((x) => x.text === 'written under the new contract'));
+  assert.ok(posts2.some((x) => x.text === 'written to the old generation after the new one existed'));
+  console.log('✓ Reconcile merges a late old-generation write into the current contract');
+
+  const applied = reconciled.reduce((s, r) => s + r.applied, 0);
+  assert.ok(applied > 0, 'reconcile must have applied the late row');
+  after2.cache.clear();
+  await snap2();
+  assert.equal(reconciled.reduce((s, r) => s + r.applied, 0), applied, 'second reconcile run must be a no-op');
+  after2.close();
+  console.log('✓ Reconcile is idempotent');
 } finally {
   proc.kill();
   rmSync(home, { recursive: true, force: true });
