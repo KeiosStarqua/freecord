@@ -25,6 +25,10 @@ The browser loads the loopback-only frontend, requests `GET /session` and posts 
 
 Snapshots combine identity, roster, config, up to 1,000 room messages and the DM list. A per-profile queue prevents concurrent local storage rewrites. The UI normally polls the selected room every 1.8 seconds, skipping overlapping refreshes. A matching ETag suppresses the response body. This still costs several CLI invocations. In a disconnected custom network, upstream contract-generation lookups can add seconds per invocation. Do not infer live responsiveness from the local lab. The path to scale here is a persistent subscriber with periodic reconciliation, batched lookups and a bounded encrypted cache.
 
+### Creating a community
+
+A new community publishes about two dozen contracts (one PUT each, carrying the WASM). The Freenet stdlib times every request out after 30 seconds ("Request timeout"), so sending all PUTs at once made the last ones fail on a real peer while earlier ones had already succeeded. `Native.create` now sends at most 4 at a time and retries a timed-out or disconnected PUT up to 3 times. If a scope still fails, the error reports `n of total parts are saved`, the dialog keeps the form with a `Retry` button, and retrying the same form resumes with only the missing scopes (same room key). Editing the form starts a new community. A late success of a PUT that already timed out is re-sent on retry; the lab does not reproduce slow real-network PUTs, so the real-network benefit is not measured.
+
 ## Wire format
 
 - Each community is one River room. Its full owner verifying key identifies the community. Full author keys come from the CLI. The short member ID is for display and mapping when unambiguous. River supplies the signed identity and native reply, edit, delete and reaction operations.

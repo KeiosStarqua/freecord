@@ -128,18 +128,28 @@ function dialog(title, html, callback, submit = 'Save') {
     const f = e.target;
     const submitBtn = f.querySelector('[type=submit]');
     const label = submitBtn.textContent;
+    let next = label;
     try {
       working = true;
       submitBtn.disabled = true;
+      f.querySelector('.form-error')?.remove();
       const fields = Object.fromEntries(new FormData(f));
       await callback(fields);
       if (modal.contains(f)) modal.close();
     } catch (e) {
-      error(e);
+      // Keep the message next to the form so it cannot vanish before it is read.
+      if (modal.open && modal.contains(f)) {
+        const box = Object.assign(document.createElement('p'), { className: 'form-error', role: 'alert' });
+        box.textContent = e?.message || String(e);
+        f.querySelector('.form').append(box);
+        box.scrollIntoView({ block: 'nearest' });
+        if (e?.done != null) next = 'Retry';
+      } else error(e);
     } finally {
       working = false;
       submitBtn.disabled = false;
-      submitBtn.textContent = label;
+      submitBtn.textContent = next;
+      f.querySelector('.progress')?.remove();
     }
   };
   if (!modal.open) modal.showModal();
@@ -1006,13 +1016,27 @@ async function handle(op, id = '', el = null) {
           : area('Portable Freecord invite code', 'code', invite, 20000)),
       async (v) => {
         const submitBtn = modal.querySelector('[type=submit]');
-        if (op === 'new' && submitBtn) submitBtn.textContent = 'Creating…';
+        const bar = Object.assign(document.createElement('div'), { className: 'progress', role: 'status' });
+        bar.innerHTML = '<progress max="1" value="0"></progress><span></span>';
+        const step = (done, total) => {
+          if (!working || !bar.isConnected) return;
+          bar.firstChild.max = total || 1;
+          bar.firstChild.value = done;
+          bar.lastChild.textContent = !done
+            ? 'Contacting Freenet… this can take up to a minute.'
+            : done >= total
+              ? 'Almost done…'
+              : `Setting up your community · ${done} of ${total}`;
+          if (submitBtn) submitBtn.textContent = done >= total ? 'Finishing…' : 'Creating…';
+        };
+        if (op === 'new') {
+          modal.querySelector('.form').append(bar);
+          step(0, 1);
+        } else if (submitBtn) submitBtn.textContent = 'Joining…';
         const out = await api(op === 'new' ? 'create' : 'accept', {
           ...v,
           public: !!v.public,
-          progress: (done, total) => {
-            if (working && submitBtn) submitBtn.textContent = done === total ? 'Finishing…' : `Creating ${done}/${total}`;
-          },
+          progress: step,
         });
         if(native&&!native.vaultCtx)await native.createAutoVault()
         await boot(out.room);
