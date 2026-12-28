@@ -905,6 +905,29 @@ dialog:has(.full) {
   height: 6px;
   accent-color: var(--accent);
 }
+.secret {
+  position: relative;
+  display: block;
+}
+.secret input {
+  padding-right: 44px;
+  font-family: ui-monospace, monospace;
+}
+.secret-toggle {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+.secret-words .secret-toggle {
+  position: static;
+  margin-left: auto;
+  display: flex;
+  margin-bottom: 6px;
+}
+.secret-words:not(.shown) .recovery-words b {
+  filter: blur(7px);
+  user-select: none;
+}
 .recovery-words {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

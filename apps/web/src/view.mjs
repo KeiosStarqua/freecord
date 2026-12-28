@@ -177,3 +177,13 @@ export function poll(p) {
       '',
     )}<small>${p.votes.size} votes ${expired ? ' · Closed' : p.deadline ? ' · Closes ' + new Date(p.deadline).toLocaleString() : ''}</small></div>`;
 }
+
+// One component for every secret phrase (recovery phrase, passphrase): hidden by default, with a show/hide toggle.
+const eyeButton = (shown, what) =>
+  `<button type="button" class="ic secret-toggle" data-act="secret-toggle" aria-pressed="${shown}" aria-label="${shown ? 'Hide' : 'Show'} ${esc(what)}" title="${shown ? 'Hide' : 'Show'}">${I(shown ? 'EyeOff' : 'Eye', 17)}</button>`;
+export const secretField = (label, name, { required = true, max = 1000, hint = '' } = {}) =>
+  `<label>${esc(label)}<span class="secret"><input type="password" name="${esc(name)}" data-secret maxlength="${max}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" ${required ? 'required' : ''}>${eyeButton(false, label)}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</label>`;
+export const secretWords = (phrase, label = 'recovery phrase') => {
+  const words = String(phrase).split(' ');
+  return `<div class="secret secret-words">${eyeButton(false, label)}<div class="recovery-words" role="group" aria-label="${esc(label)}">${words.map((w, i) => `<span><small>${i + 1}</small><b>${esc(w)}</b></span>`).join('')}</div></div>`;
+};

@@ -3,7 +3,7 @@ import { I } from '../icons.mjs'
 import { build, pack, canPost, attachment } from '../model.mjs'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.mjs'
 import {
-  esc, btn, action, cIcon, time, day, emoji, color, face, avatar, nick, role, hue, empty, rich, media, poll,
+  esc, btn, action, secretField, secretWords, cIcon, time, day, emoji, color, face, avatar, nick, role, hue, empty, rich, media, poll,
 } from '../view.mjs'
 import { Voice } from '../voice.mjs'
 
@@ -318,11 +318,10 @@ export class FreecordController {
     if (!this.native) return
     const recovery = validateRecoveryPhrase(phrase || generateRecoveryPhrase())
     const data = await seal(this.native.users, recovery)
-    const words = recovery.split(' ')
     this.dialog(
       'Your recovery phrase',
       `<p><b>Write down these 24 words in order and keep them somewhere safe.</b> Anyone with these words can recover your identity.</p>` +
-        `<div class="recovery-words" aria-label="24-word recovery phrase">${words.map((w, i) => `<span><small>${i + 1}</small>${esc(w)}</span>`).join('')}</div>` +
+        secretWords(recovery, '24-word recovery phrase') +
         `<textarea name="phrase" hidden readonly>${esc(recovery)}</textarea>` +
         `<label>Encrypted backup<textarea name="backup" rows="5" readonly>${esc(data)}</textarea></label>` +
         `<small>Never share your recovery phrase with anyone. The encrypted backup is protected by this phrase and contains no key in plaintext.</small>` +
@@ -1186,7 +1185,7 @@ export class FreecordController {
       ['room', 'channel', 'edit', 'send', 'upload', 'reply', 'add-room', 'dm', 'leave', 'new', 'join'].includes(op)
     )
       return
-    if (this.modal && !['reveal', 'copy-key'].includes(op)) this.closeModal()
+    if (this.modal && !['reveal', 'copy-key', 'secret-toggle'].includes(op)) this.closeModal()
     if (op === 'close') return
     if (op === 'unlock' && this.native) {
       if (this.native.vaultToken && !this.native.vaultSalt)
@@ -1200,7 +1199,7 @@ export class FreecordController {
     if (op === 'recover' && this.native)
       return this.dialog(
         'Restore from recovery phrase',
-        area('Recovery phrase · 24 words', 'phrase', '', 1000) +
+        secretField('Recovery phrase · 24 words', 'phrase') +
           '<small>Your identity is restored from your encrypted vault on Freenet. Never share these words.</small>',
         async (v) => {
           this.modalProgress({ done: null, text: 'Deriving your keys…' }, 'Restoring…')
@@ -1216,7 +1215,7 @@ export class FreecordController {
       return this.dialog(
         'Open identity file',
         '<input name="vault" type="file">' +
-          area('Recovery phrase · 24 words (for v4 backups)', 'phrase', '', 1000, false) +
+          secretField('Recovery phrase · 24 words (for v4 backups)', 'phrase', { required: false }) +
           '<small>Choose a backup file, or leave it empty and enter only your recovery phrase to restore from Freenet. Version 3 backups migrate automatically; new v4 backups also need their recovery phrase.</small>',
         async (v) => {
           if (!v.vault?.size) {
@@ -1830,6 +1829,17 @@ export class FreecordController {
     if (op === 'copy-invite' || op === 'copy-invite-link' || op === 'copy-key') return this.copy(id)
     if (op === 'copy') return this.copy(this.recordOf(id).text)
     if (op === 'link') return this.copy(location.origin + '/' + this.link(this.recordOf(id)))
+    if (op === 'secret-toggle') {
+      const box = el?.closest('.secret')
+      if (!box) return
+      const shown = box.classList.toggle('shown')
+      box.querySelector('input[data-secret]')?.setAttribute('type', shown ? 'text' : 'password')
+      el.setAttribute('aria-pressed', String(shown))
+      el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/^(Show|Hide)/, shown ? 'Hide' : 'Show'))
+      el.title = shown ? 'Hide' : 'Show'
+      el.innerHTML = I(shown ? 'EyeOff' : 'Eye', 17)
+      return
+    }
     if (op === 'reveal') {
       el?.classList.toggle('revealed')
       return
