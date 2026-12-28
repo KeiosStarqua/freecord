@@ -2,8 +2,12 @@
   "protocol": 1,
   "minProtocol": 1,
   "schema": 1,
-  "current": "43dba0336872e9f96510fddd4afcbbab5fed89853b2a28a62dab189de04ada06",
+  "current": "1a7d4bf4576480653b1f1679d1eb46188fc0a8c384c2ffeb176a8f716435168d",
   "legacy": [
+    {
+      "hash": "43dba0336872e9f96510fddd4afcbbab5fed89853b2a28a62dab189de04ada06",
+      "note": "v0.3 kinds, before ext kinds (generation 0, demo)"
+    },
     {
       "hash": "c77714fb2a853046b016b0dfff90331b22bbc1d91ca9d4775fa8d231ac243bb9",
       "note": "v0.2 contract (a8d2610, 0d9e7a3): built before the v0.3 kind registry"
