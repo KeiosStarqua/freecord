@@ -18,6 +18,7 @@
     "@noble/hashes": "2.5.1",
     "@freecord/crypto": "workspace:*",
     "@freecord/web": "workspace:*",
-    "@freecord/contract-artifacts": "workspace:*"
+    "@freecord/contract-artifacts": "workspace:*",
+    "@freecord/media": "workspace:*"
   }
 }

@@ -20,6 +20,7 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 - `scripts/release-web.sh`: `pnpm run release:web` — chạy `check-freeze`, `pnpm run build:web`, rồi `fdev -p ${FREENET_PORT:-7509} website update ./apps/web/dist-website --key freecord --timeout 45`.
 - `scripts/setup-linux.sh`: tải `freenet` và `fdev` 1.0.0 từ GitHub, kiểm SHA-256, cài vào `.bin/` ở root repo (không sudo, không cài service).
 - `scripts/try-freecord.sh`, `scripts/run-website.sh`: dựng binary/install nếu thiếu rồi chạy lab hoặc publish/test website container trên peer cô lập (`tests/container.ts`).
+- `media-custodian/custodian.ts`: CLI custodian FreeMedia tùy chọn (`status/list/offer/release/expire/check/catalog-repair`), store 0600/0700; xem `tools/media-custodian/AGENTS.md`.
 
 ## Local Contracts
 

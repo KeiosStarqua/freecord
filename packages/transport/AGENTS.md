@@ -16,6 +16,8 @@ Cầu nối giữa UI/Node client và contract Freenet WASM (`@freecord/transpor
 
 ## Local Contracts
 
+- `src/native.mjs` cung cấp `mediaPut/mediaGet` (dùng `@freecord/media` `FreenetMediaTransport` + `openFreenetWs` tới websocket của peer, wasm `freecord-media-object.wasm` truyền qua constructor `mediaWasm`); snapshot thêm `config.epoch`, giữ `media` trong post/DM row; `src/browser.mjs` truyền `mediaWasm`, `@freecord/sdk` `Client` đọc artifact này.
+
 - Scope contract dùng danh sách chính/channel như `packages/crypto/AGENTS.md`; hash wasm lấy từ artifact contract.
 - `Native.call` không chạy song song trên cùng client; lỗi một call không làm kẹt hàng đợi.
 - `create` tạo layout v1 với `history:500`, `size:64000`, `public` theo yêu cầu, khởi tạo các scope với tối đa 4 PUT song song (`CREATE_CONCURRENCY`; bắn hết cùng lúc làm PUT cuối vượt timeout 30 giây `Request timeout` của stdlib), mỗi scope thử lại tối đa 3 lần với lỗi timeout/disconnect, và gọi `p.progress(done,total)` nếu có. Scope lỗi hẳn thì `create` ném lỗi có `done`/`total` và giữ `this.draft` (seed, layout, scope đã xong); gọi lại `create` với cùng tên/nick/public sẽ chỉ gửi phần còn lại, đổi biểu mẫu thì tạo cộng đồng mới; chỉ owner được `saveLayout`, `invite`, `ban`, `deputize`, `decide`.

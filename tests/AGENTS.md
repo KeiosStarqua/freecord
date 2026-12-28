@@ -2,6 +2,8 @@
 
 ## Purpose
 
+- `tests/media/`: FreeMedia v1 (`protocol.test.ts`, `media.test.ts`, `peer-smoke.ts`, `peer-native.ts`, `benchmark.ts`); chạy `pnpm run test:media` / `pnpm run test:media:peer` / `pnpm run bench:media`.
+
 Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chromium headless cho các tầng model, contract, HTTP, mạng, UI và website container.
 
 ## Ownership

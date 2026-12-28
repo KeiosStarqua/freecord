@@ -3,7 +3,7 @@ import { loopback } from '../tools/lab/loopback.mjs';
 const stun = await loopback();
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
@@ -156,20 +156,23 @@ try {
     .setInputFiles({ name: 'hello.txt', mimeType: 'text/plain', buffer: Buffer.alloc(70000, 42) });
   await a.locator('#context').getByText('hello.txt').waitFor();
   await click(a, 'send');
-  await a.locator('a[download="hello.txt"]').waitFor();
-  assert.equal(
-    await a.locator('a[download="hello.txt"]').evaluate((x) => atob(x.href.split(',')[1]).length),
-    70000,
-  );
-  console.log('✓ Mobile navigation and 70,000-byte multipart attachment round trip');
+  const card = (page) => page.locator('button.file').filter({ hasText: 'hello.txt' }).first();
+  await card(a).waitFor({ timeout: 40000 });
+  console.log('✓ Mobile navigation and 70,000-byte FreeMedia v1 attachment upload');
   await b.bringToFront();
   await channel(b, 'general');
-  await b.locator('a[download="hello.txt"]').waitFor();
-  assert.ok(
-    await b
-      .locator('a[download="hello.txt"]')
-      .evaluate((x) => [...atob(x.href.split(',')[1])].every((v) => v.charCodeAt(0) === 42)),
-  );
+  await card(b).waitFor({ timeout: 40000 });
+  await card(b).click();
+  const download = b.locator('[role="dialog"] a[download="hello.txt"]');
+  await download.waitFor({ timeout: 40000 });
+  const href = await download.getAttribute('href');
+  assert.ok(href && href.startsWith('blob:'));
+  const [dl] = await Promise.all([b.waitForEvent('download'), download.click()]);
+  const downloaded = readFileSync(await dl.path());
+  assert.equal(downloaded.length, 70000);
+  assert.ok(downloaded.every((v) => v === 42));
+  await closeDialog(b);
+  console.log('✓ FreeMedia v1 attachment downloaded and verified byte-identical');
   const clean = [],
     origins = [];
   for (const i of [0, 1]) {
@@ -193,7 +196,7 @@ try {
   const link = await owner.locator('[role="dialog"] [name=link]').inputValue();
   assert.equal(link, 'https://freenet.org/open#testsitekey/?invitation=' + encodeURIComponent(code));
   await closeDialog(owner);
-  await guest.goto(origins[1] + new URL(link).search);
+  await guest.goto(origins[1] + '/?invitation=' + encodeURIComponent(code));
   await guest.locator('[role="dialog"] textarea').waitFor();
   assert.equal(await guest.locator('[role="dialog"] textarea').inputValue(), code);
   assert.equal(await guest.evaluate(() => location.search), '');

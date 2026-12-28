@@ -1,6 +1,8 @@
 import { seal, restore, generateRecoveryPhrase, deriveRecovery, validateRecoveryPhrase } from '../vault.ts'
 import { I } from '../icons.ts'
 import { build, pack, canPost, attachment } from '../model.ts'
+import { FreeMedia, MemoryStore, decodeReference, checkDescriptorContext } from '@freecord/media'
+import { WebMediaTransport } from '../features/media/media-transport.ts'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
 import { esc, cIcon, time, day, emoji, color, face, avatarIndex, nick, role, hue, rich } from '../view.ts'
 import { Voice } from '../voice.ts'
@@ -53,6 +55,7 @@ import {
   pollEventForm,
   preferencesForm,
   previewForm,
+  mediaPreviewForm,
   profileForm,
   rpsGameForm,
   sendInvitationForm,
@@ -180,6 +183,9 @@ export class FreecordController {
   compatStatus = 'ok'
   compatDismissed = false
   releaseChecking = false
+  mediaSession: any = null
+  mediaHydrating = new Set<string>()
+  mediaUrls = new Set<string>()
   initialized = false
   migratedPhrase = ''
   nextModalId = 0
@@ -428,6 +434,184 @@ export class FreecordController {
     }
   }
 
+  // ---- FreeMedia attachments --------------------------------------------
+  mediaConversationId(dest: string): string {
+    return dest.startsWith('@') ? `room:${this.room}|dm:${dest.slice(1)}` : `room:${this.room}|channel:${dest}`
+  }
+  mediaClient(): any {
+    if (!this.mediaSession) {
+      const transport = new WebMediaTransport({
+        native: this.native,
+        token: () => this.session?.token || '',
+      })
+      this.mediaSession = new FreeMedia({
+        transport,
+        store: new MemoryStore(),
+        retryAttempts: 2,
+        retryBaseMs: 700,
+      })
+    }
+    return this.mediaSession
+  }
+  mediaSendContext(): any {
+    const m = this.m
+    const isDM = this.isDM()
+    const mode = isDM || m.config?.privacy_mode === 'Private' ? 'private' : 'public'
+    return {
+      mode,
+      conversationId: this.mediaConversationId(this.dest),
+      authorId: m.self,
+      epoch: isDM ? 0 : Number.isInteger(m.config?.epoch) ? m.config.epoch : 0,
+    }
+  }
+  mediaPostContext(p: any): any {
+    return { conversationId: this.mediaConversationId(p.channel), authorId: p.key }
+  }
+  revokeMediaUrls(): void {
+    for (const url of this.mediaUrls) {
+      try {
+        URL.revokeObjectURL(url)
+      } catch {}
+    }
+    this.mediaUrls.clear()
+    for (const p of [...(this.m?.posts || []), ...(this.m?.dms || [])]) {
+      if (p?.media) {
+        p.mediaHydrated = false
+        p.mediaError = ''
+        p.file = null
+      }
+    }
+    this.mediaHydrating.clear()
+  }
+  async makeThumbnail(bmp: ImageBitmap): Promise<{ blob: Blob; width: number; height: number }> {
+    const max = 512
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height))
+    let w = Math.max(1, Math.round(bmp.width * scale))
+    let h = Math.max(1, Math.round(bmp.height * scale))
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const c = document.createElement('canvas')
+      c.width = w
+      c.height = h
+      c.getContext('2d')!.drawImage(bmp, 0, 0, w, h)
+      for (const q of [0.8, 0.6, 0.4]) {
+        const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/webp', q))
+        if (blob && blob.size <= 32768) return { blob, width: w, height: h }
+      }
+      w = Math.max(1, Math.floor(w * 0.7))
+      h = Math.max(1, Math.floor(h * 0.7))
+    }
+    throw Error('Could not build a thumbnail for this image')
+  }
+  async prepareBrowserMedia(source: any): Promise<any> {
+    const mimeIn = String(source?.type || '').toLowerCase()
+    let name = String(source?.name || 'Attachment')
+    if (mimeIn.startsWith('image/')) {
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(mimeIn)) throw Error('Unsupported image type')
+      let bmp: ImageBitmap
+      try {
+        bmp = await createImageBitmap(source)
+      } catch {
+        throw Error('Could not decode this image')
+      }
+      try {
+        if (bmp.width > 16384 || bmp.height > 16384 || bmp.width * bmp.height > 40000000)
+          throw Error('Image dimensions exceed limits')
+        // Re-encode raster images to WebP, which strips EXIF/GPS/ICC metadata.
+        const canvas = document.createElement('canvas')
+        canvas.width = bmp.width
+        canvas.height = bmp.height
+        canvas.getContext('2d')!.drawImage(bmp, 0, 0)
+        const blob = await new Promise<Blob>((ok, fail) =>
+          canvas.toBlob((b) => (b ? ok(b) : fail(Error('Image encoding failed'))), 'image/webp', 0.86),
+        )
+        if (blob.size > 20 * 1024 * 1024) throw Error('Image too large after optimization')
+        const thumb = await this.makeThumbnail(bmp)
+        name = (name.replace(/\.[^.]+$/, '') || 'image') + '.webp'
+        return {
+          name,
+          mime: 'image/webp',
+          bytes: new Uint8Array(await blob.arrayBuffer()),
+          width: bmp.width,
+          height: bmp.height,
+          thumbnail: {
+            bytes: new Uint8Array(await thumb.blob.arrayBuffer()),
+            mime: 'image/webp',
+            width: thumb.width,
+            height: thumb.height,
+          },
+        }
+      } finally {
+        bmp.close()
+      }
+    }
+    let mime = mimeIn
+    if (!/^(audio\/(webm|ogg|mpeg|mp4)|video\/(mp4|webm)|application\/(pdf|octet-stream|zip)|text\/plain)$/.test(mime))
+      mime = 'application/octet-stream'
+    const bytes = new Uint8Array(await source.arrayBuffer())
+    return { name, mime, bytes }
+  }
+  scheduleMediaHydration(): void {
+    if (!this.m || this.home) return
+    const room = this.room
+    const dest = this.dest
+    setTimeout(() => {
+      if (this.room !== room || this.dest !== dest || !this.m) return
+      for (const p of this.posts()) {
+        if (p.channel === dest && p.media && !p.mediaHydrated) this.hydrateMedia(p).catch(() => {})
+      }
+    }, 0)
+  }
+  async hydrateMedia(p: any): Promise<void> {
+    if (!p?.media || p.mediaHydrated) return
+    const key = this.room + '|' + p.id
+    if (this.mediaHydrating.has(key)) return
+    this.mediaHydrating.add(key)
+    try {
+      const fm = this.mediaClient()
+      const ctx = this.mediaPostContext(p)
+      const desc = decodeReference(p.media)
+      checkDescriptorContext(desc, ctx)
+      const info = await fm.describe(desc, { ...ctx, requireContext: true })
+      let url = ''
+      let image = false
+      if (info.manifest?.thumbnail) {
+        const thumb = await fm.thumbnail(desc, { ...ctx, requireContext: true })
+        if (thumb) {
+          const blob = new Blob([thumb.bytes], { type: thumb.mime })
+          url = URL.createObjectURL(blob)
+          this.mediaUrls.add(url)
+          image = true
+        }
+      }
+      p.mediaHydrated = true
+      p.mediaError = info.manifest ? '' : info.error || 'MANIFEST_UNAVAILABLE'
+      p.mediaName = info.manifest?.name || 'Attachment'
+      if (info.manifest)
+        p.file = { url, name: info.manifest.name, media: true, image, mime: info.manifest.mime }
+    } catch (e: any) {
+      p.mediaHydrated = true
+      p.mediaError = e?.code || 'UNAVAILABLE'
+      p.mediaName = 'Attachment'
+    } finally {
+      this.mediaHydrating.delete(key)
+      this.emit()
+    }
+  }
+  async previewMedia(p: any): Promise<void> {
+    this.notice('Loading ' + (p.file?.name || 'attachment') + '\u2026')
+    try {
+      const fm = this.mediaClient()
+      const ctx = this.mediaPostContext(p)
+      const out = await fm.download(p.media, { ...ctx, requireContext: true })
+      const blob = new Blob([out.bytes], { type: out.manifest.mime })
+      const url = URL.createObjectURL(blob)
+      this.mediaUrls.add(url)
+      this.dialog(out.manifest.name, mediaPreviewForm({ url, name: out.manifest.name, mime: out.manifest.mime }))
+    } catch (e: any) {
+      this.error(e)
+    }
+  }
+
   // ---- API ---------------------------------------------------------------
   async api(op: string, args: any = {}, cache = false): Promise<any> {
     if (this.native) {
@@ -518,6 +702,7 @@ export class FreecordController {
   }
   // strict: rethrow after resetting the screen so a calling dialog can show the error inline.
   async boot(to?: string, strict = false, keepHome = false): Promise<void> {
+    this.revokeMediaUrls()
     if (!this.m) this.loading('Connecting to your Freenet peer…')
     try {
       this.rooms = await this.api('rooms')
@@ -650,6 +835,7 @@ export class FreecordController {
       this.splash = false
       this.screen = null
       this.update()
+      this.scheduleMediaHydration()
       if (this.voice?.sid) this.voice.update(this.m, this.local.blocked)
     })()
     try {
@@ -961,6 +1147,7 @@ export class FreecordController {
     this.showSide = false
     this.showPeople = false
     this.update()
+    this.scheduleMediaHydration()
     this.draftEl?.focus()
   }
   link(p: any): string {
@@ -1260,32 +1447,46 @@ export class FreecordController {
     }
     if (!m.admin && !this.isDM() && m.space.words.some((w: any) => extra.text.toLowerCase().includes(w.toLowerCase())))
       throw Error('Filtered word. Review community rules.')
-    const obj = { k: 'post', c: this.dest, root: this.thread || undefined, ...extra }
-    if (obj.file?.url && !this.isDM() && pack(obj).length > 54000) {
-      const destination = this.room
-      const source = obj.file
-      const size = Math.min(54000, m.config.max_message_size - 250)
-      if (size < 1 || source.url.length > size * 16) throw Error('File too large for this community.')
-      const parts = []
-      for (let i = 0; i < source.url.length; i += size) {
-        if (this.room !== destination) throw Error('Community changed. Upload stopped.')
-        this.notice('Sending file · ' + (parts.length + 1) + ' / ' + Math.ceil(source.url.length / size))
-        const res = await this.api('send', {
-          room: destination,
-          text: pack({ k: 'part', c: obj.c, data: source.url.slice(i, i + size) }),
-        })
-        parts.push(res.message_id)
-      }
-      if (this.room !== destination || this.dest !== obj.c)
-        throw Error('Channel changed. Reselect the file to retry.')
-      obj.file = { name: source.name, parts }
+    const obj: any = { k: 'post', c: this.dest, root: this.thread || undefined, ...extra }
+    const mediaSource = obj.file?.mediaSource
+    if (mediaSource) {
+      if (this.edit) throw Error('Finish editing first')
+      delete obj.file
     }
-    const text = pack(obj)
-    this.fits(text)
-    if (this.isDM()) await this.api('dm', { text, target: this.dest.slice(1) })
-    else if (this.edit) await this.api('edit', { id: this.edit, text })
-    else if (this.reply) await this.api('reply', { id: this.reply, text })
-    else await this.api('send', { text })
+    const startedRoom = this.room
+    const startedDest = this.dest
+    const deliver = async (payload: any) => {
+      if (payload.file?.url && !this.isDM() && pack(payload).length > 54000)
+        throw Error('Legacy multipart uploads are no longer supported. Attach the file again.')
+      const text = pack(payload)
+      this.fits(text)
+      if (this.isDM()) await this.api('dm', { text, target: startedDest.slice(1) })
+      else if (this.edit) await this.api('edit', { id: this.edit, text })
+      else if (this.reply) await this.api('reply', { id: this.reply, text })
+      else await this.api('send', { text })
+    }
+    if (!mediaSource) return deliver(obj)
+    if (this.room !== startedRoom || this.dest !== startedDest) throw Error('Channel changed. Reselect the file to retry.')
+    const fm = this.mediaClient()
+    const ctx = this.mediaSendContext()
+    const prepared = await this.prepareBrowserMedia(mediaSource)
+    const job = await fm.prepare(prepared, ctx)
+    const label = 'Sending ' + prepared.name
+    this.notice(label + ' · preparing')
+    await fm.upload(job.jobId, {
+      audience: { room: startedRoom, dest: startedDest },
+      verifyCommitAudience: async () => {
+        if (this.room !== startedRoom || this.dest !== startedDest) throw Error('Community changed. Upload stopped.')
+      },
+      onProgress: (e: any) => {
+        if (e?.phase === 'SHARDS_PUT' && e.totalBytes)
+          this.notice(label + ' · ' + Math.min(100, Math.round((e.doneBytes / e.totalBytes) * 100)) + '%')
+      },
+      commit: async (reference: any) => {
+        if (this.room !== startedRoom || this.dest !== startedDest) throw Error('Community changed. Upload stopped.')
+        await deliver({ ...obj, media: reference })
+      },
+    })
   }
   async send(): Promise<any> {
     if (this.record) {
@@ -1365,19 +1566,15 @@ export class FreecordController {
     )
   }
   async attach(f: any): Promise<void> {
+    if (!f) return
+    const name = String(f.name || 'Attachment')
+    const isImage = String(f.type || '').startsWith('image/')
+    const max = isImage ? 20 * 1024 * 1024 : 100 * 1024 * 1024
+    if (Number(f.size || 0) > max)
+      throw Error('File too large. Maximum ' + Math.floor(max / 1024 / 1024) + ' MiB' + (isImage ? '.' : ' for files.'))
     const key = this.draftKey()
-    const result = await this.encodeFile(
-      f,
-      Math.max(
-        64,
-        Math.min(
-          this.isDM() ? 8000 : 524288,
-          Math.floor((this.m.config.max_message_size - 300) * (this.isDM() ? 0.7 : 10)),
-        ),
-      ),
-    )
+    this.file = { name, mediaSource: f }
     if (key !== this.draftKey()) return
-    this.file = result
     this.composerState()
     this.emit()
   }
@@ -2035,7 +2232,13 @@ export class FreecordController {
       )
     if (op === 'preview') {
       const p = this.recordOf(id)
-      const url = p.art ? '/field.svg' : p.file.url
+      if (!p) return
+      if (p.media) return this.previewMedia(p)
+      const url = p.art ? '/field.svg' : p.file?.url
+      if (!url) {
+        this.notice('Attachment unavailable right now', true)
+        return
+      }
       return this.dialog(p.file?.name || 'Twilight', previewForm({ url, name: p.file?.name || 'Twilight.svg' }))
     }
     if (op === 'reply' || op === 'edit') {
@@ -2079,7 +2282,7 @@ export class FreecordController {
       return this.dialog(
         'Add to message',
         addToMessageForm([
-          ['upload', this.isDM() ? 'Attach file · up to 8,000 bytes' : 'Attach file · up to 512 KiB', 'Paperclip'],
+          ['upload', 'Attach file · up to 20 MiB image / 100 MiB file', 'Paperclip'],
           ['record', 'Voice note', 'Mic'],
           ...(!this.isDM()
             ? [

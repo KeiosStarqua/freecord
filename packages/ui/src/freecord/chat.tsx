@@ -7,18 +7,20 @@ export function RichText({ html, className }: { html: string; className?: string
   return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
-export type ChatFile = { url: string; name: string }
+export type ChatFile = { url: string; name: string; media?: boolean; image?: boolean; mime?: string }
 
 export function Media({
   id,
   art,
   file,
   unavailable = false,
+  unavailableText,
 }: {
   id: string
   art?: boolean
   file?: ChatFile | null
   unavailable?: boolean
+  unavailableText?: string
 }) {
   const bind = useAct()
   if (art)
@@ -28,7 +30,13 @@ export function Media({
       </button>
     )
   if (!file)
-    return unavailable ? <small>Attachment unavailable · part of this file has left community history</small> : null
+    return unavailable ? <small>{unavailableText || 'Attachment unavailable right now'}</small> : null
+  if (file.image && file.url)
+    return (
+      <button {...bind('preview', id)} className="picture">
+        <img src={file.url} alt={file.name} />
+      </button>
+    )
   if (file.url.startsWith('data:image/'))
     return (
       <button {...bind('preview', id)} className="picture">
@@ -36,6 +44,14 @@ export function Media({
       </button>
     )
   if (file.url.startsWith('data:audio/')) return <audio controls preload="metadata" src={file.url} />
+  if (file.media)
+    return (
+      <button {...bind('preview', id)} className="file">
+        <Icon name="File" size={22} />
+        {file.name}
+        <Icon name="Download" />
+      </button>
+    )
   return (
     <a href={file.url} className="file" download={file.name}>
       <Icon name="File" size={22} />
@@ -123,7 +139,7 @@ export function ChatBubble({
   edited: boolean
   saved: boolean
   contentHtml: string
-  media: { art?: boolean; file?: ChatFile | null; unavailable?: boolean }
+  media: { art?: boolean; file?: ChatFile | null; unavailable?: boolean; unavailableText?: string }
   poll?: PollData
   invite: boolean
   reactions?: ChatReaction[]

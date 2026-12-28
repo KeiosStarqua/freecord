@@ -4,6 +4,7 @@ import {refreshRegistry} from './release.mjs'
 import {VaultDelegate} from './delegate.mjs'
 import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,row} from '@freecord/crypto'
 import {defaults,pack,unpack,validId,canPost,memberUid} from '@freecord/web/model'
+import {FreenetMediaTransport,openFreenetWs,WASM_CODE_HASH,b64uEncode,b64uDecode,validateRefShape} from '@freecord/media'
 export const check=(ok,why='Invalid request')=>{if(!ok)throw Error(why)}
 const str=(s,max=96)=>{check(typeof s==='string'&&s.trim()&&s.length<=max,'Invalid or missing text');return s.trim()}
 const isKey=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s)
@@ -45,8 +46,8 @@ function cleanSpace(x){
  return x
 }
 export class Native {
- constructor({wasm,url,store,legacy=[],registry=null,releaseWasm=null,delegateWasm=null,opts=null}){
-   this.url=url;this.releaseWasm=releaseWasm;this.delegateWasm=delegateWasm
+ constructor({wasm,url,store,legacy=[],registry=null,releaseWasm=null,delegateWasm=null,mediaWasm=null,opts=null}){
+   this.url=url;this.releaseWasm=releaseWasm;this.delegateWasm=delegateWasm;this.mediaWasm=mediaWasm;this.mediaTransport=null
    this.registry=registry?Registry(registry):null
    const hashes=this.registry?this.registry.legacy.map(x=>x.hash):legacy
    const loaded=store?.load?.()
@@ -404,7 +405,7 @@ export class Native {
          if(r.op==='purge'){if(who===me)purged.add(x.id);continue}
          const other=who===me?x.to:who
          if(!inbox.has(other))inbox.set(other,{counterparty:other,messages:[]})
-         const body=kind==='signals'?pack({...x.payload,k:'rtc'}):kind==='social'?pack({k:'friend',add:x.add}):r.op==='invite'?'[Invitation to community '+String(x.room).slice(0,8)+'…]':pack({k:'post',text:String(x.text||''),file:x.file})
+         const body=kind==='signals'?pack({...x.payload,k:'rtc'}):kind==='social'?pack({k:'friend',add:x.add}):r.op==='invite'?'[Invitation to community '+String(x.room).slice(0,8)+'…]':pack({k:'post',text:String(x.text||''),file:x.file,...(x.media?{media:x.media}:{})})
          inbox.get(other).messages.push({direction:who===me?'outgoing':'incoming',body,timestamp:at,purge_token:id,is_invitation:r.op==='invite',code:r.op==='invite'?x.code:undefined})
          continue
        }
@@ -436,7 +437,7 @@ export class Native {
    messages.sort((a,b)=>a.timestamp.localeCompare(b.timestamp)||a.message_id.localeCompare(b.message_id))
    const effective={...layout,channels:layout.channels.filter(c=>!c.read||me===room||layout.assign[me]===c.read)}
    const meInfo={verifying_key:me,member_id:me,nickname:u.nick,room,is_owner:me===room}
-   return {space:effective,logs,reports,moderation,requests,activity,presence,topics,me:meInfo,members,messages,inbox:[...inbox.values()],config:{max_message_size:layout.size||64000,max_recent_messages:layout.history||500,privacy_mode:u.public?'Public':'Private'}}
+   return {space:effective,logs,reports,moderation,requests,activity,presence,topics,me:meInfo,members,messages,inbox:[...inbox.values()],config:{max_message_size:layout.size||64000,max_recent_messages:layout.history||500,privacy_mode:u.public?'Public':'Private',epoch:u.epoch}}
  }
 
  // Global (room-independent) identity, contacts and mailbox.
@@ -647,6 +648,26 @@ export class Native {
    }).sort((a,b)=>b._t-a._t||a.peer.localeCompare(b.peer)).map(({_t,...c})=>c)
    return {self:{key:self,short:self.slice(0,8)},profile,contacts,conversations,requests:{incoming:[...incoming].sort(),outgoing:[...outgoing].sort()}}
  }
+ mediaClient(){
+   if(!this.mediaTransport){
+     if(!this.mediaWasm)throw Error('Media contract artifact is missing')
+     this.mediaTransport=new FreenetMediaTransport({wasm:this.mediaWasm,wasmHash:WASM_CODE_HASH,connect:()=>openFreenetWs(this.url),timeoutMs:30000})
+   }
+   return this.mediaTransport
+ }
+ _wireRef(r){
+   return validateRefShape({code:b64uDecode(r.code),key:b64uDecode(r.key),kind:r.kind,len:r.len,hash:b64uDecode(r.hash)})
+ }
+ async mediaPut(p={}){
+   const ref=this._wireRef(p.ref),params=b64uDecode(p.params),state=b64uDecode(p.state)
+   const out=await this.mediaClient().putImmutable(ref,params,state)
+   return {key:out.key,idempotent:!!out.idempotent}
+ }
+ async mediaGet(p={}){
+   const ref=this._wireRef(p.ref)
+   const out=await this.mediaClient().get(ref)
+   return {state:b64uEncode(out.state),params:b64uEncode(out.params)}
+ }
  async dispatch(op,p){
    if(op==='rooms')return this.rooms()
    if(op==='g-init')return this.gInit(p)
@@ -781,7 +802,7 @@ export class Native {
      const x=unpack(str(p.text,64000))
      if(x.k==='rtc')return this.putEntry(u,scope(room,'signals'),'rtc',{payload:x},ident([p.target,x.sid,x.peer,x.type]),{to:p.target})
      if(x.k==='friend')return this.putEntry(u,scope(room,'social'),'friend',{add:!!x.add},ident(p.target),{to:p.target})
-     return this.putEntry(u,scope(room,'dm'),'dm',{text:x.text,file:x.file},newId(),{to:p.target})
+     return this.putEntry(u,scope(room,'dm'),'dm',{text:x.text,file:x.file,...(x.media?{media:x.media}:{})},newId(),{to:p.target})
    }
    const x=unpack(p.text||'')
    if(op==='send'&&x.k==='space'){

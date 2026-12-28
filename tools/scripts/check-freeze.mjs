@@ -15,6 +15,19 @@ const wasmPath = join(root, 'packages/contract-artifacts/dist/freecord.wasm');
 const registryPath = join(root, 'packages/contract-artifacts/contracts.json');
 
 const errors = [];
+// FreeMedia immutable object contract: artifact must match the allowlisted code hash in the client.
+try {
+  const mediaWasm = readFileSync(join(root, 'packages/contract-artifacts/dist/freecord-media-object.wasm'));
+  const proto = readFileSync(join(root, 'packages/media/src/protocol.ts'), 'utf8');
+  const m = proto.match(/WASM_CODE_HASH_HEX\s*=\s*'([0-9a-f]{64})'/);
+  if (!m) fail('protocol.ts is missing WASM_CODE_HASH_HEX');
+  else {
+    const h = bytesToHex(blake3(mediaWasm));
+    if (h !== m[1]) fail('freecord-media-object.wasm blake3 ' + h + ' != protocol WASM_CODE_HASH_HEX ' + m[1]);
+  }
+} catch (e) {
+  fail('media object artifact check failed: ' + e.message);
+}
 const fail = (msg) => errors.push(msg);
 const isInt = (n) => typeof n === 'number' && Number.isInteger(n);
 const isHex64 = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);

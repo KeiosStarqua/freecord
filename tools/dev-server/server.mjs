@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { homedir } from 'node:os';
@@ -196,6 +196,27 @@ export async function serve({ client, port = 8788, mode = 'Peer', ice = [], labe
       const pathname = (req.url || '/').split('?')[0];
       if (pathname === '/api' || pathname === '/session' || pathname === '/changes' || pathname.startsWith('/_serverFn')) {
         return await forward(req, res, ctx, build.entry, pathname);
+      }
+      if (pathname === '/media/put' || pathname === '/media/get') {
+        if (req.method !== 'POST') return json({ error: 'Method not allowed', code: 'INVALID' }, 405);
+        const given = req.headers['x-freecord'];
+        const okToken =
+          typeof given === 'string' &&
+          given.length === token.length &&
+          timingSafeEqual(Buffer.from(given), Buffer.from(token));
+        if (!okToken) return json({ error: 'Reload Freecord to reconnect.', code: 'UNAUTHENTICATED' }, 403);
+        if (req.headers['content-type'] !== 'application/json')
+          return json({ error: 'JSON required', code: 'INVALID' }, 415);
+        const body = await readBody(req);
+        if (body.length > 2_000_000) return json({ error: 'Request too large', code: 'TOO_LARGE' }, 413);
+        try {
+          const payload = JSON.parse(body.toString('utf8'));
+          const out =
+            pathname === '/media/put' ? await ctx.client.mediaPut(payload) : await ctx.client.mediaGet(payload);
+          return json(out);
+        } catch (e) {
+          return json({ error: e?.message || 'Media request failed', code: e?.code || 'INVALID' }, 400);
+        }
       }
       if (req.method !== 'GET') return json({ error: 'Unknown path' }, 404);
       if (pathname === '/' || !/\.[A-Za-z0-9]+$/.test(pathname)) {

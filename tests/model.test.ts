@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, defaults, pack, unpack, attachment, canPost, memberUid } from '@freecord/web/model';
+import { build, defaults, pack, unpack, attachment, canPost, memberUid, mediaRef } from '@freecord/web/model';
 import { secret, pub, sign, verify } from '@freecord/crypto';
 const row = (key, o, id = '1') => ({
   author_verifying_key: key,
@@ -85,4 +85,38 @@ test('Member global uid requires a valid room link signature', () => {
   assert.equal(memberUid(room, member, uid, link.slice(0, -4) + 'AAAA', verify), undefined);
   assert.equal(memberUid(room, member, uid, link, () => { throw Error('bad'); }), undefined);
   assert.equal(memberUid(room, member, 'not-a-key', link, verify), undefined);
+});
+
+test('FreeMedia media references are projected and validated structurally', () => {
+  const media = { kind: 'media', v: 1, binding: 'A'.repeat(43), descriptor: 'B'.repeat(100) };
+  assert.deepEqual(mediaRef(media), media);
+  assert.equal(view([row('a', { k: 'post', c: 'general', text: 'x', media })]).posts[0].media.kind, 'media');
+  for (const bad of [
+    null,
+    { ...media, v: 2 },
+    { ...media, kind: 'other' },
+    { ...media, binding: 'short' },
+    { ...media, descriptor: 'not valid!' },
+    { ...media, extra: 1 },
+    { kind: 'media', v: 1, binding: 'A'.repeat(43) },
+  ])
+    assert.equal(mediaRef(bad), null);
+  assert.equal(view([row('a', { k: 'post', c: 'general', text: 'x', media: { ...media, binding: '<x>' } })]).posts[0].media, null);
+  const dm = view([], {
+    members: [{ member_id: 'short', verifying_key: 'peer' }],
+    inbox: [
+      {
+        counterparty: 'short',
+        messages: [
+          {
+            body: pack({ k: 'post', text: 'x', media }),
+            direction: 'incoming',
+            purge_token: 'p',
+            timestamp: new Date().toISOString(),
+          },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(dm.dms[0].media, media);
 });

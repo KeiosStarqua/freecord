@@ -39,7 +39,11 @@
     "test:browser": "node tests/browser.ts",
     "test:e2e": "node tests/e2e/run.ts",
     "test:container": "bash tools/scripts/run-website.sh --test",
-    "verify": "pnpm test && pnpm run test:contracts && pnpm run test:integration && pnpm run test:network && pnpm run test:browser && pnpm run test:container"
+    "verify": "pnpm test && pnpm run test:contracts && pnpm run test:integration && pnpm run test:network && pnpm run test:browser && pnpm run test:container",
+    "test:media": "node --test tests/media/*.test.ts",
+    "test:media:peer": "node tests/media/peer-smoke.ts && node tests/media/peer-native.ts",
+    "bench:media": "node tests/media/benchmark.ts",
+    "test:media:peer-native": "node tests/media/peer-native.ts"
   },
   "dependencies": {
     "@freenetorg/freenet-stdlib": "0.4.0",

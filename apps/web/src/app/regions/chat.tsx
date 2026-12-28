@@ -59,7 +59,20 @@ function bubbleProps(controller: FreecordController, p: any) {
     edited: !!p.edited,
     saved: controller.local.saved.includes(p.id),
     contentHtml: rich(p.text, m),
-    media: { art: !!p.art, file: p.file ?? null, unavailable: !!p.data?.file?.parts },
+    media: {
+      art: !!p.art,
+      file: p.file ?? null,
+      unavailable: !!p.data?.file?.parts || (!!p.media && !!p.mediaError),
+      unavailableText: p.mediaError
+        ? p.mediaError === 'MANIFEST_UNAVAILABLE'
+          ? 'Manifest unavailable right now'
+          : p.mediaError === 'KEY_UNAVAILABLE'
+            ? 'Key unavailable'
+            : p.mediaError === 'INSUFFICIENT_SHARDS'
+              ? 'Cannot recover from available copies'
+              : 'File unavailable right now'
+        : undefined,
+    },
     poll: pollData(p, m.self),
     invite: !!p.invite,
     reactions: reactions.length ? reactions : undefined,
@@ -162,7 +175,7 @@ export function ResultsRegion({ controller }: { controller: FreecordController }
                     : t.startsWith('from:')
                       ? nick(m, p.key).toLowerCase().includes(t.slice(5))
                       : t === 'has:file'
-                        ? p.file || p.art
+                        ? p.file || p.art || p.media
                         : p.text.toLowerCase().includes(t),
                 ),
     )
@@ -173,7 +186,7 @@ export function ResultsRegion({ controller }: { controller: FreecordController }
       id: p.id,
       author: nick(m, p.key),
       meta: p.event ? new Date(p.event).toLocaleString() : day(p.timestamp),
-      text: p.text.slice(0, 160) || p.file?.name || '',
+      text: p.text.slice(0, 160) || p.file?.name || p.mediaName || (p.media ? 'Attachment' : ''),
     }))
   return (
     <Results

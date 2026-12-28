@@ -115,6 +115,17 @@ export function attachment(f: any): any {
     ? f
     : null
 }
+// FreeMedia v1 reference: structural check only; decoding/verification happens
+// in the media client before any fetch.
+export function mediaRef(m: any): any {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null
+  const keys = Object.keys(m)
+  if (keys.length !== 4 || !['binding', 'descriptor', 'kind', 'v'].every((k) => Object.hasOwn(m, k))) return null
+  if (m.kind !== 'media' || m.v !== 1) return null
+  if (typeof m.binding !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(m.binding)) return null
+  if (typeof m.descriptor !== 'string' || !/^[A-Za-z0-9_-]{1,6000}$/.test(m.descriptor)) return null
+  return { kind: 'media', v: 1, binding: m.binding, descriptor: m.descriptor }
+}
 // Large attachments are committed by the final post. Resolve every part
 // by its Freecord message ID and require the same authenticated sender throughout.
 function resolveFile(f: any, key: string, chunks: Map<string, { key: string; data: any }>): any {
@@ -235,6 +246,7 @@ export function build(data: any, prior: any = null): AnyObject {
       root: string(o.root) ? o.root : null,
       art: o.art === 'field' || o.art === true,
       file: resolveFile(o.file, key, chunks),
+      media: mediaRef(o.media),
       options,
       deadline: Number(o.deadline) || 0,
       event: Number(o.event) || 0,
@@ -276,6 +288,7 @@ export function build(data: any, prior: any = null): AnyObject {
             ? o.text
             : String(msg.body ?? 'Encrypted on another device'),
         file: attachment(o.file),
+        media: mediaRef(o.media),
         nickname: byKey.get(key)?.nickname,
         timestamp: msg.timestamp,
         invite: !own && msg.is_invitation,

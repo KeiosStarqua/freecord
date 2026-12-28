@@ -240,6 +240,9 @@ importers:
       '@freecord/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@freecord/media':
+        specifier: workspace:*
+        version: link:../../packages/media
       '@freecord/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -308,6 +311,21 @@ importers:
 
   packages/design-tokens: {}
 
+  packages/media:
+    dependencies:
+      '@freenetorg/freenet-stdlib':
+        specifier: 0.4.0
+        version: 0.4.0
+      '@noble/ciphers':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@noble/curves':
+        specifier: 2.5.2
+        version: 2.5.2
+      '@noble/hashes':
+        specifier: 2.5.1
+        version: 2.5.1
+
   packages/sdk:
     dependencies:
       '@freecord/contract-artifacts':
@@ -328,6 +346,9 @@ importers:
       '@freecord/crypto':
         specifier: workspace:*
         version: link:../crypto
+      '@freecord/media':
+        specifier: workspace:*
+        version: link:../media
       '@freecord/web':
         specifier: workspace:*
         version: link:../../apps/web
@@ -476,6 +497,12 @@ importers:
       '@freecord/web':
         specifier: workspace:*
         version: link:../../apps/web
+
+  tools/media-custodian:
+    dependencies:
+      '@freecord/media':
+        specifier: workspace:*
+        version: link:../../packages/media
 
 packages:
 

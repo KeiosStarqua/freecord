@@ -278,6 +278,21 @@ export const previewForm = ({ url, name }: { url: string; name: string }): React
   </>
 )
 
+export const mediaPreviewForm = ({ url, name, mime }: { url: string; name: string; mime: string }): ReactNode => (
+  <>
+    {mime.startsWith('image/') ? (
+      <img className="full" alt="Preview" src={url} />
+    ) : mime.startsWith('audio/') ? (
+      <audio controls preload="metadata" src={url} />
+    ) : mime.startsWith('video/') ? (
+      <video controls preload="metadata" src={url} />
+    ) : null}
+    <a href={url} download={name}>
+      Download {name}
+    </a>
+  </>
+)
+
 export const addToMessageForm = (items: string[][]): ReactNode => <IconList items={menuItems(items)} />
 
 export const customEmojiForm = ({ emotes }: { emotes: { name: string }[] }): ReactNode => (

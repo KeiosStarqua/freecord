@@ -10,6 +10,7 @@ Tài liệu người dùng và kỹ thuật bằng tiếng Việt cùng giấy p
 - `COVERAGE.md`: bảng đối chiếu tính năng và rủi ro trước khi mở công khai.
 - `VERIFICATION.md`: kết quả kiểm chứng đã chạy kèm ngày/môi trường và ranh giới.
 - `LUCIDE-LICENSE`: giấy phép icon Lucide nhúng trong `apps/web/src/icons.ts`.
+- `free-media/`: ADR, checklist P0–P7/T01–T30, threat model, guide vận hành, test report và benchmark cho FreeMedia v1.
 
 ## Local Contracts
 
@@ -28,4 +29,4 @@ Không có lệnh kiểm riêng; đọc chéo với code/test khi cập nhật.
 
 ## Child DOX Index
 
-Không có child doc.
+- `free-media/AGENTS.md` — tài liệu thiết kế/kiểm thử/vận hành FreeMedia v1
