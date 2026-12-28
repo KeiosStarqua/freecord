@@ -1,4 +1,4 @@
-import {seal,restore} from './vault.mjs'
+import {seal,restore,generateRecoveryPhrase,deriveRecovery,validateRecoveryPhrase} from './vault.mjs'
 const native=globalThis.freecordClient
 const cacheMem=new Map()
 const storage=native?{getItem:k=>cacheMem.get(k)??null,setItem:(k,v)=>cacheMem.set(k,v)}:localStorage
@@ -155,17 +155,25 @@ function dialog(title, html, callback, submit = 'Save') {
   if (!modal.open) modal.showModal();
 }
 const close = () => modal.close();
-async function showBackup() {
+async function newRecoveryIdentity() {
+  const phrase = generateRecoveryPhrase();
+  const { vaultToken } = await deriveRecovery(phrase);
+  await native.createAutoVault(vaultToken);
+  return phrase;
+}
+async function showBackup(phrase) {
   if (!native) return;
-  const pass = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))
-    .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-  const data = await seal(native.users, pass);
+  const recovery = validateRecoveryPhrase(phrase || generateRecoveryPhrase());
+  const data = await seal(native.users, recovery);
+  const words = recovery.split(' ');
   dialog(
-    'Encrypted identity backup',
-    `<p><b>Backup created automatically.</b> It contains its own recovery passphrase, so restoring it never asks for one. Keep the backup file secret like a key.</p>` +
-      `<label>Recovery passphrase (auto-generated)<input name="pass" value="${esc(pass)}" readonly></label>` +
+    'Your recovery phrase',
+    `<p><b>Write down these 24 words in order and keep them somewhere safe.</b> Anyone with these words can recover your identity.</p>` +
+      `<div class="recovery-words" aria-label="24-word recovery phrase">${words.map((w, i) => `<span><small>${i + 1}</small>${esc(w)}</span>`).join('')}</div>` +
+      `<textarea name="phrase" hidden readonly>${esc(recovery)}</textarea>` +
       `<label>Encrypted backup<textarea name="backup" rows="5" readonly>${esc(data)}</textarea></label>` +
-      action('copy-key', 'Copy passphrase', 'Copy', pass) +
+      `<small>Never share your recovery phrase with anyone. The encrypted backup is protected by this phrase and contains no key in plaintext.</small>` +
+      action('copy-key', 'Copy recovery phrase', 'Copy', recovery) +
       action('copy-key', 'Copy backup', 'Copy', data),
     async () => {
       const a = document.createElement('a');
@@ -254,7 +262,7 @@ function welcome(msg = '') {
   $('#side').innerHTML = '';
   $('#people').innerHTML = '';
   $('#top').innerHTML = '';
-  chat.innerHTML = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory','Find by key','Compass')+action('claim','Check application','KeyRound')+(native&&!native.vaultCtx&&native.vaultToken?action('unlock','Unlock identity','KeyRound'):'')+(native?action('restore','Open identity file','KeyRound'):'')+action('reload', 'Retry', 'RefreshCw')}</div>${rooms.map((r) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`;
+  chat.innerHTML = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory','Find by key','Compass')+action('claim','Check application','KeyRound')+(native&&!native.vaultCtx&&native.vaultToken?action('unlock','Unlock identity','KeyRound'):'')+(native?action('recover','Use recovery phrase','KeyRound')+action('restore','Open identity file','KeyRound'):'')+action('reload', 'Retry', 'RefreshCw')}</div>${rooms.map((r) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`;
 }
 async function refresh(force = false) {
   if (!room) return;
@@ -988,24 +996,49 @@ async function handle(op, id = '', el = null) {
     return dialog('Identity needs restore','<p>This link uses an older vault format that cannot be opened automatically. Use <b>Open identity file</b> with your backup file.</p>')
   }
   if(op==='backup'&&native)return showBackup()
- if(op==='restore'&&native)return dialog('Open identity file','<input required name="vault" type="file">',async v=>{
-   const out=await restore(await v.vault.text())
+  if(op==='recover'&&native)return dialog('Restore from recovery phrase',
+    area('Recovery phrase · 24 words','phrase','',1000)+
+    '<small>Your identity is restored from your encrypted vault on Freenet. Never share these words.</small>',
+    async v=>{
+      const {vaultToken}=await deriveRecovery(v.phrase)
+      await native.openAutoVault(vaultToken)
+      await boot()
+    },'Restore')
+ if(op==='restore'&&native)return dialog('Open identity file',
+   '<input required name="vault" type="file">'+
+   area('Recovery phrase · 24 words (for v4 backups)','phrase','',1000,false)+
+   '<small>Version 3 backups migrate automatically; new v4 backups also need their recovery phrase.</small>',
+   async v=>{
+   const text=await v.vault.text(),d=JSON.parse(text)
+   const out=await restore(text,v.phrase)
    const entries=Object.entries(out)
    if(!entries.length||!entries.every(([k,u])=>/^[A-Za-z0-9_-]{43}$/.test(k)&&typeof u.seed==='string'))throw Error('Invalid identity file')
-   if(native&&!native.vaultCtx&&native.vaultToken)await native.openAutoVault(native.vaultToken)
-   for(const [k,u] of entries)native.users[k]=u
-   const created=native&&!native.vaultCtx
-   if(created)await native.createAutoVault()
-   else native.persist()
+   const legacy=d?.v===3
+   const phrase=legacy?generateRecoveryPhrase():validateRecoveryPhrase(v.phrase)
+   const {vaultToken}=await deriveRecovery(phrase)
+   const merged={...native.users,...out}
+   if(!legacy){
+     try{await native.openAutoVault(vaultToken)}catch{
+       native.users=merged
+       await native.createAutoVault(vaultToken)
+       await boot()
+       return
+     }
+     for(const [k,u] of entries)native.users[k]=u
+     native.persist()
+   }else{
+     native.users=merged
+     await native.createAutoVault(vaultToken)
+   }
    await boot()
-   if(created)await showBackup()
+   if(legacy)await showBackup(phrase)
  },'Open')
  if(op==='claim')return dialog('Check application',area('Private receipt','receipt','',2048),async v=>{
    const out=await api('claim',{receipt:v.receipt})
    const created=native&&!native.vaultCtx
-   if(created)await native.createAutoVault()
+   const phrase=created?await newRecoveryIdentity():''
    await boot(out.room)
-   if(created)await showBackup()
+   if(created)await showBackup(phrase)
    else if(native)notice('Identity encrypted in your contract vault.')
  },'Check and join')
  if(op==='directory')return dialog('Find community',input('Community owner key','owner','',48),async v=>{
@@ -1060,10 +1093,10 @@ async function handle(op, id = '', el = null) {
           progress: step,
         });
         const created=native&&!native.vaultCtx
-        if(created)await native.createAutoVault()
+        const phrase=created?await newRecoveryIdentity():''
         await boot(out.room);
         if (out.warning) error(out.warning);
-        if(created)await showBackup()
+        if(created)await showBackup(phrase)
         else if(native)notice(native.vaultCtx?'Identity encrypted in your contract vault.':'Save your identity before closing · Community menu → Save encrypted identity file')
       },
       op === 'new' ? 'Create' : 'Join',
@@ -1716,18 +1749,18 @@ async function follow() {
   }
 }
 window.onhashchange = () => follow().catch(error);
-let vaultError='', migratedVault=false
+let vaultError='', migratedPhrase=''
 if(native&&!native.vaultCtx){
   try{
     if(native.vaultToken)await native.openAutoVault(native.vaultToken)
-    else if(Object.keys(native.users).length){await native.createAutoVault();migratedVault=true}
+    else if(Object.keys(native.users).length)migratedPhrase=await newRecoveryIdentity()
     else if(native.vaultSalt)vaultError='This link uses an older vault format. Open your identity backup file instead.'
   }catch(e){vaultError=e.message}
 }
 pendingInvite = readInviteUrl();
 await boot();
 if(vaultError)error(vaultError);
-else if(migratedVault)await showBackup();
+else if(migratedPhrase)await showBackup(migratedPhrase);
 if (m) {
   if (isDM()) {
     mode = 'dm';

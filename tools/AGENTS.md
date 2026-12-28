@@ -6,7 +6,7 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 
 ## Ownership
 
-- `dev-server/server.mjs`: HTTP loopback app, session token, kiểm tra origin/host, route tĩnh cố định ánh xạ `apps/web/src` (`.mjs`/`.css`) và `apps/web/public` (`.svg`/`.webmanifest`), snapshot có ETag; export `serve` cho lab/test.
+- `dev-server/server.mjs`: HTTP loopback app, session token, kiểm tra origin/host, route tĩnh cố định ánh xạ `apps/web/src` (`.mjs`/`.css`) và `apps/web/public` (`.svg`/`.webmanifest`), snapshot có ETag; `/vault.mjs` được esbuild bundle tại chỗ để UI loopback dùng được dependency BIP-39/Noble; export `serve` cho lab/test.
 - `lab/peer.mjs`: spawn `freenet local` ở cổng chỉ định với các thư mục config/data/log 0700 trong home truyền vào.
 - `lab/lab.mjs`, `lab/seed.mjs`: lab nhiều profile (Kai, Mira...) dùng `Client` + `seed` dữ liệu mẫu; lab dùng peer local và STUN loopback.
 - `lab/loopback.mjs`: STUN binding responder chỉ IPv4 loopback cho test/lab.

@@ -1,9 +1,10 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, createHash } from 'node:crypto';
+import { build } from 'esbuild';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client, check } from '@freecord/sdk';
 
 const types = {
@@ -84,7 +85,21 @@ export async function serve({ client, port = 8788, mode = 'Peer', ice = [], labe
           : /\.(mjs|css)$/.test(path)
             ? 'src' + path
             : 'public' + path;
-      const bytes = await readFile(new URL('../../apps/web/' + file, import.meta.url));
+      const url = new URL('../../apps/web/' + file, import.meta.url);
+      if (file === 'src/vault.mjs') {
+        const built = await build({
+          entryPoints: [fileURLToPath(url)],
+          bundle: true,
+          format: 'esm',
+          platform: 'browser',
+          target: 'es2022',
+          write: false,
+        });
+        res.writeHead(200, { 'Content-Type': types.mjs });
+        res.end(built.outputFiles[0].text);
+        return;
+      }
+      const bytes = await readFile(url);
       res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] });
       res.end(bytes);
     } catch (e) {

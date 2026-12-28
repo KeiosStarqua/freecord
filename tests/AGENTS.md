@@ -8,11 +8,12 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 
 - `model.test.mjs`: unit test `node:test` cho `apps/web/src/model.mjs` (layout owner key, vote, attachment parts, canPost, DM giả public).
 - `native-create.test.mjs`: unit test `node:test` cho `Native.create` với transport giả (giới hạn song song, retry timeout, resume, đổi biểu mẫu).
+- `vault.test.mjs`: unit test `node:test` cho BIP-39 24 từ, dẫn xuất khóa nhất quán giữa thiết bị, backup v4 Argon2id/AES-GCM không lộ khóa, sai phrase/ciphertext bị sửa phải fail, và migrate v3→v4 giữ nguyên public key.
 - `contract.mjs`: ACL/chữ ký/mã hóa/apply/receipt qua peer cục bộ và `Client`.
 - `integration.mjs`: HTTP server/token/origin, bot, webhook, peer local; CLI qua `apps/cli/src/index.mjs`.
 - `network.mjs`: hai peer `freenet local` cô lập nối nhau qua loopback, kiểm tạo phòng/mời/tin.
 - `browser.mjs`: Playwright + Chromium + peer cục bộ + STUN loopback cho luồng UI, file, voice.
-- `container.mjs`: kiểm `apps/website/index.html` đã publish trên Freenet website bằng Chromium hai trang, gồm vault danh tính trong contract tự mở lại sau reload không cần passphrase (`#vault=k.<token>`), backup tự động sau khi tạo/tham gia có passphrase sinh sẵn và nội dung mã hóa sao chép được, khôi phục file backup không hỏi passphrase, di chuyển fragment danh tính cũ sang contract vault, và khôi phục vault mã hóa ở trang mới.
+- `container.mjs`: kiểm `apps/website/index.html` đã publish trên Freenet website bằng Chromium hai trang, gồm vault danh tính trong contract tự mở lại sau reload (`#vault=k.<token>`), backup tự động BIP-39 24 từ + file v4 không chứa phrase/pass, khôi phục từ file v4 + phrase, khôi phục chỉ bằng recovery phrase, di chuyển fragment danh tính cũ sang contract vault, và khôi phục vault ở trang mới.
 
 ## Local Contracts
 

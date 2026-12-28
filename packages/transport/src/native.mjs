@@ -74,7 +74,7 @@ export class Native {
    const entry=doc.rows.filter(r=>r.who===ctx.owner&&r.id==='vault'&&r.op==='audit').sort((a,b)=>b.rev-a.rev)[0]
    check(entry&&doc.p.sig===ctx.p.sig&&entry.policy===doc.p.sig,'No identity vault found for this identity.')
    let users
-   try{users=decrypt(ctx.key,entry.data,[ctx.owner,ctx.salt,'vault'])}catch{throw Error('Wrong identity passphrase.')}
+   try{users=decrypt(ctx.key,entry.data,[ctx.owner,ctx.salt,'vault'])}catch{throw Error('Wrong identity vault key or corrupted vault.')}
    check(users&&typeof users==='object'&&!Array.isArray(users),'Invalid identity vault')
    ctx.rev=entry.rev;this.vaultCtx=ctx;this.users=users
    return users
@@ -99,8 +99,9 @@ export class Native {
    this.vaultToken=token;this.vaultSalt=''
    return users
  }
- async createAutoVault(){
-   const token=secret(),ctx=await this.vaultContext(token,VAULT_SALT)
+ async createAutoVault(token=secret()){
+   check(/^[A-Za-z0-9_-]{43}$/.test(token),'Invalid identity vault key.')
+   const ctx=await this.vaultContext(token,VAULT_SALT)
    await this.createVaultContext(ctx)
    this.vaultToken=token;this.vaultSalt='';this.onVaultToken?.(token)
    return token

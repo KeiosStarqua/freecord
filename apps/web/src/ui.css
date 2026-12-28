@@ -911,6 +911,25 @@ dialog:has(.full) {
   height: 6px;
   accent-color: var(--accent);
 }
+.recovery-words {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.recovery-words span {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--rail);
+  font-weight: 500;
+}
+.recovery-words small {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
 dialog footer {
   display: flex;
   justify-content: flex-end;
