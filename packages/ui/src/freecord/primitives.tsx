@@ -176,7 +176,7 @@ function EyeToggle({ shown, what, onToggle }: { shown: boolean; what: string; on
   )
 }
 
-/** Secret input (recovery phrase, passphrase): hidden by default with a show/hide toggle. Pasted newlines become spaces. */
+/** Secret input (recovery phrase, passphrase): hidden by default with a show/hide toggle. */
 export function SecretField({ label, name, required = true, max = 1000, hint = '' }: {
   label: string
   name: string
@@ -199,12 +199,6 @@ export function SecretField({ label, name, required = true, max = 1000, hint = '
           autoCorrect="off"
           spellCheck={false}
           required={required}
-          onPaste={(e) => {
-            const t = e.currentTarget
-            e.preventDefault()
-            const text = e.clipboardData.getData('text').trim().split(/\s+/).join(' ')
-            t.setRangeText(text, t.selectionStart ?? 0, t.selectionEnd ?? 0, 'end')
-          }}
         />
         <EyeToggle shown={shown} what={label} onToggle={() => setShown((s) => !s)} />
       </span>

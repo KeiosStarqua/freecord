@@ -43,8 +43,12 @@ export function generateRecoveryPhrase(): string {
 
 export function validateRecoveryPhrase(phrase: unknown): string {
   const normalized = normalizeRecoveryPhrase(phrase)
-  if (normalized.split(' ').length !== 24 || !validateMnemonic(normalized, wordlist))
-    throw Error('Invalid 24-word recovery phrase.')
+  const words = normalized ? normalized.split(' ') : []
+  if (words.length !== 24) throw Error(`Invalid 24-word recovery phrase (got ${words.length} words).`)
+  const unknown = words.find(w => !wordlist.includes(w))
+  if (unknown) throw Error(`Invalid 24-word recovery phrase ("${unknown}" is not a BIP-39 English word).`)
+  if (!validateMnemonic(normalized, wordlist))
+    throw Error('Invalid 24-word recovery phrase (checksum mismatch; check word order and spelling).')
   return normalized
 }
 
