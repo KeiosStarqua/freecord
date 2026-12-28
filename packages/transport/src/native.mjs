@@ -16,6 +16,9 @@ const paged=['chat','files','events','votes']
 const pageChannel=(space,slot)=>space.channels.find(c=>c.id===slot||c.pages?.includes(slot))
 export const allScopes=(room,space)=>[...mainKinds.map(k=>scope(room,k)),...space.channels.flatMap(c=>[...channelKinds(c).map(k=>scope(room,k,c.id)),...(c.pages||[]).flatMap(page=>paged.map(k=>scope(room,k,page)))])]
 const CREATE_CONCURRENCY=4,CREATE_ATTEMPTS=3
+// Key in the identity store holding the reconcile checkpoint record. Room keys
+// are 43-char base64url so this literal can never collide with one.
+const RECONCILE_KEY='reconcile'
 const VAULT_SALT=b64(new TextEncoder().encode('freecord-vault-1'))
 const newId=()=>b64(crypto.getRandomValues(new Uint8Array(15)))
 const sorted=a=>[...new Set(a)].sort()
@@ -39,12 +42,19 @@ export class Native {
  constructor({wasm,url,store,legacy=[],registry=null,opts=null}){
    this.registry=registry?Registry(registry):null
    const hashes=this.registry?this.registry.legacy.map(x=>x.hash):legacy
-   this.storage=store;this.users=store.load()||{};this.listeners=new Set();this.cache=new Map();this.changes=new Map();this.tail=Promise.resolve()
+   const loaded=store?.load?.()
+   const doc=(loaded&&typeof loaded==='object'&&!Array.isArray(loaded))?loaded:{}
+   const users={}
+   for(const k of Object.keys(doc))if(k!==RECONCILE_KEY)users[k]=doc[k]
+   this.storage=store;this.users=users;this.reconcile=doc[RECONCILE_KEY];this.listeners=new Set();this.cache=new Map();this.changes=new Map();this.tail=Promise.resolve()
    this.net=new Transport(url,wasm,id=>{
      if(id)this.cache.delete(id);else this.cache.clear()
      this.changes.set(id,(this.changes.get(id)||0)+1)
      for(const cb of this.listeners)cb(id)
-   },hashes,opts)
+   },hashes,{...opts,store:{
+     load:()=>this.reconcile,
+     save:(cp)=>{this.reconcile=cp;this.saveStore()}
+   }})
  }
  compat(){return this.registry?compat(this.registry):{status:'ok'}}
  changed(fn){this.listeners.add(fn);return ()=>this.listeners.delete(fn)}
@@ -52,7 +62,8 @@ export class Native {
  call(op,p={}){
    const task=this.tail.then(()=>this.dispatch(op,p));this.tail=task.catch(()=>{});return task
  }
- persist(){this.storage.save(this.users);if(this.vaultCtx)this.vaultSave()}
+ saveStore(){this.storage?.save?.({...this.users,[RECONCILE_KEY]:this.reconcile})}
+ persist(){this.saveStore();if(this.vaultCtx)this.vaultSave()}
  vaultSalt=''
  vaultToken=''
  async vaultKeys(pass,salt){
