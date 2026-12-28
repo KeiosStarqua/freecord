@@ -1,0 +1,40 @@
+# packages/ui/ — Reusable React UI components
+
+## Purpose
+
+Package `@freecord/ui` chứa component React dùng lại trong monorepo: bộ shadcn/ui (style `radix-nova`) và toàn bộ item free của Arc (`https://uiarc.dev/components/all`) đã cài qua registry `@uiarc`. Theme của package lấy từ `@freecord/design-tokens`, nên component tự theo `body[data-theme="light"|"ink"]`, `body.dense` và token màu/spacing/radius của Freecord.
+
+## Ownership
+
+- `src/components/*.tsx`: shadcn/ui components (Radix variants; riêng `combobox.tsx` dùng `@base-ui/react`), import `cn` từ package `cn`.
+- `src/components/arc/**`: component/block free của Arc (folder `arc/<name>/` với `.tsx` + `.module.css`), `arc/foundation.css` và `arc/motion-tokens.ts`.
+- `src/styles/theme.css`: cầu nối theme — map màu semantic của shadcn và token `--*` của Arc sang biến `@freecord/design-tokens`; là nguồn duy nhất cần sửa khi map thêm token.
+- `src/styles/globals.css`: entry CSS đầy đủ cho app dùng riêng package (Tailwind + `tw-animate-css` + `shadcn/tailwind.css` + design tokens + `theme.css` + `arc/foundation.css`).
+- `src/lib/`: `utils.ts` re-export `cn`; helper `highlighter.tsx` cho code block. `src/hooks/`: hook dùng bởi component.
+- `components.json`: style `radix-nova`, alias `@freecord/ui/*`, registry `@uiarc` và `@uiarc-pro` (đọc `ARC_PRO_TOKEN` từ env, không commit token).
+- `test/ui.test.mjs`: kiểm export/file tồn tại và ràng buộc map token.
+
+## Local Contracts
+
+- Giữ style `radix-nova` trong `components.json` khi cài/refresh component: Arc viết cho Radix (`asChild`); nếu đổi sang `base-nova`, shadcn CLI sẽ dịch `asChild` thành `render` và làm hỏng type/behavior của Arc.
+- Không hardcode palette trong `theme.css`/`globals.css`: mọi màu đi qua token `--bg`, `--side`, `--rail`, `--text`, `--sub`, `--body`, `--border`, `--surface`, `--field`, `--accent`, `--purple`, `--tint`, `--red`, `--green`. Thêm/sửa giá trị trong `packages/design-tokens/src/tokens.ts` rồi chạy `pnpm --filter @freecord/design-tokens build`.
+- Trong Tailwind, `--color-accent` / `bg-accent` theo nghĩa shadcn (nền hover = `var(--tint)`); màu accent tím gốc của Freecord vẫn là `var(--accent)`, `--color-highlight`, `bg-purple`/`text-purple`.
+- Arc `foundation.css` đặt mặc định light trên `:root`; `theme.css` remap màu/control trên `body` để không phụ thuộc `data-theme` đặt ở `html` và tránh ghi đè biến design-tokens trên `body`.
+- Chỉ có item free được cài (142 item trong registry gồm foundation, motion tokens và 139 component/block); item Pro trên trang `components/all` cần `ARC_PRO_TOKEN` và registry `@uiarc-pro`. `arc-skill` không cài vì ghi ra `~/.claude/skills/arc` ngoài repo.
+- App dùng `apps/web/styles/tailwind.css` hiện có: thêm `@import '@freecord/ui/theme.css';` sau các import design-tokens và khai báo `@source` tới `packages/ui/src/**/*.{ts,tsx}` (hoặc dùng `globals.css` nếu app mới, không cần Tailwind entry riêng).
+- Component shadcn import nhau qua `@freecord/ui/components/*`; component Arc import tương đối trong `arc/`. Consumer dùng `@freecord/ui/components/button`, `@freecord/ui/components/arc/button/button`; bundler phải hỗ trợ `.module.css` (Vite/TanStack Start đã hỗ trợ).
+
+## Work Guidance
+
+- Cài thêm component: chạy trong `packages/ui`: `pnpm dlx shadcn@latest add <name>` (shadcn) hoặc `@uiarc/<name>` (Arc). Không sửa tay file do CLI sinh trừ khi cần fix tương thích và giữ test xanh.
+- Cần thêm component Pro: đặt `ARC_PRO_TOKEN` trong env/.env.local (không commit) rồi `pnpm dlx shadcn@latest add @uiarc-pro/<name>`.
+- Sau khi sửa `theme.css`, kiểm CSS compile: `pnpm --filter @freecord/web exec tailwindcss -i ../../packages/ui/src/styles/globals.css -o /tmp/ui-globals.css`.
+
+## Verification
+
+- `pnpm --filter @freecord/ui typecheck`
+- `pnpm --filter @freecord/ui test`
+
+## Child DOX Index
+
+Không có child doc.

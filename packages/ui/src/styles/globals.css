@@ -1,0 +1,11 @@
+/* Standalone stylesheet for @freecord/ui. For an app that already has a Tailwind entry
+   (like apps/web/styles/tailwind.css), import "@freecord/ui/theme.css" there instead. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@freecord/design-tokens/tailwind";
+@import "@freecord/design-tokens/css";
+@import "./theme.css";
+@import "../components/arc/foundation.css";
+
+@source "../**/*.{ts,tsx}";
