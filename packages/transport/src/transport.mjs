@@ -78,7 +78,7 @@ export class Transport{
       if(!NOT_FOUND.test(e?.message)||!await this.migrate(scope))throw e
       doc=dec(await this.fetch(scope))
     }
-    if(this.legacy.length)try{await this.reconcile(scope)}catch{}
+    if(this.legacy.length)try{if((await this.reconcile(scope)).applied)doc=dec(await this.fetch(scope))}catch{}
     return doc
   }
   // Copy a scope's state from the newest legacy contract that has it. Only a

@@ -44,7 +44,7 @@ test('logicalId is stable across wasm hashes while physical keys differ', () => 
   assert.notEqual(keys(r1, scope)[0].key.encode(), keys(r2, scope)[0].key.encode());
   assert.equal(keys(r1, scope)[0].generation, 0);
   const r3 = Registry({ current: H1, legacy: [{ hash: H2, note: 'old' }] });
-  assert.equal(keys(r3, scope).map((k) => k.hash), [H1, H2]);
+  assert.deepEqual(keys(r3, scope).map((k) => k.hash), [H1, H2]);
   assert.deepEqual(keys(r3, scope).map((k) => k.generation), [0, 1]);
 });
 
