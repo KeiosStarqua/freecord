@@ -10,3 +10,34 @@
 
 @source '../src/**/*.{jsx,ts,tsx}';
 @source '../../../packages/ui/src/freecord/**/*.{ts,tsx}';
+
+@layer components {
+  /* Any button with data-loading hides its content in place and shows a spinner. */
+  button[data-loading] {
+    position: relative;
+    cursor: progress;
+    pointer-events: none;
+    -webkit-text-fill-color: transparent;
+  }
+  button[data-loading] > * {
+    visibility: hidden;
+  }
+  button[data-loading]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 15px;
+    height: 15px;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 999px;
+    animation: freecord-button-spin 0.7s linear infinite;
+  }
+}
+
+@keyframes freecord-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

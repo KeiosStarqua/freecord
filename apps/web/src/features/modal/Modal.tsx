@@ -70,7 +70,13 @@ export function Modal() {
               <button type="button" data-act="close" data-react onClick={() => controller.closeModal()}>
                 Cancel
               </button>
-              <button type="submit" className="primary" disabled={modal.busy}>
+              <button
+                type="submit"
+                className="primary"
+                disabled={modal.busy}
+                data-loading={modal.busy || undefined}
+                aria-busy={modal.busy || undefined}
+              >
                 {modal.submitText || modal.submit}
               </button>
             </footer>

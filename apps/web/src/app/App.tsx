@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { ButtonHTMLAttributes } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { Icon } from '../shared/Icon.tsx'
 import { ControllerContext } from '../shared/controller-context.tsx'
@@ -7,7 +8,7 @@ import { RailRegion, SideRegion, TopRegion, PeopleRegion } from './regions/shell
 import { ChatRegion, ContextRegion, ResultsRegion } from './regions/chat.tsx'
 import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
-import { ActionProvider } from '@freecord/ui/freecord/primitives'
+import { ActionProvider, useAct } from '@freecord/ui/freecord/primitives'
 import { compatBanner } from '../compat.ts'
 import { FreecordController } from './controller.ts'
 
@@ -33,6 +34,24 @@ function UpgradeBanner({ controller }: { controller: FreecordController }) {
         </button>
       )}
     </div>
+  )
+}
+
+function ActButton({
+  act,
+  loading = false,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { act: string; loading?: boolean }) {
+  const bind = useAct()
+  const action = bind(act)
+  const busy = loading || !!action['data-loading']
+  return (
+    <button
+      type="button"
+      {...action}
+      {...rest}
+      {...(busy ? { 'data-loading': true, 'aria-busy': true } : {})}
+    />
   )
 }
 
@@ -116,9 +135,8 @@ export function FreecordApp() {
     .filter(Boolean)
     .join(' ')
 
-  const runAction = (op: string, id = '', el: HTMLElement | null = null) => {
+  const runAction = (op: string, id = '', el: HTMLElement | null = null) =>
     c.handle(op, id, el).catch((err: unknown) => c.error(err))
-  }
 
   return (
     <ControllerContext.Provider value={c}>
@@ -171,17 +189,9 @@ export function FreecordApp() {
               <aside id="panel">
                 <header>
                   <h3>{c.panelTitle}</h3>
-                  <button
-                    type="button"
-                    className="ic"
-                    title="Close panel"
-                    aria-label="Close panel"
-                    data-act="close-drawer"
-                    data-react
-                    onClick={() => runAction('close-drawer')}
-                  >
+                  <ActButton act="close-drawer" className="ic" title="Close panel" aria-label="Close panel">
                     <Icon name="X" />
-                  </button>
+                  </ActButton>
                 </header>
                 {c.drawer === 'search' && (
                   <input
@@ -203,17 +213,14 @@ export function FreecordApp() {
               <ContextRegion controller={c} />
             </div>
             <div id="write">
-              <button
-                type="button"
-                data-act="add"
-                data-react
+              <ActButton
+                act="add"
                 aria-label="Add attachment or poll"
                 title="Add attachment or poll"
                 disabled={c.draftDisabled}
-                onClick={() => runAction('add')}
               >
                 <Icon name="CirclePlus" size={22} />
-              </button>
+              </ActButton>
               <textarea
                 id="draft"
                 ref={draftRef}
@@ -227,39 +234,26 @@ export function FreecordApp() {
                 onKeyDown={(e) => c.draftKeyDown(e)}
                 onPaste={(e) => c.draftPaste(e)}
               />
-              <button
-                type="button"
-                data-act="emoji"
-                data-react
-                aria-label="Emoji"
-                title="Emoji"
-                disabled={c.draftDisabled}
-                onClick={() => runAction('emoji')}
-              >
+              <ActButton act="emoji" aria-label="Emoji" title="Emoji" disabled={c.draftDisabled}>
                 <Icon name="Smile" size={19} />
-              </button>
-              <button
-                type="button"
-                data-act="record"
-                data-react
+              </ActButton>
+              <ActButton
+                act="record"
                 aria-label="Voice message"
                 title="Voice message"
                 disabled={c.draftDisabled}
-                onClick={() => runAction('record')}
               >
                 <Icon name={c.record ? 'CircleStop' : 'Mic'} size={19} />
-              </button>
-              <button
-                type="button"
-                data-act="send"
-                data-react
+              </ActButton>
+              <ActButton
+                act="send"
+                loading={c.sendBusy}
                 aria-label="Send"
                 title="Send"
                 disabled={c.draftDisabled || c.sendBusy}
-                onClick={() => runAction('send')}
               >
-                <Icon name={c.sendBusy ? 'Clock' : 'Send'} size={18} />
-              </button>
+                <Icon name="Send" size={18} />
+              </ActButton>
             </div>
           </div>
           )}
@@ -269,14 +263,7 @@ export function FreecordApp() {
         </aside>
         </div>
       </div>
-      <button
-        type="button"
-        id="scrim"
-        data-act="close-side"
-        data-react
-        aria-label="Close navigation"
-        onClick={() => runAction('close-side')}
-      />
+      <ActButton id="scrim" act="close-side" aria-label="Close navigation" />
       <input
         type="file"
         hidden

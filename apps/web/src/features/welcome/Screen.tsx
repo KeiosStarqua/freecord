@@ -1,5 +1,6 @@
 import { Icon } from '../../shared/Icon.tsx'
 import { useController } from '../../shared/controller-context.tsx'
+import { useAct } from '@freecord/ui/freecord/primitives'
 
 const DEFAULT_MESSAGE = 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.'
 
@@ -19,10 +20,11 @@ function Loading({ text }: { text: string }) {
   )
 }
 
-type ActionProps = { op: string; label: string; icon: string; id?: string; primary?: boolean; run: (op: string, id?: string) => void }
-function Action({ op, label, icon, id = '', primary = false, run }: ActionProps) {
+type ActionProps = { op: string; label: string; icon: string; id?: string; primary?: boolean }
+function Action({ op, label, icon, id = '', primary = false }: ActionProps) {
+  const bind = useAct()
   return (
-    <button type="button" className={primary ? 'primary' : ''} data-act={op} data-id={id} data-react onClick={() => run(op, id)}>
+    <button type="button" className={primary ? 'primary' : ''} {...bind(op, id)}>
       <Icon name={icon} size={17} />
       {label}
     </button>
@@ -31,7 +33,6 @@ function Action({ op, label, icon, id = '', primary = false, run }: ActionProps)
 
 function Welcome({ message }: { message: string }) {
   const c = useController()
-  const run = (op: string, id = '') => c.handle(op, id).catch((e: unknown) => c.error(e))
   const native = c.native
   return (
     <div className="welcome">
@@ -40,21 +41,21 @@ function Welcome({ message }: { message: string }) {
       <h1>Freecord</h1>
       <p>{message || DEFAULT_MESSAGE}</p>
       <div className="actions">
-        <Action run={run} op="new" label="Create community" icon="Plus" primary />
-        <Action run={run} op="join" label="Join with code" icon="UserPlus" />
-        <Action run={run} op="directory" label="Find by key" icon="Compass" />
-        <Action run={run} op="claim" label="Check application" icon="KeyRound" />
-        {native && !native.vaultCtx && native.vaultToken ? <Action run={run} op="unlock" label="Unlock identity" icon="KeyRound" /> : null}
+        <Action op="new" label="Create community" icon="Plus" primary />
+        <Action op="join" label="Join with code" icon="UserPlus" />
+        <Action op="directory" label="Find by key" icon="Compass" />
+        <Action op="claim" label="Check application" icon="KeyRound" />
+        {native && !native.vaultCtx && native.vaultToken ? <Action op="unlock" label="Unlock identity" icon="KeyRound" /> : null}
         {native ? (
           <>
-            <Action run={run} op="recover" label="Use recovery phrase" icon="KeyRound" />
-            <Action run={run} op="restore" label="Open identity file" icon="KeyRound" />
+            <Action op="recover" label="Use recovery phrase" icon="KeyRound" />
+            <Action op="restore" label="Open identity file" icon="KeyRound" />
           </>
         ) : null}
-        <Action run={run} op="reload" label="Retry" icon="RefreshCw" />
+        <Action op="reload" label="Retry" icon="RefreshCw" />
       </div>
       {c.rooms.map((r: any) => (
-        <Action run={run} key={r.owner_key} op="room" label={r.name} icon="Orbit" id={r.owner_key} />
+        <Action key={r.owner_key} op="room" label={r.name} icon="Orbit" id={r.owner_key} />
       ))}
     </div>
   )

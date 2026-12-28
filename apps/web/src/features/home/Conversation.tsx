@@ -36,6 +36,7 @@ export function Conversation() {
     if (el) el.scrollTop = el.scrollHeight
   }, [peer, lastId, lastT])
 
+  const sendAct = bind('g-send')
   const submit = () => {
     if (disabled || !c.gDraft.trim()) return
     c.sendGlobal().catch((e: unknown) => c.error(e))
@@ -109,13 +110,15 @@ export function Conversation() {
           />
           <button
             type="button"
-            {...bind('g-send')}
+            {...sendAct}
             aria-label="Send"
             title="Send"
             disabled={disabled || !c.gDraft.trim()}
+            data-loading={c.gSending || sendAct['data-loading'] || undefined}
+            aria-busy={c.gSending || sendAct['aria-busy'] || undefined}
             className="flex h-36 w-36 flex-none items-center justify-center rounded-xl bg-purple text-white hover:bg-accent hover:text-bg disabled:opacity-disabled"
           >
-            <Icon name={c.gSending ? 'Clock' : 'Send'} size={18} />
+            <Icon name="Send" size={18} />
           </button>
         </div>
         {tooLong ? (

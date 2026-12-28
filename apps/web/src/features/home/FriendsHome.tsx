@@ -166,6 +166,7 @@ function PendingList({ g }: { g: HomeView }) {
 function AddFriend({ g }: { g: HomeView }) {
   const c = useController()
   const bind = useAct()
+  const lookupAct = bind('g-lookup')
   const lookup = c.gLookup
   const key = lookup?.result?.key || lookup?.key || ''
   const contact = key ? contactFor(g, key) : undefined
@@ -227,11 +228,13 @@ function AddFriend({ g }: { g: HomeView }) {
           />
           <button
             type="submit"
-            {...bind('g-lookup')}
+            {...lookupAct}
             disabled={!c.gLookupKey.trim() || !!lookup?.loading}
+            data-loading={lookup?.loading || lookupAct['data-loading'] || undefined}
+            aria-busy={lookup?.loading || lookupAct['aria-busy'] || undefined}
             className={primary}
           >
-            {lookup?.loading ? 'Looking up…' : 'Look up'}
+            Look up
           </button>
         </form>
         {lookup?.loading ? (

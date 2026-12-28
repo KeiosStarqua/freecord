@@ -12,7 +12,6 @@ function DmRow({
   unread,
   active,
   avatarIndex,
-  onOpen,
 }: {
   peer: string
   name: string
@@ -21,15 +20,12 @@ function DmRow({
   unread: number
   active: boolean
   avatarIndex: number
-  onOpen: () => void
 }) {
+  const bind = useAct()
   return (
     <button
       type="button"
-      data-act="g-open"
-      data-id={peer}
-      onClick={onOpen}
-      data-react
+      {...bind('g-open', peer)}
       aria-current={active ? 'page' : undefined}
       className={`flex w-full items-start gap-10 rounded-3xl px-10 py-8 text-left transition-colors ${
         active ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'
@@ -65,9 +61,6 @@ export function HomeSide() {
       )
     })
   const pending = g?.incoming.length || 0
-  const onOpen = (peer: string) => () => {
-    c.handle('g-open', peer).catch((e: unknown) => c.error(e))
-  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -140,7 +133,6 @@ export function HomeSide() {
                   unread={unreadCount(conv, c.gRead[conv.peer])}
                   active={c.gPeer === conv.peer}
                   avatarIndex={avatarIndexFor(conv.peer)}
-                  onOpen={onOpen(conv.peer)}
                 />
               )
             })

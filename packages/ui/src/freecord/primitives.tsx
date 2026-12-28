@@ -3,22 +3,49 @@ import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
 import { cn } from '@freecord/ui/lib/utils'
 import { iconPath } from './icons'
 
-export type ActionDispatch = (act: string, id: string, el: HTMLElement | null) => void
+export type ActionDispatch = (act: string, id: string, el: HTMLElement | null) => unknown
 const ActionContext = createContext<ActionDispatch>(() => {})
 export const ActionProvider = ActionContext.Provider
+
+export type ActProps = {
+  'data-act': string
+  'data-id'?: string
+  'data-react': true
+  'data-loading'?: true
+  'aria-busy'?: true
+  onClick: (e: MouseEvent<HTMLElement>) => void
+}
 
 /** Returns props that route a button click through the React action handler (keeping data-act for tests/a11y). */
 export function useAct() {
   const dispatch = useContext(ActionContext)
-  return (op: string, id = '') => ({
-    'data-act': op,
-    ...(id ? { 'data-id': id } : {}),
-    'data-react': true,
-    onClick: (e: MouseEvent<HTMLElement>) => {
-      e.preventDefault()
-      dispatch(op, id, e.currentTarget as HTMLElement)
-    },
-  })
+  const [pending, setPending] = useState<Record<string, number>>({})
+  return (op: string, id = ''): ActProps => {
+    const key = op + '\0' + id
+    const busy = (pending[key] ?? 0) > 0
+    return {
+      'data-act': op,
+      ...(id ? { 'data-id': id } : {}),
+      'data-react': true,
+      ...(busy ? { 'data-loading': true as const, 'aria-busy': true as const } : {}),
+      onClick: (e: MouseEvent<HTMLElement>) => {
+        e.preventDefault()
+        if (busy) return
+        const result = dispatch(op, id, e.currentTarget as HTMLElement)
+        if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') return
+        setPending((p) => ({ ...p, [key]: (p[key] ?? 0) + 1 }))
+        const settle = () =>
+          setPending((p) => {
+            const next = { ...p }
+            const left = (next[key] ?? 0) - 1
+            if (left > 0) next[key] = left
+            else delete next[key]
+            return next
+          })
+        Promise.resolve(result).then(settle, settle)
+      },
+    }
+  }
 }
 export function useActionDispatch(): ActionDispatch {
   return useContext(ActionContext)
@@ -53,8 +80,17 @@ export function IconButton({ act, icon, label, id = '', className, size = 18, ..
   size?: number
 }) {
   const bind = useAct()
+  const action = bind(act, id)
   return (
-    <button type="button" className={cn('ic', className)} title={label} aria-label={label} {...bind(act, id)} {...rest}>
+    <button
+      type="button"
+      className={cn('ic', className)}
+      title={label}
+      aria-label={label}
+      {...action}
+      {...rest}
+      disabled={rest.disabled || !!action['data-loading']}
+    >
       <Icon name={icon} size={size} />
     </button>
   )
@@ -69,8 +105,15 @@ export function ActionButton({ act, label, icon = '', id = '', className, childr
   children?: ReactNode
 }) {
   const bind = useAct()
+  const action = bind(act, id)
   return (
-    <button type="button" className={className} {...bind(act, id)} {...rest}>
+    <button
+      type="button"
+      className={className}
+      {...action}
+      {...rest}
+      disabled={rest.disabled || !!action['data-loading']}
+    >
       {icon ? <Icon name={icon} size={17} /> : null}
       {label}
       {children}
