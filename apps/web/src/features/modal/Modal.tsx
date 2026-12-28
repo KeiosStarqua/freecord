@@ -32,18 +32,7 @@ export function Modal() {
       }}
     >
       {modal && (
-        <form
-          key={modal.id}
-          onSubmit={onSubmit}
-          onPaste={(e) => {
-            const t = e.target
-            if (!(t instanceof HTMLInputElement) || !t.hasAttribute('data-secret')) return
-            // Password inputs strip newlines; keep pasted words separated.
-            e.preventDefault()
-            const text = e.clipboardData.getData('text').trim().split(/\s+/).join(' ')
-            t.setRangeText(text, t.selectionStart ?? 0, t.selectionEnd ?? 0, 'end')
-          }}
-        >
+        <form key={modal.id} onSubmit={onSubmit}>
           <header>
             <h2>{modal.title}</h2>
             <button
