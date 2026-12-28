@@ -15,11 +15,14 @@ try{
   page.setDefaultTimeout(22000)
   page.on('pageerror',e=>{console.error('Browser error',e.message.slice(0,320));errors.push(e.message)})
   page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,300))})
+  if(i===0)await page.addInitScript(()=>addEventListener('message',e=>{if(e.data?.__freenet_shell__&&e.data.type==='favicon')window.__freecordFavicon=e.data.href}))
   await page.goto(url)
   const f=page.frameLocator('#app')
   frames.push(f)
   await f.locator('[data-act=new]').first().waitFor()
  }
+ assert.match(await pages[0].evaluate(()=>window.__freecordFavicon||''),/^data:image\/svg\+xml/)
+ console.log('✓ Favicon forwarded to the Freenet shell for the browser tab')
  const [a,b]=frames
  await click(a,'new')
  await a.locator('[name=nick]').fill('Sky')

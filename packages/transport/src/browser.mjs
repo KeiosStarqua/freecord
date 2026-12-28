@@ -34,4 +34,10 @@ client.onVaultSalt=salt=>{
     if(window.parent!==window)window.parent.postMessage({__freenet_shell__:true,type:'hash',hash:'#vault='+salt},'*')
   }catch{}
 }
+if(window.parent!==window){
+  // The Freenet gateway shell cannot see the iframe's <link rel="icon">, so
+  // forward it as a data: URI (the container build inlines logo.svg there).
+  const href=document.querySelector('link[rel="icon"]')?.href
+  if(href?.startsWith('data:'))try{window.parent.postMessage({__freenet_shell__:true,type:'favicon',href},'*')}catch{}
+}
 globalThis.freecordClient=client
