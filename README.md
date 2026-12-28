@@ -9,7 +9,7 @@ Freecord là hybrid monorepo: **pnpm Workspaces + Turborepo** cho JavaScript/Typ
 ```text
 apps/       web (UI loopback TanStack Start/React), website (container tĩnh), cli, bot
 packages/   sdk, transport, crypto, contract-artifacts, config, design-tokens
-crates/     freecord-contract (Rust/WASM)
+contracts/  freecord (Rust/WASM)
 tools/      dev-server, lab (peer/seed/STUN/build website), scripts
 tests/      model, contract, integration, network, browser, container
 docs/       ENGINEERING, COVERAGE, VERIFICATION, giấy phép

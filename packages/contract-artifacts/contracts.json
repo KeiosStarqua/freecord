@@ -2,8 +2,12 @@
   "protocol": 1,
   "minProtocol": 1,
   "schema": 1,
-  "current": "1a7d4bf4576480653b1f1679d1eb46188fc0a8c384c2ffeb176a8f716435168d",
+  "current": "dcb023452b57b0650d16117c37593c76bc0e7c8a6fb2b23580a31860d18700c7",
   "legacy": [
+    {
+      "hash": "1a7d4bf4576480653b1f1679d1eb46188fc0a8c384c2ffeb176a8f716435168d",
+      "note": "generation 1 at crates/freecord-contract path (before move to contracts/freecord)"
+    },
     {
       "hash": "43dba0336872e9f96510fddd4afcbbab5fed89853b2a28a62dab189de04ada06",
       "note": "v0.3 kinds, before ext kinds (generation 0, demo)"
