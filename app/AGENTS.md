@@ -10,7 +10,7 @@ Chứa ứng dụng web loopback: chiếu trạng thái từ snapshot contract, 
 - `main.mjs`: điều hướng, form, chat, upload, thông báo, tìm kiếm, gọi `globalThis.freecordClient` hoặc API `/api`.
 - `view.mjs`: escape HTML, grammar markup giới hạn, avatar/thẻ, poll.
 - `voice.mjs`: class `Voice` WebRTC mesh, signaling qua record contract, âm thanh/camera/chia sẻ màn hình.
-- `vault.mjs`: `seal`/`restore` vault hồ sơ mã hóa PBKDF2 600.000 + AES-GCM, định dạng `v:2`.
+- `vault.mjs`: `seal`/`restore` vault hồ sơ mã hóa PBKDF2 600.000 + AES-GCM, định dạng `v:3` tự chứa passphrase sinh sẵn để khôi phục không hỏi passphrase.
 - `index.html`, `ui.css`, `icons.mjs`, `*.svg`, `install.webmanifest`: shell và tài nguyên tĩnh; `icons.mjs` là bộ Lucide nhúng sẵn.
 - `freecord.wasm`: artifact build từ `contracts/`, không sửa tay.
 
@@ -23,7 +23,7 @@ Chứa ứng dụng web loopback: chiếu trạng thái từ snapshot contract, 
 - UI tiếng Anh, không inline script, không tài nguyên ngoài (CSP của `server.mjs`); route tĩnh cố định `/[A-Za-z0-9_-]+\.(mjs|css|html|svg|webp|webmanifest)`.
 - Liên kết mời local là `location.origin + '/?invitation=' + encodeURIComponent(code)`; trong website container (`location.pathname` khớp `/v1/contract/web/<key>/`) là `https://freenet.org/open#<key>/?invitation=...` để `/open` giữ link local-only. `readInviteUrl` đọc `?invitation=` (và `#invite=` cũ), chỉ xóa đúng tham số `invitation` khỏi URL (giữ `__sandbox=1`), kiểm tra `FC2.`/độ dài rồi mở hộp thoại Join điền sẵn mã.
 - Mỗi lần `accept` phải sinh `seed`/khóa thành viên mới phía người nhận; mã mời chỉ chứa voucher chứ không chứa khóa riêng của thành viên (tránh lỗi chia sẻ danh tính kiểu River #1308).
-- Trong website container (`native`), khóa riêng được mã hóa và lưu trong contract Freenet riêng; fragment `#vault=k.<token>` chỉ giữ khóa vault ngẫu nhiên nên reload tự khôi phục rooms, không hỏi passphrase lúc tạo/join/reload. Fragment cũ (JSON danh tính hoặc salt vault passphrase) vẫn được đọc; JSON cũ tự di chuyển sang contract vault. Khi vault danh tính được tạo tự động (tạo/tham gia/claim/khôi phục/di chuyển fragment cũ), backup mã hóa được tạo tự động với passphrase ngẫu nhiên và hiện trong hộp thoại có thể tải hoặc sao chép cả passphrase lẫn nội dung backup; menu **Save encrypted identity file** tạo backup mới tương tự. Vẫn giữ nhập vault mã hóa bằng passphrase để chuyển máy.
+- Trong website container (`native`), khóa riêng được mã hóa và lưu trong contract Freenet riêng; fragment `#vault=k.<token>` chỉ giữ khóa vault ngẫu nhiên nên reload tự khôi phục rooms, không hỏi passphrase lúc tạo/join/reload. Fragment cũ (JSON danh tính hoặc salt vault passphrase) vẫn được đọc; JSON cũ tự di chuyển sang contract vault. Khi vault danh tính được tạo tự động (tạo/tham gia/claim/khôi phục/di chuyển fragment cũ), backup được tạo tự động với passphrase ngẫu nhiên và hiện trong hộp thoại có thể tải hoặc sao chép cả passphrase lẫn nội dung backup; menu **Save encrypted identity file** tạo backup mới tương tự. Khôi phục chỉ cần chọn file backup, không hỏi passphrase. Link vault passphrase cũ chỉ báo cần khôi phục từ file backup, không mở hộp thoại hỏi passphrase.
 - Mọi chỗ render nội dung người dùng phải qua `esc`/`rich` của `view.mjs`.
 - Tuân thủ Apple HIG khi thêm/sửa màn hình; icon mới giữ Lucide cho tới khi có yêu cầu chuyển Phosphor.
 

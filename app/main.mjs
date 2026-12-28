@@ -162,8 +162,8 @@ async function showBackup() {
   const data = await seal(native.users, pass);
   dialog(
     'Encrypted identity backup',
-    `<p><b>Backup created automatically.</b> Keep both the passphrase and the backup file. A lost passphrase cannot be reset.</p>` +
-      `<label>Passphrase<input name="pass" value="${esc(pass)}" readonly></label>` +
+    `<p><b>Backup created automatically.</b> It contains its own recovery passphrase, so restoring it never asks for one. Keep the backup file secret like a key.</p>` +
+      `<label>Recovery passphrase (auto-generated)<input name="pass" value="${esc(pass)}" readonly></label>` +
       `<label>Encrypted backup<textarea name="backup" rows="5" readonly>${esc(data)}</textarea></label>` +
       action('copy-key', 'Copy passphrase', 'Copy', pass) +
       action('copy-key', 'Copy backup', 'Copy', data),
@@ -254,7 +254,7 @@ function welcome(msg = '') {
   $('#side').innerHTML = '';
   $('#people').innerHTML = '';
   $('#top').innerHTML = '';
-  chat.innerHTML = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory','Find by key','Compass')+action('claim','Check application','KeyRound')+(native&&!native.vaultCtx&&(native.vaultSalt||native.vaultToken)?action('unlock','Unlock identity','KeyRound'):'')+(native?action('restore','Open identity file','KeyRound'):'')+action('reload', 'Retry', 'RefreshCw')}</div>${rooms.map((r) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`;
+  chat.innerHTML = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory','Find by key','Compass')+action('claim','Check application','KeyRound')+(native&&!native.vaultCtx&&native.vaultToken?action('unlock','Unlock identity','KeyRound'):'')+(native?action('restore','Open identity file','KeyRound'):'')+action('reload', 'Retry', 'RefreshCw')}</div>${rooms.map((r) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`;
 }
 async function refresh(force = false) {
   if (!room) return;
@@ -985,13 +985,11 @@ async function handle(op, id = '', el = null) {
   if (op === 'close') return;
   if(op==='unlock'&&native){
     if(native.vaultToken&&!native.vaultSalt)return native.openAutoVault(native.vaultToken).then(()=>boot())
-    return dialog('Unlock identity',input('Identity passphrase','pass','',200,'password')+'<small>Your private keys are encrypted in a Freenet contract. The passphrase never leaves this browser.</small>',async v=>{
-    await native.openVault(v.pass,native.vaultSalt);await boot()
-  },'Unlock')
+    return dialog('Identity needs restore','<p>This link uses an older vault format that cannot be opened automatically. Use <b>Open identity file</b> with your backup file.</p>')
   }
   if(op==='backup'&&native)return showBackup()
- if(op==='restore'&&native)return dialog('Open identity file','<input required name="vault" type="file">'+input('Passphrase','pass','',200,'password'),async v=>{
-   const out=await restore(await v.vault.text(),v.pass)
+ if(op==='restore'&&native)return dialog('Open identity file','<input required name="vault" type="file">',async v=>{
+   const out=await restore(await v.vault.text())
    const entries=Object.entries(out)
    if(!entries.length||!entries.every(([k,u])=>/^[A-Za-z0-9_-]{43}$/.test(k)&&typeof u.seed==='string'))throw Error('Invalid identity file')
    if(native&&!native.vaultCtx&&native.vaultToken)await native.openAutoVault(native.vaultToken)
@@ -1723,6 +1721,7 @@ if(native&&!native.vaultCtx){
   try{
     if(native.vaultToken)await native.openAutoVault(native.vaultToken)
     else if(Object.keys(native.users).length){await native.createAutoVault();migratedVault=true}
+    else if(native.vaultSalt)vaultError='This link uses an older vault format. Open your identity backup file instead.'
   }catch(e){vaultError=e.message}
 }
 pendingInvite = readInviteUrl();
@@ -1737,7 +1736,7 @@ if (m) {
   await follow();
 }
 if (pendingInvite) handle('join').catch(error);
-else if(!vaultError&&native&&(native.vaultSalt||native.vaultToken)&&!native.vaultCtx&&!m&&!modal.open)handle('unlock').catch(error);
+else if(!vaultError&&native&&native.vaultToken&&!native.vaultCtx&&!m&&!modal.open)handle('unlock').catch(error);
 function heartbeat(){
  if(m&&pref.presence&&!document.hidden&&m.statuses.get(m.self)?.status!=='Invisible')api('presence',{status:'Online'}).catch(error)
 }

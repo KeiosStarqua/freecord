@@ -13,11 +13,13 @@ export async function seal(profiles,pass){
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
  const key=await derive(pass,salt)
  const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encode(JSON.stringify(profiles)))
- return JSON.stringify({v:2,salt:b64(salt),iv:b64(iv),ct:b64(ciphertext)})
+ return JSON.stringify({v:3,pass,salt:b64(salt),iv:b64(iv),ct:b64(ciphertext)})
 }
 export async function restore(text,pass){
  const d=JSON.parse(text)
- if(d.v!==2)throw Error('Expected a Freecord 2 vault')
+ if(d.v===3)pass=d.pass
+ else if(d.v!==2)throw Error('Expected a Freecord vault')
+ if(typeof pass!=='string')throw Error('This older backup requires a passphrase.')
  const key=await derive(pass,from(d.salt))
  const a=await crypto.subtle.decrypt({name:'AES-GCM',iv:from(d.iv)},key,from(d.ct))
  return JSON.parse(new TextDecoder().decode(a))
