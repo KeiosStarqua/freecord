@@ -1,4 +1,5 @@
 import {Transport,enc,dec} from './transport.mjs'
+import {Registry,compat} from './resolver.mjs'
 import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,row} from '@freecord/crypto'
 import {defaults,pack,unpack,validId,canPost} from '@freecord/web/model'
 export const check=(ok,why='Invalid request')=>{if(!ok)throw Error(why)}
@@ -35,14 +36,17 @@ function cleanSpace(x){
  return x
 }
 export class Native {
- constructor({wasm,url,store,legacy=[]}){
+ constructor({wasm,url,store,legacy=[],registry=null,opts=null}){
+   this.registry=registry?Registry(registry):null
+   const hashes=this.registry?this.registry.legacy.map(x=>x.hash):legacy
    this.storage=store;this.users=store.load()||{};this.listeners=new Set();this.cache=new Map();this.changes=new Map();this.tail=Promise.resolve()
    this.net=new Transport(url,wasm,id=>{
      if(id)this.cache.delete(id);else this.cache.clear()
      this.changes.set(id,(this.changes.get(id)||0)+1)
      for(const cb of this.listeners)cb(id)
-   },legacy)
+   },hashes,opts)
  }
+ compat(){return this.registry?compat(this.registry):{status:'ok'}}
  changed(fn){this.listeners.add(fn);return ()=>this.listeners.delete(fn)}
  close(){this.net.close()}
  call(op,p={}){
