@@ -242,6 +242,7 @@ export function FreecordApp() {
               </aside>
             ) : null}
           </div>
+          {c.friendsView ? null : (
           <div id="composer">
             <div id="context" dangerouslySetInnerHTML={{ __html: c.contextHtml }} />
             <div id="write">
@@ -292,6 +293,7 @@ export function FreecordApp() {
               </button>
             </div>
           </div>
+          )}
         </main>
         <aside id="people" dangerouslySetInnerHTML={{ __html: c.peopleHtml }} />
         </div>

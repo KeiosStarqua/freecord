@@ -3,7 +3,7 @@ import { I } from '../icons.ts'
 import { build, pack, canPost, attachment } from '../model.ts'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
 import {
-  esc, btn, action, secretField, secretWords, cIcon, time, day, emoji, color, face, avatar, nick, role, hue, empty, rich, media, poll,
+  esc, btn, action, secretField, secretWords, cIcon, time, day, emoji, color, face, avatarIndex, avatar, nick, role, hue, empty, rich, media, poll,
   fieldInput, fieldArea, fieldCheck, fieldSelect, iconList,
 } from '../view.ts'
 import { Voice } from '../voice.ts'
@@ -77,6 +77,9 @@ export class FreecordController {
   scroll = true
   online = false
   search = ''
+  friendTab: 'online' | 'all' | 'pending' | 'add' = 'online'
+  friendSearch = ''
+  dmQuery = ''
   pendingInvite = ''
   lastSnapshot = 0
   local: LocalState = { blocked: [], saved: [], mute: [], read: {} }
@@ -116,6 +119,7 @@ export class FreecordController {
   migratedPhrase = ''
   nextModalId = 0
   onClick!: (e: MouseEvent) => void
+  onInput!: (e: Event) => void
   onKeyUp!: (e: KeyboardEvent) => void
   onBlur!: () => void
   onKeyDown!: (e: KeyboardEvent) => void
@@ -626,6 +630,183 @@ export class FreecordController {
   }
 
   // ---- HTML fragments (all user content escaped via esc/rich) -----------
+  isOnline(k: string): boolean {
+    return this.m.presence.some(
+      (x: any) => x.who === k && x.status === 'Online' && Math.abs(Date.now() - Date.parse(x.at)) < 95000,
+    )
+  }
+  relation(k: string): { sent: boolean; received: boolean; friends: boolean } {
+    const f = this.m.friends.get(k) || {}
+    return { sent: !!f.sent, received: !!f.received, friends: !!(f.sent && f.received) }
+  }
+  get friendsView(): boolean {
+    return this.mode === 'friends' && !!this.m
+  }
+  avatarBadge(k: string, size = 32, edge = 'border-side'): string {
+    return `<span class="relative flex-none" style="width:${size}px;height:${size}px"><span class="block h-full w-full overflow-hidden rounded-full">${face(avatarIndex(this.m, k))}</span>${this.isOnline(k) ? `<span class="absolute bottom-0 right-0 h-10 w-10 rounded-full border-2 ${edge} bg-green" aria-label="Online"></span>` : ''}</span>`
+  }
+  pendingCount(): number {
+    return this.m.members.filter((x: any) => {
+      if (x.verifying_key === this.m.self || this.local.blocked.includes(x.verifying_key)) return false
+      const r = this.relation(x.verifying_key)
+      return r.received && !r.sent
+    }).length
+  }
+  dmListHtml(): string {
+    const m = this.m
+    const q = this.dmQuery.trim().toLowerCase()
+    const lastAt = new Map<string, number>()
+    for (const p of m.dms) lastAt.set(p.channel.slice(1), Math.max(lastAt.get(p.channel.slice(1)) || 0, Date.parse(p.timestamp) || 0))
+    const list = m.members
+      .filter((x: any) => x.verifying_key !== m.self && !this.local.blocked.includes(x.verifying_key))
+      .filter(
+        (x: any) =>
+          !q ||
+          nick(m, x.verifying_key).toLowerCase().includes(q) ||
+          String(x.member_id || '').toLowerCase().includes(q) ||
+          x.verifying_key.toLowerCase().includes(q),
+      )
+      .sort(
+        (a: any, b: any) =>
+          (lastAt.get(b.verifying_key) || 0) - (lastAt.get(a.verifying_key) || 0) ||
+          nick(m, a.verifying_key).localeCompare(nick(m, b.verifying_key)),
+      )
+    if (!list.length)
+      return `<p class="px-10 py-14 text-md text-sub">${q ? 'No matches.' : 'No members to message yet.'}</p>`
+    return list
+      .map((x: any) => {
+        const k = x.verifying_key
+        const n = this.unread('@' + k)
+        const active = this.mode === 'dm' && this.dest === '@' + k
+        return `<button class="flex w-full items-center gap-10 rounded-3xl px-10 py-7 text-left ${active ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'}" data-act="dm" data-id="${esc(k)}">${this.avatarBadge(k, 32)}<span class="min-w-0 flex-1 truncate text-lg font-medium">${esc(nick(m, k))}</span>${n ? `<b class="rounded-full bg-purple px-6 text-xs font-semibold text-white">${n}</b>` : ''}</button>`
+      })
+      .join('')
+  }
+  dmSidebarHtml(): string {
+    const pending = this.pendingCount()
+    return `<div class="flex flex-col gap-8">
+ <input id="dm-search" type="search" autocomplete="off" aria-label="Find or start a conversation" placeholder="Find or start a conversation" value="${esc(this.dmQuery)}" class="w-full rounded-2xl border border-border bg-rail px-12 py-9 text-md text-text">
+ <button data-act="friends" class="flex w-full items-center gap-10 rounded-3xl px-10 py-7 text-left text-lg font-medium ${this.mode === 'friends' ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'}">${I('Users', 18)}<span class="flex-1">Friends</span>${pending ? `<b class="min-w-18 rounded-full bg-red px-6 text-center text-xs font-bold text-white">${pending}</b>` : ''}</button>
+ <div class="mt-8 flex items-center justify-between pl-10 pr-2">
+  <span class="text-xs font-bold uppercase tracking-caps text-sub">Direct Messages</span>
+  ${btn('new-dm', 'Plus', 'Start a conversation', '', '', 16)}
+ </div>
+ <div id="dm-list-items" class="flex flex-col gap-2">${this.dmListHtml()}</div>
+</div>`
+  }
+  friendRow(k: string, actions = ''): string {
+    const m = this.m
+    const bio = m.statuses.get(k)
+    return `<div class="flex items-center gap-12 rounded-4xl border border-border bg-surface px-12 py-10">
+ ${this.avatarBadge(k, 36, 'border-surface')}
+ <div class="min-w-0 flex-1"><strong class="block truncate text-base font-semibold" style="color:${hue(m, k)}">${esc(nick(m, k))}</strong><small class="block truncate">${esc(bio?.bio || bio?.status || m.byKey.get(k)?.member_id || '')}</small></div>
+ <div class="flex flex-none items-center gap-6">${actions}</div>
+</div>`
+  }
+  friendsBodyHtml(): string {
+    const m = this.m
+    const q = this.friendSearch.trim().toLowerCase()
+    const match = (k: string) =>
+      !q ||
+      nick(m, k).toLowerCase().includes(q) ||
+      String(m.byKey.get(k)?.member_id || '').toLowerCase().includes(q) ||
+      k.toLowerCase().includes(q)
+    const members = m.members.filter((x: any) => x.verifying_key !== m.self && !this.local.blocked.includes(x.verifying_key) && match(x.verifying_key))
+    const secondary = 'flex items-center gap-6 rounded-xl border border-border px-12 py-8 text-md font-medium text-sub hover:bg-field hover:text-text'
+    if (this.friendTab === 'online' || this.friendTab === 'all') {
+      const list = members.filter((x: any) => {
+        const r = this.relation(x.verifying_key)
+        return r.friends && (this.friendTab === 'all' || this.isOnline(x.verifying_key))
+      })
+      if (!list.length)
+        return this.friendTab === 'online'
+          ? empty('Users', q ? 'No online friends match' : 'No one is online', q ? 'Try another name.' : 'When a friend is online, they will show up here.')
+          : empty('Users', q ? 'No friends match' : 'No friends yet', q ? 'Try another name.' : 'Send a friend request from the Add Friend tab.')
+      return list.map((x: any) => this.friendRow(x.verifying_key, action('dm', 'Message', 'MessageCircle', x.verifying_key, 'primary'))).join('')
+    }
+    if (this.friendTab === 'pending') {
+      const incoming = members.filter((x: any) => {
+        const r = this.relation(x.verifying_key)
+        return r.received && !r.sent
+      })
+      const outgoing = members.filter((x: any) => {
+        const r = this.relation(x.verifying_key)
+        return r.sent && !r.received
+      })
+      if (!incoming.length && !outgoing.length)
+        return empty('UserPlus', q ? 'No pending requests match' : 'No pending requests', 'Friend requests you receive or send show up here.')
+      return (
+        (incoming.length ? `<div class="cap">Incoming · ${incoming.length}</div>` : '') +
+        incoming.map((x: any) => this.friendRow(x.verifying_key, action('friend', 'Accept', 'Check', x.verifying_key, 'primary'))).join('') +
+        (outgoing.length ? `<div class="cap">Outgoing · ${outgoing.length}</div>` : '') +
+        outgoing.map((x: any) => this.friendRow(x.verifying_key, action('friend', 'Cancel request', 'X', x.verifying_key, secondary))).join('')
+      )
+    }
+    const candidates = members.filter((x: any) => {
+      const r = this.relation(x.verifying_key)
+      return !r.friends
+    })
+    if (!candidates.length)
+      return `<div class="empty">${I('UserRoundPlus', 32)}<h3>${q ? 'No members match' : 'Everyone is already a friend'}</h3><p>${q ? 'Try another name.' : 'Invite more people to this community to add them here.'}</p></div>` + (q ? '' : action('invite', 'Invite people', 'UserRoundPlus', '', 'primary'))
+    return (
+      '<p class="text-md text-sub">Friends are members of this community. Send a request, then message them directly once accepted.</p>' +
+      candidates
+        .map((x: any) => {
+          const r = this.relation(x.verifying_key)
+          const act = r.received
+            ? action('friend', 'Accept', 'Check', x.verifying_key, 'primary')
+            : r.sent
+              ? `<span class="${secondary} opacity-disabled">Request sent</span>`
+              : action('friend', 'Send request', 'UserPlus', x.verifying_key, 'primary')
+          return this.friendRow(x.verifying_key, act)
+        })
+        .join('')
+    )
+  }
+  friendsTopHtml(): string {
+    const pending = this.pendingCount()
+    const tab = (id: string, label: string, extra = '') =>
+      `<button data-act="friend-tab" data-id="${id}" class="flex items-center gap-6 rounded-2xl px-12 py-6 text-lg font-medium ${this.friendTab === id ? 'bg-field text-text' : 'text-sub hover:bg-surface hover:text-text'}">${label}${extra}</button>`
+    return `${btn('mobile', 'Menu', 'Channels', '', 'mobile')}<div class="title">${I('Users', 23)}<h2>Friends</h2></div><div class="ml-14 flex min-w-0 flex-1 items-center gap-6 overflow-x-auto">${tab('online', 'Online')}${tab('all', 'All')}${tab('pending', 'Pending', pending ? `<b class="rounded-full bg-red px-6 text-xs font-bold text-white">${pending}</b>` : '')}<button data-act="friend-tab" data-id="add" class="flex flex-none items-center gap-6 rounded-2xl bg-purple px-12 py-6 text-lg font-medium text-white hover:bg-purple">Add Friend</button></div><div class="toolbar">${btn('people', 'Users', 'Active Now', '', 'members-btn')}</div>`
+  }
+  friendsChatHtml(): string {
+    return `<div class="flex min-h-full flex-col px-20 py-14">
+ <input id="friend-search" type="search" autocomplete="off" aria-label="Search friends" placeholder="Search" value="${esc(this.friendSearch)}" class="w-full rounded-2xl border border-border bg-rail px-12 py-9 text-md text-text">
+ <div id="friends-body" class="mt-14 flex flex-col gap-8">${this.friendsBodyHtml()}</div>
+</div>`
+  }
+  activeNowHtml(): string {
+    const m = this.m
+    const live = [...m.sessions.values()].filter((s: any) => Math.abs(Date.now() - s.at) < 90000)
+    const byChannel = new Map<string, string[]>()
+    for (const s of live) {
+      const list = byChannel.get(s.c) || []
+      if (!list.includes(s.key)) list.push(s.key)
+      byChannel.set(s.c, list)
+    }
+    const calls = [...byChannel.entries()]
+      .map(([cid, keys]) => {
+        const c = m.space.channels.find((x: any) => x.id === cid)
+        if (!c) return ''
+        return `<div class="rounded-4xl border border-border bg-surface p-12">
+ <div class="flex items-center gap-8 text-md font-semibold text-text">${I(cIcon(c.type), 16)}<span class="truncate">${esc(c.name)}</span></div>
+ <small class="mt-4 block text-xs text-green">● Voice · ${keys.length} active</small>
+ <div class="mt-8 flex flex-col gap-6">${keys.map((k) => `<div class="flex items-center gap-8">${this.avatarBadge(k, 24, 'border-surface')}<span class="truncate text-md text-body">${esc(nick(m, k))}</span></div>`).join('')}</div>
+</div>`
+      })
+      .join('')
+    const online = m.members.filter(
+      (x: any) =>
+        x.verifying_key !== m.self &&
+        !this.local.blocked.includes(x.verifying_key) &&
+        this.isOnline(x.verifying_key) &&
+        !live.some((s: any) => s.key === x.verifying_key),
+    )
+    const roster = online.length
+      ? `<div class="cap">Online · ${online.length}</div>` + online.map((x: any) => this.member(x.verifying_key)).join('')
+      : ''
+    return `<header><h3>Active Now</h3></header><div class="roster flex flex-col gap-8">${calls}${roster}${!calls && !roster ? empty('Activity', 'Quiet for now', 'Online friends and active voice calls show up here.') : ''}</div>`
+  }
   item(c: any): string {
     const n = this.unread(c.id)
     const live = [...this.m.sessions.values()].filter(
@@ -643,11 +824,10 @@ export class FreecordController {
   nav(): void {
     const m = this.m
     const c = this.current()
-    const dm = this.mode === 'dm' || this.isDM()
+    const dm = this.mode === 'dm' || this.mode === 'friends' || this.isDM()
     const group: string[] = [...new Set<string>(m.space.channels.map((x: any) => x.group as string))]
     const r = this.rooms.find((x: any) => x.owner_key === this.room)
     const name = m.space.name || r?.name || 'Community'
-    const others = m.members.filter((x: any) => x.verifying_key !== m.self)
     this.railHtml = `<button data-act="dm-list" title="Direct messages" aria-label="Direct messages" class="brand"><img src="/logo.svg" width="42"></button><hr>${this.rooms.map((r, i) => `<button class="server ${this.room === r.owner_key ? 'chosen' : ''}" style="--h:${[265, 160, 24, 212, 339][i % 5]}" title="${esc(r.name)}" aria-label="${esc(r.name)}" data-id="${r.owner_key}" data-act="room">${I(({ 'Orbit Studio': 'Orbit', 'Dev Garden': 'Leaf', 'Night Shift': 'Moon' } as Record<string, string>)[r.name] || ['Orbit', 'Leaf', 'Moon', 'Code2', 'Rocket'][i % 5], 24)}</button>`).join('')}${btn('add-room', 'Plus', 'Add a community', '', 'server add', 23)}<div class="spacer"></div>${btn('about', 'Network', 'Peer details', '', 'peer', 21)}`
     this.sideHtml = `<div class="brandline"><b>Freecord</b>${btn('inbox', 'Inbox', 'Inbox') + btn('prefs', 'Settings', 'Preferences')}</div>
  <div class="navscroll"><button class="hero" data-act="manage"><span>${esc(name)} ${I('ChevronDown', 18)}</span></button>
@@ -655,7 +835,7 @@ export class FreecordController {
  <div class="shorts">${action('invite', 'Invite people', 'UserRoundPlus') + action('dm-list', dm ? 'Channels' : 'Direct messages', dm ? 'Hash' : 'MessageCircle') + action('events', 'Events', 'CalendarDays')}</div>
  ${
    dm
-     ? `<div class="cap">Direct messages</div>${action('friends', 'Friends & requests', 'Users', '', 'wide') + action('group', 'New private group', 'UserPlus', '', 'wide')}${others.map((x: any) => `<button class="wide ${this.dest === '@' + x.verifying_key ? 'active' : ''}" data-act="dm" data-id="${x.verifying_key}">${I('AtSign', 16)}${esc(nick(m, x.verifying_key))} ${this.unread('@' + x.verifying_key) || ''}</button>`).join('')}`
+     ? this.dmSidebarHtml()
      : group
          .map(
            (g: any) =>
@@ -673,23 +853,28 @@ export class FreecordController {
  </div>
  <button class="status" data-act="about">${I('Network', 15)}<span id="status">${this.statusText || (this.online ? 'Freenet · ' + esc(this.session?.mode ?? '') : 'Disconnected')}</span>${I(m.config.privacy_mode === 'Private' ? 'Lock' : 'Globe', 13)}</button>
  <div class="me">${avatar(m, m.self, 35)}<button class="name" data-act="profile"><strong>${esc(nick(m, m.self))}</strong><small>${esc(m.statuses.get(m.self)?.status || 'My profile')}</small></button>${btn('profile', 'SlidersHorizontal', 'Edit profile')}</div>`
-    this.topHtml = `${btn('mobile', 'Menu', 'Channels', '', 'mobile')}<div class="title">${I(cIcon(c.type), 23)}<h2>${esc(c.name)}</h2></div><span class="topic">${esc(c.topic)}</span><div class="toolbar">
+    if (this.friendsView) {
+      this.topHtml = this.friendsTopHtml()
+      this.peopleHtml = this.activeNowHtml()
+    } else {
+      this.topHtml = `${btn('mobile', 'Menu', 'Channels', '', 'mobile')}<div class="title">${I(cIcon(c.type), 23)}<h2>${esc(c.name)}</h2></div><span class="topic">${esc(c.topic)}</span><div class="toolbar">
  ${btn('mute', this.local.mute.includes(this.dest) ? 'BellOff' : 'Bell', 'Channel notifications') + btn('pins', 'Pin', 'Pinned messages') + btn('saved', 'Bookmark', 'Saved messages') + btn('people', 'Users', 'Members', '', 'members-btn')}
  <button class="search" data-act="search">${I('Search', 16)}<span>Search</span><kbd>⌘ K</kbd></button>${btn('manage', 'Ellipsis', 'Community menu')}</div>`
-    const nonowners = m.members.filter((x: any) => x.verifying_key !== m.owner)
-    const sections: [string, any[]][] = [
-      ['Owner', m.members.filter((x: any) => x.verifying_key === m.owner)],
-      ...m.space.roles.map((r: any) => [r.name, nonowners.filter((x: any) => role(m, x.verifying_key) === r)]),
-      ['Members', nonowners.filter((x: any) => !role(m, x.verifying_key))],
-    ]
-    this.peopleHtml = `<header><h3>Members <span>${m.members.length}</span></h3>${btn('invite', 'UserPlus', 'Create invite')}</header><div class="roster">${sections
-      .filter(([, xs]) => xs.length)
-      .map(
-        ([n, xs]) =>
-          `<div class="cap">${esc(n)} · ${xs.length}</div>${xs.map((x: any) => this.member(x.verifying_key)).join('')}`,
-      )
-      .join('')}</div>`
-    this.pageTitle = c.name + ' · ' + name + ' · Freecord'
+      const nonowners = m.members.filter((x: any) => x.verifying_key !== m.owner)
+      const sections: [string, any[]][] = [
+        ['Owner', m.members.filter((x: any) => x.verifying_key === m.owner)],
+        ...m.space.roles.map((r: any) => [r.name, nonowners.filter((x: any) => role(m, x.verifying_key) === r)]),
+        ['Members', nonowners.filter((x: any) => !role(m, x.verifying_key))],
+      ]
+      this.peopleHtml = `<header><h3>Members <span>${m.members.length}</span></h3>${btn('invite', 'UserPlus', 'Create invite')}</header><div class="roster">${sections
+        .filter(([, xs]) => xs.length)
+        .map(
+          ([n, xs]) =>
+            `<div class="cap">${esc(n)} · ${xs.length}</div>${xs.map((x: any) => this.member(x.verifying_key)).join('')}`,
+        )
+        .join('')}</div>`
+    }
+    this.pageTitle = (this.friendsView ? 'Friends' : c.name) + ' · ' + name + ' · Freecord'
   }
   bubble(p: any): string {
     const m = this.m
@@ -715,6 +900,7 @@ export class FreecordController {
  <div class="tools">${!p.dm ? btn('react-picker', 'SmilePlus', 'React', p.id) + btn('reply', 'Reply', 'Reply', p.id) + btn('thread', 'MessagesSquare', 'Thread', p.id) : ''}${btn('post-menu', 'Ellipsis', 'Message actions', p.id)}</div></article>`
   }
   composeChatHtml(): string {
+    if (this.friendsView) return this.friendsChatHtml()
     const m = this.m
     const c = this.current()
     const call = ['voice', 'stage'].includes(c.type)
@@ -748,6 +934,11 @@ export class FreecordController {
     )
   }
   composerState(): void {
+    if (this.friendsView) {
+      this.contextHtml = ''
+      this.draftDisabled = true
+      return
+    }
     const c = this.current()
     const outdated = this.compat().blockSend
     const locked = !this.isDM() && !canPost(this.m.space, c, this.m.self, this.m.owner)
@@ -1583,7 +1774,7 @@ export class FreecordController {
       return this.selectDest('@' + id)
     }
     if (op === 'dm-list') {
-      if (this.mode === 'dm' || this.isDM()) return this.selectDest('general')
+      if (this.mode === 'dm' || this.mode === 'friends' || this.isDM()) return this.selectDest('general')
       this.mode = 'dm'
       this.update()
       this.showSide = true
@@ -1879,28 +2070,38 @@ export class FreecordController {
     }
     if (op === 'friend')
       return this.write('dm', { target: id, text: pack({ k: 'friend', add: !m.friends.get(id)?.sent }) })
-    if (op === 'friends')
-      return this.dialog(
-        'Friends & requests',
-        m.members
-          .filter((x: any) => x.verifying_key !== m.self)
-          .map((x: any) => {
-            const f = m.friends.get(x.verifying_key)
-            return (
-              this.member(x.verifying_key) +
-              '<small>' +
-              (f?.sent && f.received
-                ? 'Friends'
-                : f?.received
-                  ? 'Received request'
-                  : f?.sent
-                    ? 'Request sent'
-                    : 'Community member') +
-              '</small>'
-            )
-          })
-          .join('') || '<p>Invite a friend first.</p>',
+    if (op === 'friends') {
+      this.edit = ''
+      this.reply = ''
+      this.file = null
+      this.thread = ''
+      this.drawer = ''
+      this.search = ''
+      this.mode = 'friends'
+      this.showSide = false
+      this.showPeople = false
+      this.update()
+      return
+    }
+    if (op === 'friend-tab') {
+      if (['online', 'all', 'pending', 'add'].includes(id)) this.friendTab = id as any
+      this.update()
+      return
+    }
+    if (op === 'new-dm') {
+      const candidates = m.members.filter(
+        (x: any) => x.verifying_key !== m.self && !this.local.blocked.includes(x.verifying_key),
       )
+      return this.dialog(
+        'Start a conversation',
+        (candidates.length
+          ? iconList(candidates.map((x: any) => ['dm', nick(m, x.verifying_key), 'MessageCircle', x.verifying_key]))
+          : '<p>Invite a member first.</p>') +
+          '<div class="mt-10 border-t border-border pt-10">' +
+          action('group', 'New private group', 'UserPlus') +
+          '</div>',
+      )
+    }
     if (op === 'share-room')
       return this.dialog(
         'Send invitation',
@@ -2195,6 +2396,19 @@ export class FreecordController {
       e.preventDefault()
       this.handle(el.dataset.act ?? '', el.dataset.id, el).catch((err: any) => this.error(err))
     }
+    this.onInput = (e: Event) => {
+      const el = e.target as HTMLInputElement | null
+      if (!this.m || !el?.id) return
+      if (el.id === 'dm-search') {
+        this.dmQuery = el.value
+        const list = document.querySelector('#dm-list-items')
+        if (list) list.innerHTML = this.dmListHtml()
+      } else if (el.id === 'friend-search') {
+        this.friendSearch = el.value
+        const body = document.querySelector('#friends-body')
+        if (body) body.innerHTML = this.friendsBodyHtml()
+      }
+    }
     this.onKeyUp = (e: KeyboardEvent) => this.keyup(e)
     this.onBlur = () => this.blur()
     this.onKeyDown = (e: KeyboardEvent) => this.keydown(e)
@@ -2205,6 +2419,7 @@ export class FreecordController {
       this.follow().catch((err: any) => this.error(err))
     }
     document.addEventListener('click', this.onClick)
+    document.addEventListener('input', this.onInput)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('blur', this.onBlur)
     document.addEventListener('keydown', this.onKeyDown)
