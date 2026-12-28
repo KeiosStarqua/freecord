@@ -155,6 +155,30 @@ function dialog(title, html, callback, submit = 'Save') {
   if (!modal.open) modal.showModal();
 }
 const close = () => modal.close();
+async function showBackup() {
+  if (!native) return;
+  const pass = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))
+    .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  const data = await seal(native.users, pass);
+  dialog(
+    'Encrypted identity backup',
+    `<p><b>Backup created automatically.</b> Keep both the passphrase and the backup file. A lost passphrase cannot be reset.</p>` +
+      `<label>Passphrase<input name="pass" value="${esc(pass)}" readonly></label>` +
+      `<label>Encrypted backup<textarea name="backup" rows="5" readonly>${esc(data)}</textarea></label>` +
+      action('copy-key', 'Copy passphrase', 'Copy', pass) +
+      action('copy-key', 'Copy backup', 'Copy', data),
+    async () => {
+      const a = document.createElement('a');
+      a.download = 'freecord-vault.json';
+      a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+    },
+    'Download',
+  );
+}
 const input = (label, name, value = '', max = 48, type = 'text', required = true) =>
   `<label>${esc(label)}<input type="${type}" name="${name}" value="${esc(value)}" maxlength="${max}" ${required ? 'required' : ''}></label>`;
 const area = (label, name, value = '', max = 1000, required = true) =>
@@ -957,7 +981,7 @@ async function handle(op, id = '', el = null) {
     ].includes(op)
   )
     return;
-  if (modal.open && !['reveal'].includes(op)) close();
+  if (modal.open && !['reveal', 'copy-key'].includes(op)) close();
   if (op === 'close') return;
   if(op==='unlock'&&native){
     if(native.vaultToken&&!native.vaultSalt)return native.openAutoVault(native.vaultToken).then(()=>boot())
@@ -965,12 +989,7 @@ async function handle(op, id = '', el = null) {
     await native.openVault(v.pass,native.vaultSalt);await boot()
   },'Unlock')
   }
-  if(op==='backup'&&native)return dialog('Encrypted identity backup',input('Passphrase · 12 characters or longer','pass','',200,'password')+'<small>Save this file before leaving the sandbox. It contains every current identity and key. A lost passphrase cannot be reset.</small>',async v=>{
- const data=await seal(native.users,v.pass)
- const a=document.createElement('a')
- a.download='freecord-vault.json';a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.click()
- setTimeout(()=>URL.revokeObjectURL(a.href),20000)
- },'Download')
+  if(op==='backup'&&native)return showBackup()
  if(op==='restore'&&native)return dialog('Open identity file','<input required name="vault" type="file">'+input('Passphrase','pass','',200,'password'),async v=>{
    const out=await restore(await v.vault.text(),v.pass)
    const entries=Object.entries(out)
@@ -983,9 +1002,11 @@ async function handle(op, id = '', el = null) {
  },'Open')
  if(op==='claim')return dialog('Check application',area('Private receipt','receipt','',2048),async v=>{
    const out=await api('claim',{receipt:v.receipt})
-   if(native&&!native.vaultCtx)await native.createAutoVault()
+   const created=native&&!native.vaultCtx
+   if(created)await native.createAutoVault()
    await boot(out.room)
-   if(native)notice('Identity encrypted in your contract vault.')
+   if(created)await showBackup()
+   else if(native)notice('Identity encrypted in your contract vault.')
  },'Check and join')
  if(op==='directory')return dialog('Find community',input('Community owner key','owner','',48),async v=>{
    const result=await api('lookup',{owner:v.owner})
@@ -1038,9 +1059,12 @@ async function handle(op, id = '', el = null) {
           public: !!v.public,
           progress: step,
         });
-        if(native&&!native.vaultCtx)await native.createAutoVault()
+        const created=native&&!native.vaultCtx
+        if(created)await native.createAutoVault()
         await boot(out.room);
-        if (out.warning) error(out.warning);if(native)notice(native.vaultCtx?'Identity encrypted in your contract vault.':'Save your identity before closing · Community menu → Save encrypted identity file')
+        if (out.warning) error(out.warning);
+        if(created)await showBackup()
+        else if(native)notice(native.vaultCtx?'Identity encrypted in your contract vault.':'Save your identity before closing · Community menu → Save encrypted identity file')
       },
       op === 'new' ? 'Create' : 'Join',
     );
