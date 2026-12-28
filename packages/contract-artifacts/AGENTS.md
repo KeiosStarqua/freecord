@@ -9,7 +9,8 @@ Nơi duy nhất giữ artifact WASM đã build (`dist/freecord.wasm`) và regist
 - `dist/freecord.wasm`: artifact build từ `contracts/freecord` qua `tools/scripts/contract.sh`; được commit, không sửa tay.
 - `contracts.json`: registry schema v2. `current`/`legacy[]` là hash blake3 của wasm; `protocol`/`minProtocol`/`schema` là trục phiên bản App/Protocol/Schema; `publisher` (khóa ed25519 base64url 43 ký tự) + `pointer` (upgrade pointer đã ký) cho client tự nhận biết lỗi thời.
 - `dist/freecord-registry.wasm`: artifact release registry build từ `contracts/registry` (cùng `contract.sh`); `contracts.json` `release.hash` là blake3 của nó, `sign-pointer.mjs` ghi giá trị này. Đóng băng: đổi byte = đổi địa chỉ registry.
-- `package.json`: export `./freecord.wasm` → `./dist/freecord.wasm`, `./freecord-registry.wasm` và `./contracts.json` → `./contracts.json`. KHÔNG có script `build` — build wasm là việc tường minh của người chạy (`pnpm run build:contract`), không nằm trong `turbo run build`.
+- `dist/freecord-vault-delegate.wasm`: artifact delegate vault-token build từ `contracts/vault-delegate` (cùng `contract.sh`), nhúng vào `packages/transport/src/browser.mjs`; không có trong `contracts.json`/`check:freeze`. Đổi byte = đổi delegate key = token đã lưu mất.
+- `package.json`: export `./freecord.wasm` → `./dist/freecord.wasm`, `./freecord-registry.wasm`, `./freecord-vault-delegate.wasm` và `./contracts.json` → `./contracts.json`. KHÔNG có script `build` — build wasm là việc tường minh của người chạy (`pnpm run build:contract`), không nằm trong `turbo run build`.
 
 ## Local Contracts
 

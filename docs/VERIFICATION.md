@@ -33,3 +33,5 @@ Executed on Linux x86-64 using Node 24.22.2, pnpm 12.30.1 (migrated from npm 11.
 ## Boundaries
 
 No public network posting or public deployment was performed. Tests do not establish cross-ISP connectivity, NAT traversal, real-device microphone/camera behavior, profile recovery from device loss, partition resilience, moderation of malicious clients, high-load performance or accessibility compliance. Pass on the isolated peer does not establish compatibility with the public network. No independent code or cryptography audit was conducted. Review COVERAGE.md before inviting real users.
+
+- `pnpm run test:container` (vault delegate): Passed — 2026-12-29, Chromium playwright-1260 + peer cô lập: URL website trống tự mở lại identity qua delegate; `pnpm test` xanh, `cargo test/clippy -p freecord-vault-delegate` xanh; hash `freecord.wasm`/`freecord-registry.wasm` không đổi

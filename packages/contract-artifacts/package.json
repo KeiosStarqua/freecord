@@ -10,6 +10,7 @@
   "exports": {
     "./freecord.wasm": "./dist/freecord.wasm",
     "./freecord-registry.wasm": "./dist/freecord-registry.wasm",
+    "./freecord-vault-delegate.wasm": "./dist/freecord-vault-delegate.wasm",
     "./contracts.json": "./contracts.json"
   }
 }

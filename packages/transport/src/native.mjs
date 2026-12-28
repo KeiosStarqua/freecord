@@ -1,6 +1,7 @@
 import {Transport,enc,dec} from './transport.mjs'
 import {Registry,compat} from './resolver.mjs'
 import {refreshRegistry} from './release.mjs'
+import {VaultDelegate} from './delegate.mjs'
 import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,row} from '@freecord/crypto'
 import {defaults,pack,unpack,validId,canPost,memberUid} from '@freecord/web/model'
 export const check=(ok,why='Invalid request')=>{if(!ok)throw Error(why)}
@@ -44,8 +45,8 @@ function cleanSpace(x){
  return x
 }
 export class Native {
- constructor({wasm,url,store,legacy=[],registry=null,releaseWasm=null,opts=null}){
-   this.url=url;this.releaseWasm=releaseWasm
+ constructor({wasm,url,store,legacy=[],registry=null,releaseWasm=null,delegateWasm=null,opts=null}){
+   this.url=url;this.releaseWasm=releaseWasm;this.delegateWasm=delegateWasm
    this.registry=registry?Registry(registry):null
    const hashes=this.registry?this.registry.legacy.map(x=>x.hash):legacy
    const loaded=store?.load?.()
@@ -61,6 +62,21 @@ export class Native {
      load:()=>this.reconcile,
      save:(cp)=>{this.reconcile=cp;this.saveStore()}
    }})
+ }
+ // Remember/recall the vault token in the node's delegate so a bare URL reopens
+ // the identity. Best-effort: a missing delegate or refusal never blocks the app.
+ delegate(){return this.delegateWasm?(this.vaultDelegate||=new VaultDelegate(this.net,this.delegateWasm)):null}
+ async recallVaultToken(){
+   const d=this.delegate();if(!d)return ''
+   try{return await d.recall()}catch{return ''}
+ }
+ async rememberVaultToken(token){
+   const d=this.delegate();if(!d)return false
+   try{await d.remember(token);return true}catch(e){console.error("vault-delegate remember failed: "+e.message);return false}
+ }
+ async forgetVaultToken(){
+   const d=this.delegate();if(!d)return false
+   try{await d.forget();return true}catch{return false}
  }
  compat(){return this.registry?compat(this.registry):{status:'ok'}}
  // Ask the release-registry contract for a newer signed pointer than the one
@@ -126,7 +142,7 @@ export class Native {
    check(/^[A-Za-z0-9_-]{43}$/.test(token),'Invalid identity vault key.')
    const ctx=await this.vaultContext(token,VAULT_SALT)
    const users=await this.loadVault(ctx)
-   this.vaultToken=token;this.vaultSalt=''
+   this.vaultToken=token;this.vaultSalt='';this.onVaultToken?.(token)
    return users
  }
  async createAutoVault(token=secret()){

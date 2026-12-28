@@ -1,4 +1,4 @@
-import {RelatedContractsT} from '@freenetorg/freenet-stdlib/client-request'
+import {RelatedContractsT,ClientRequestT,ClientRequestType} from '@freenetorg/freenet-stdlib/client-request'
 import * as F from '@freenetorg/freenet-stdlib'
 import {ContractCodeT} from '@freenetorg/freenet-stdlib/common'
 import {blake3} from '@noble/hashes/blake3.js'
@@ -78,15 +78,27 @@ export class Transport{
     if(!this.ready)this.ready=new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>{this.close();reject(Error('Freenet connection timeout'))},9000)
       this.client=new F.FreenetWsApi(new URL(this.url),{
-        onContractPut:noop,onContractGet:noop,onContractUpdate:noop,onDelegateResponse:noop,onContractNotFound:noop,
+        onContractPut:noop,onContractGet:noop,onContractUpdate:noop,onDelegateResponse:r=>this.delegateDone?.(null,r),onContractNotFound:noop,
         onContractUpdateNotification:r=>this.notify(r.key.encode()),
-        onErr:err=>this.lastError=err.cause,
+        onErr:err=>{this.lastError=err.cause;if(/delegate/i.test(err.cause))this.delegateDone?.(Error(err.cause))},
         onOpen:()=>{clearTimeout(timer);resolve()},
-        onClose:()=>{clearTimeout(timer);this.ready=null;this.live.clear();reject(Error('Freenet disconnected'));if(!this.closed)this.notify(null)}
+        onClose:()=>{clearTimeout(timer);this.ready=null;this.session=null;this.live.clear();this.delegateDone?.(Error('Freenet disconnected'));reject(Error('Freenet disconnected'));if(!this.closed)this.notify(null)}
       },'')
     })
     await this.ready
     return this.client
+  }
+  // One in-flight delegate request at a time (the caller serialises); the
+  // reply or the first host error ends it, otherwise it times out.
+  async delegateRequest(request,timeout=8000){
+    const c=await this.open()
+    this.session=this.session||{}
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>done(Error('Vault delegate timeout')),timeout)
+      const done=(err,res)=>{clearTimeout(timer);this.delegateDone=null;err?reject(err):resolve(res)}
+      this.delegateDone=done
+      try{c.sendRequest(new ClientRequestT(ClientRequestType.DelegateRequest,request))}catch(e){done(e)}
+    })
   }
   create(scope,doc){return this.put(scope,enc(doc))}
   async put(scope,state){

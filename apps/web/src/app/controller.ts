@@ -2255,6 +2255,12 @@ export class FreecordController {
     let vaultError = ''
     if (this.native && !this.native.vaultCtx) {
       try {
+        // Bare URL (no #vault fragment): ask the node's vault delegate for this site's token.
+        if (!this.native.vaultToken && !this.native.vaultSalt && !Object.keys(this.native.users).length) {
+          this.loading('Looking for your identity…')
+          const remembered = await this.native.recallVaultToken?.()
+          if (remembered) this.native.vaultToken = remembered
+        }
         if (this.native.vaultToken) {
           this.loading('Opening your encrypted identity…')
           await this.native.openAutoVault(this.native.vaultToken)

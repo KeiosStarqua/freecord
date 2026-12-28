@@ -45,6 +45,8 @@ try{
  assert.ok(contract)
  assert.equal(link,'https://freenet.org/open#'+contract+'/?invitation='+encodeURIComponent(code))
  await click(a,'close','dialog')
+ // One node remembers one identity per website; clear it so page 2 behaves like another machine.
+ assert.equal(await pages[0].frames().find(f=>f!==pages[0].mainFrame()).evaluate(()=>globalThis.freecordClient.forgetVaultToken()),true)
  await pages[1].goto(url.replace(/\/?$/,'/')+'?invitation='+encodeURIComponent(code))
  await b.locator('dialog textarea').waitFor()
  assert.equal(await b.locator('dialog textarea').inputValue(),code)
@@ -85,6 +87,9 @@ try{
  assert.equal(JSON.parse(raw).version,4)
  assert.ok(!raw.includes('Sky'))
  assert.ok(!raw.includes(phrase))
+ // The node keeps one remembered identity per website, so clear it to emulate a new machine.
+ const forget=async()=>assert.equal(await appFrame.evaluate(()=>globalThis.freecordClient.forgetVaultToken()),true)
+ await forget()
  const fresh=await browser.newPage({viewport:{width:1340,height:850}})
  await fresh.goto(url)
  const g=fresh.frameLocator('#app')
@@ -98,6 +103,7 @@ try{
  assert.ok((await g.locator('dialog textarea').inputValue()).startsWith('FC2.'))
  await click(g,'close','dialog')
  console.log('✓ Encrypted v4 vault downloaded and restored in a fresh page with 24-word recovery phrase')
+ await forget()
  const phrasePage=await browser.newPage({viewport:{width:1340,height:850}})
  await phrasePage.goto(url)
  const h=phrasePage.frameLocator('#app')
@@ -108,6 +114,13 @@ try{
  await h.getByText('Across the web container',{exact:true}).first().waitFor()
  await phrasePage.close()
  console.log('✓ Identity restored from the 24-word recovery phrase alone')
+ // The node's vault delegate now remembers the token: a bare URL reopens the identity.
+ const barePage=await browser.newPage({viewport:{width:1340,height:850}})
+ await barePage.goto(url)
+ await barePage.frameLocator('#app').getByText('Across the web container',{exact:true}).first().waitFor()
+ assert.match(await barePage.evaluate(()=>location.hash),/^#vault=k\.[A-Za-z0-9_-]{43}$/)
+ await barePage.close()
+ console.log('✓ Bare website URL resolves the identity through the node vault delegate')
  assert.deepEqual(errors,[])
  console.log('✓ Native Freenet website, two isolated browser contexts, signed invite, encrypted message and live update')
 }catch(e){
