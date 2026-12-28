@@ -9,6 +9,18 @@ export const btn = (op: string, icon: string, label: string, id = '', cls = '', 
   `<button class="ic ${cls}" title="${esc(label)}" aria-label="${esc(label)}" data-act="${op}" data-id="${esc(id)}">${I(icon, n)}</button>`;
 export const action = (op: string, label: string, icon = '', id = '', cls = ''): string =>
   `<button data-act="${op}" data-id="${esc(id)}" class="${cls}">${icon ? I(icon, 17) : ''}${esc(label)}</button>`;
+
+export const fieldInput = (label: string, name: string, value: string | number = '', max = 48, type = 'text', required = true): string =>
+  `<label>${esc(label)}<input type="${type}" name="${name}" value="${esc(value)}" maxlength="${max}" ${required ? 'required' : ''}></label>`;
+export const fieldArea = (label: string, name: string, value = '', max = 1000, required = true): string =>
+  `<label>${esc(label)}<textarea name="${name}" rows="3" maxlength="${max}" ${required ? 'required' : ''}>${esc(value)}</textarea></label>`;
+export const fieldCheck = (label: string, name: string, yes = false): string =>
+  `<label class="row"><input type="checkbox" name="${name}" ${yes ? 'checked' : ''}>${esc(label)}</label>`;
+export const fieldSelect = (label: string, name: string, opts: [string, string][], value?: string | number): string =>
+  `<label>${label}<select name="${name}">${opts.map(([k, v]) => `<option value="${esc(k)}" ${k === value ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
+export const iconList = (list: string[][]): string =>
+  '<div class="list">' + list.map((a) => action(...(a as [string, string, string?, string?, string?]))).join('') + '</div>';
+
 export const cIcon = (t: string): string =>
   ({
     voice: 'Volume2',

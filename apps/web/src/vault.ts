@@ -14,8 +14,6 @@ const fromB64u = (s: unknown): Uint8Array<ArrayBuffer> => {
   if (typeof s !== 'string' || !/^[A-Za-z0-9_-]+$/.test(s)) throw Error('Invalid vault encoding')
   return Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0))
 }
-const hex = (a: Uint8Array): string =>
-  Array.from(new Uint8Array(a), x => x.toString(16).padStart(2, '0')).join('')
 const fromHex = (s: unknown): Uint8Array<ArrayBuffer> => {
   if (typeof s !== 'string' || s.length % 2 || !/^[a-f0-9]+$/.test(s)) throw Error('Invalid vault encoding')
   return Uint8Array.from(s.match(/../g) ?? [], v => parseInt(v, 16))

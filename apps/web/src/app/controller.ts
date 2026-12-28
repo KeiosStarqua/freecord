@@ -4,18 +4,10 @@ import { build, pack, canPost, attachment } from '../model.ts'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
 import {
   esc, btn, action, secretField, secretWords, cIcon, time, day, emoji, color, face, avatar, nick, role, hue, empty, rich, media, poll,
+  fieldInput, fieldArea, fieldCheck, fieldSelect, iconList,
 } from '../view.ts'
 import { Voice } from '../voice.ts'
 
-const input = (label: string, name: string, value: string | number = '', max = 48, type = 'text', required = true): string =>
-  `<label>${esc(label)}<input type="${type}" name="${name}" value="${esc(value)}" maxlength="${max}" ${required ? 'required' : ''}></label>`
-const area = (label: string, name: string, value = '', max = 1000, required = true): string =>
-  `<label>${esc(label)}<textarea name="${name}" rows="3" maxlength="${max}" ${required ? 'required' : ''}>${esc(value)}</textarea></label>`
-const check = (label: string, name: string, yes = false): string =>
-  `<label class="row"><input type="checkbox" name="${name}" ${yes ? 'checked' : ''}>${esc(label)}</label>`
-const select = (label: string, name: string, opts: [string, string][], value?: string | number): string =>
-  `<label>${label}<select name="${name}">${opts.map(([k, v]) => `<option value="${esc(k)}" ${k === value ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`
-const iconList = (list: string[][]): string => '<div class="list">' + list.map((a: any) => action(...(a as [string, string, string?, string?, string?]))).join('') + '</div>'
 const toggle = (list: string[], k: string): void => {
   const i = list.indexOf(k)
   if (i === -1) list.push(k)
@@ -65,7 +57,6 @@ type PasteLike = { clipboardData?: { files?: FileList | null } | null; preventDe
 export class FreecordController {
   version = 0
   listeners = new Set<Listener>()
-  cacheMem = new Map<string, any>()
   native: any
   storage: StorageLike | null = null
   session: SessionState | null = null
@@ -81,7 +72,6 @@ export class FreecordController {
   file: any = null
   etag = ''
   working = false
-  tag = ''
   drawer = ''
   mode = 'chat'
   scroll = true
@@ -135,7 +125,6 @@ export class FreecordController {
   constructor() {
     this.version = 0
     this.listeners = new Set()
-    this.cacheMem = new Map()
     this.native = nativeGlobal()
     this.storage = null
     this.session = this.native
@@ -153,7 +142,6 @@ export class FreecordController {
     this.file = null
     this.etag = ''
     this.working = false
-    this.tag = ''
     this.drawer = ''
     this.mode = 'chat'
     this.scroll = true
@@ -249,9 +237,6 @@ export class FreecordController {
   }
   draftKey(): string {
     return this.room + '-' + this.dest + '-' + this.thread
-  }
-  saveDraftKey(): string {
-    return this.draftKey()
   }
   error(e: any): void {
     this.notice(e?.message || e, true)
@@ -873,18 +858,18 @@ export class FreecordController {
     }
     this.dialog(
       existing ? 'Edit channel' : 'Create channel',
-      input('Name', 'name', c.name, 32) +
-        input('Category', 'group', c.group, 30) +
-        input('Topic', 'topic', c.topic, 150, 'text', false) +
+      fieldInput('Name', 'name', c.name, 32) +
+        fieldInput('Category', 'group', c.group, 30) +
+        fieldInput('Topic', 'topic', c.topic, 150, 'text', false) +
         (c.id === 'general'
           ? ''
-          : select(
+          : fieldSelect(
               'Channel type',
               'type',
               ['text', 'forum', 'voice', 'stage', 'announcement'].map((t: any) => [t, t]),
               c.type,
             )) +
-        select(
+        fieldSelect(
           'Slow mode in Freecord',
           'slow',
           [
@@ -895,7 +880,7 @@ export class FreecordController {
           ],
           c.slow,
         ) +
-        select(
+        fieldSelect(
           'Who can post in Freecord',
           'write',
           [['', 'All eligible members'], ...m.space.roles.map((r: any) => [r.id, r.name])],
@@ -903,7 +888,7 @@ export class FreecordController {
         ) +
         (c.id === 'general'
           ? ''
-          : select('Who can decrypt new messages', 'read', [['', 'Community'], ...m.space.roles.map((r: any) => [r.id, r.name])], c.read)) +
+          : fieldSelect('Who can decrypt new messages', 'read', [['', 'Community'], ...m.space.roles.map((r: any) => [r.id, r.name])], c.read)) +
         '<small>Restricted channels use a separate key. Changes apply to future messages. Channel names and roles are visible within the community.</small>' +
         (existing ? action('page', 'Add a history page', 'Plus', c.id) : '') +
         (existing && c.id !== 'general' ? action('remove-channel', 'Remove channel', 'Trash2', c.id, 'danger') : ''),
@@ -991,9 +976,9 @@ export class FreecordController {
     this.dialog(
       'My profile',
       `<div class="faces">${color.map((_, i) => `<label><input type="radio" name="avatar" value="${i}" ${(p?.avatar || 0) === i ? 'checked' : ''}>${face(i)}</label>`).join('')}</div>` +
-        input('Nickname', 'nick', nick(m, m.self), 30) +
-        input('About me', 'bio', p?.bio, 100, 'text', false) +
-        select(
+        fieldInput('Nickname', 'nick', nick(m, m.self), 30) +
+        fieldInput('About me', 'bio', p?.bio, 100, 'text', false) +
+        fieldSelect(
           'Status shared with this room',
           'status',
           ['Available', 'Away', 'Busy', 'Invisible'].map((t: any) => [t, t]),
@@ -1065,7 +1050,7 @@ export class FreecordController {
       await navigator.clipboard.writeText(t)
       this.notice('Copied')
     } catch {
-      this.dialog('Copy manually', area('Select and copy', 'manual', t, 20000))
+      this.dialog('Copy manually', fieldArea('Select and copy', 'manual', t, 20000))
       this.selectModalText = true
       this.emit()
     }
@@ -1276,7 +1261,7 @@ export class FreecordController {
       this.pendingInvite = invite
       return this.handle('join')
     }
-    const [r, c, id] = location.hash.slice(1).split('/')
+    const [r, , id] = location.hash.slice(1).split('/')
     if (id && this.rooms.some((x: any) => x.owner_key === r)) {
       if (r !== this.room) await this.boot(r)
       this.go(id)
@@ -1366,7 +1351,7 @@ export class FreecordController {
     if (op === 'claim')
       return this.dialog(
         'Check application',
-        area('Private receipt', 'receipt', '', 2048),
+        fieldArea('Private receipt', 'receipt', '', 2048),
         async (v: any) => {
           const out = await this.api('claim', { receipt: v.receipt })
           const created = this.native && !this.native.vaultCtx
@@ -1380,7 +1365,7 @@ export class FreecordController {
     if (op === 'directory')
       return this.dialog(
         'Find community',
-        input('Community owner key', 'owner', '', 48),
+        fieldInput('Community owner key', 'owner', '', 48),
         async (v: any) => {
           const result = await this.api('lookup', { owner: v.owner })
           if (!result.open)
@@ -1388,13 +1373,13 @@ export class FreecordController {
           this.dialog(
             result.name,
             '<p>' + esc(result.description) + '</p>' +
-              input('Your nickname', 'nick') +
-              area('Why do you want to join? Sent privately to the owner.', 'note', '', 320),
+              fieldInput('Your nickname', 'nick') +
+              fieldArea('Why do you want to join? Sent privately to the owner.', 'note', '', 320),
             async (x: any) => {
               const { receipt } = await this.api('apply', { owner: v.owner, ...x })
               this.dialog(
                 'Save your private receipt',
-                area('Anyone holding this can claim your membership', 'code', receipt, 2048) +
+                fieldArea('Anyone holding this can claim your membership', 'code', receipt, 2048) +
                   '<small>Keep this secret. Use Check application with this receipt after approval.</small>' +
                   action('copy-key', 'Copy receipt', 'Copy', receipt),
               )
@@ -1418,12 +1403,12 @@ export class FreecordController {
       this.pendingInvite = ''
       return this.dialog(
         op === 'new' ? 'Create community' : 'Join community',
-        input('Your nickname', 'nick', m ? nick(m, m.self) : '', 25) +
+        fieldInput('Your nickname', 'nick', m ? nick(m, m.self) : '', 25) +
           (op === 'new'
-            ? input('Community name', 'name') +
-              check('Public room · anyone with the key may read', 'public') +
+            ? fieldInput('Community name', 'name') +
+              fieldCheck('Public room · anyone with the key may read', 'public') +
               '<small>Encrypted by default. Each community is a Freecord room.</small>'
-            : area('Portable Freecord invite code', 'code', invite, 20000)),
+            : fieldArea('Portable Freecord invite code', 'code', invite, 20000)),
         async (v: any) => {
           const step = (done: any, total: any) => {
             if (!this.modal) return
@@ -1485,7 +1470,7 @@ export class FreecordController {
     if (op === 'report')
       return this.dialog(
         'Report a message',
-        area('Reason · encrypted for the owner', 'note', '', 800),
+        fieldArea('Reason · encrypted for the owner', 'note', '', 800),
         (v: any) => this.write('report', { id, note: v.note }),
         'Send report',
       )
@@ -1627,7 +1612,7 @@ export class FreecordController {
       const link = this.inviteLink(code)
       return this.dialog(
         'Invite people',
-        area('Freecord invite · reusable until revoked', 'code', code, 20000) +
+        fieldArea('Freecord invite · reusable until revoked', 'code', code, 20000) +
           `<label>Invite link<input type="text" name="link" value="${esc(link)}" readonly></label>` +
           '<small>Share privately. The link opens Freecord with this invitation prefilled. Every recipient who joins creates their own member identity.</small>' +
           action('copy-invite-link', 'Copy invite link', 'Link', link, 'primary') +
@@ -1649,12 +1634,12 @@ export class FreecordController {
     if (op === 'settings')
       return this.dialog(
         'Community settings',
-        input('Name', 'name', m.space.name || this.rooms.find((x: any) => x.owner_key === this.room).name) +
-          area('Rules', 'rules', m.space.rules, 1500, false) +
-          check('Allow key lookup of this community', 'listed', m.space.listed) +
-          check('Allow public applications', 'requests', m.space.openRequests) +
-          input('Public description', 'description', m.space.description || '', 180, 'text', false) +
-          input('Message bytes · 1000–64000', 'size', m.config.max_message_size, 5, 'number') +
+        fieldInput('Name', 'name', m.space.name || this.rooms.find((x: any) => x.owner_key === this.room).name) +
+          fieldArea('Rules', 'rules', m.space.rules, 1500, false) +
+          fieldCheck('Allow key lookup of this community', 'listed', m.space.listed) +
+          fieldCheck('Allow public applications', 'requests', m.space.openRequests) +
+          fieldInput('Public description', 'description', m.space.description || '', 180, 'text', false) +
+          fieldInput('Message bytes · 1000–64000', 'size', m.config.max_message_size, 5, 'number') +
           '<small>Listings are public. Applications are encrypted for the owner. The message size setting applies to this client.</small>',
         async (v: any) => {
           if (+v.size < 1000 || +v.size > 64000) throw Error('Use 1,000 to 64,000 bytes')
@@ -1685,7 +1670,7 @@ export class FreecordController {
     if (op === 'filter')
       return this.dialog(
         'Filtered words',
-        area('One phrase per line', 'words', m.space.words.join('\n'), 512, false),
+        fieldArea('One phrase per line', 'words', m.space.words.join('\n'), 512, false),
         (v: any) =>
           this.manifest('Changed word filter', (s: any) => {
             s.words = v.words
@@ -1698,10 +1683,10 @@ export class FreecordController {
       const r = m.space.roles.find((v: any) => v.id === id)
       return this.dialog(
         'Role',
-        input('Name', 'name', r?.name, 25) +
-          input('Display color', 'color', r?.color || '#ab91ff', 8, 'color') +
-          check('Publish announcements', 'announce', r?.announce) +
-          check('Speak on stage after joining', 'speak', r?.speak) +
+        fieldInput('Name', 'name', r?.name, 25) +
+          fieldInput('Display color', 'color', r?.color || '#ab91ff', 8, 'color') +
+          fieldCheck('Publish announcements', 'announce', r?.announce) +
+          fieldCheck('Speak on stage after joining', 'speak', r?.speak) +
           (r ? action('drop-role', 'Delete role', 'Trash2', id, 'danger') : ''),
         (v: any) =>
           this.manifest('Updated ' + v.name, (s: any) => {
@@ -1722,7 +1707,7 @@ export class FreecordController {
     if (op === 'assign')
       return this.dialog(
         'Assign role',
-        select(
+        fieldSelect(
           'Role',
           'role',
           [['', 'Member'], ...m.space.roles.map((r: any) => [r.id, r.name])],
@@ -1742,7 +1727,7 @@ export class FreecordController {
     if (op === 'timeout')
       return this.dialog(
         'Freecord timeout',
-        select('Duration', 'mins', [
+        fieldSelect('Duration', 'mins', [
           ['0', 'Clear'],
           ['5', '5 minutes'],
           ['60', 'One hour'],
@@ -1799,7 +1784,7 @@ export class FreecordController {
     if (op === 'prefs')
       return this.dialog(
         'Preferences',
-        select(
+        fieldSelect(
           'Color theme',
           'theme',
           [
@@ -1809,10 +1794,10 @@ export class FreecordController {
           ],
           this.pref.theme,
         ) +
-          check('Compact messages', 'density', this.pref.density) +
-          check('Share online status in the active community', 'presence', this.pref.presence) +
-          check('Desktop alerts while in background', 'alerts', this.pref.alerts) +
-          check('Hide notification previews', 'private', this.pref.private) +
+          fieldCheck('Compact messages', 'density', this.pref.density) +
+          fieldCheck('Share online status in the active community', 'presence', this.pref.presence) +
+          fieldCheck('Desktop alerts while in background', 'alerts', this.pref.alerts) +
+          fieldCheck('Hide notification previews', 'private', this.pref.private) +
           action('help', 'Keyboard & commands', 'Keyboard'),
         async (v: any) => {
           if (v.alerts && (!window.Notification || (await Notification.requestPermission()) !== 'granted'))
@@ -1863,9 +1848,9 @@ export class FreecordController {
       if (!candidates.length) throw Error('Invite a member first.')
       return this.dialog(
         'New encrypted group',
-        input('Group name', 'title') +
+        fieldInput('Group name', 'title') +
           '<small>Creates a new private Freecord room and sends individual invitations in this community.</small>' +
-          candidates.map((x: any) => check(nick(m, x.verifying_key), 'to-' + x.verifying_key)).join(''),
+          candidates.map((x: any) => fieldCheck(nick(m, x.verifying_key), 'to-' + x.verifying_key)).join(''),
         async (v: any) => {
           const targets = candidates.filter((x: any) => v['to-' + x.verifying_key])
           if (!targets.length) throw Error('Select a recipient.')
@@ -1912,7 +1897,7 @@ export class FreecordController {
     if (op === 'share-room')
       return this.dialog(
         'Send invitation',
-        select(
+        fieldSelect(
           'Community',
           'other',
           this.rooms.filter((r: any) => r.owner_key !== this.room).map((r: any) => [r.owner_key, r.name]),
@@ -1925,7 +1910,7 @@ export class FreecordController {
       const other = invite.text.match(/room ([A-Za-z0-9_-]{8})/)?.[1]
       return this.dialog(
         'Join invited community',
-        input('Nickname', 'nick', nick(m, m.self)),
+        fieldInput('Nickname', 'nick', nick(m, m.self)),
         async (v: any) => {
           const r = await this.api('dm-accept', { nick: v.nick, target: invite.key, other })
           await this.boot(r.room_owner_key)
@@ -2036,7 +2021,7 @@ export class FreecordController {
     if (op === 'stickers')
       return this.dialog(
         'Custom emoji',
-        input('Short name', 'name', '', 16) +
+        fieldInput('Short name', 'name', '', 16) +
           '<input type="file" name="icon" accept="image/*" required>' +
           m.space.emotes.map((e: any) => action('drop-emote', 'Remove :' + e.name + ':', 'Trash2', e.name)).join(''),
         async (v: any) => {
@@ -2061,16 +2046,16 @@ export class FreecordController {
       if (this.edit || this.reply) throw Error('Finish editing or replying first')
       return this.dialog(
         op === 'poll' ? 'Create a poll' : 'Schedule an event',
-        input(op === 'poll' ? 'Question' : 'Event name', 'text', '', 160) +
+        fieldInput(op === 'poll' ? 'Question' : 'Event name', 'text', '', 160) +
           (op === 'poll'
-            ? area('Options · one per line', 'choices', '', 600) +
-              select('Close after', 'hours', [
+            ? fieldArea('Options · one per line', 'choices', '', 600) +
+              fieldSelect('Close after', 'hours', [
                 ['0', 'No deadline'],
                 ['1', '1 hour'],
                 ['24', '1 day'],
                 ['168', '1 week'],
               ])
-            : input('Local date & time', 'date', '', 30, 'datetime-local')) +
+            : fieldInput('Local date & time', 'date', '', 30, 'datetime-local')) +
           '<small>Votes are visible to room members.</small>',
         async (v: any) => {
           const options = v.choices

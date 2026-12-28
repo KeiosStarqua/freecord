@@ -1,5 +1,4 @@
 import { pack } from './model.ts';
-import { I } from './icons.ts';
 import { btn, esc, nick } from './view.ts';
 
 type VoiceApi = (op: string, args?: any, cache?: boolean) => Promise<any>
