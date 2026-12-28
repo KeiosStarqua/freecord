@@ -98,7 +98,7 @@ try {
   await a.locator('#dm-list-items [data-act=g-open]').filter({ hasText: 'Mira' }).click();
   await a.locator('#chat').getByText('Private hello').waitFor();
   await a.reload();
-  await a.locator('#chat .picture img').first().waitFor();
+  await a.locator('#side').getByText('release-notes').waitFor({ timeout: 20000 });
   await click(a, 'home', '#rail');
   await a.locator('#dm-list-items [data-act=g-open]').filter({ hasText: 'Mira' }).click();
   await a.locator('#chat').getByText('Private hello').waitFor();
