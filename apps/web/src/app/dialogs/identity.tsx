@@ -75,8 +75,25 @@ export function claimForm() {
   return <AreaField label="Private receipt" name="receipt" value="" max={2048} />
 }
 
+export function createIdentityForm() {
+  return (
+    <>
+      <TextField label="Display name" name="nick" max={25} />
+      <small>
+        Your identity is your Freecord account. You can join or create communities later. Next, you will save a 24-word
+        recovery phrase.
+      </small>
+    </>
+  )
+}
+
 export function findCommunityForm() {
-  return <TextField label="Community owner key" name="owner" value="" max={48} />
+  return (
+    <>
+      <TextField label="Community owner key" name="owner" value="" max={48} />
+      <small>Enter the owner key of a listed community. Ask the community for its key or invite link.</small>
+    </>
+  )
 }
 
 export function communityClosedNotice(description: string) {
@@ -114,6 +131,7 @@ export function addCommunityForm() {
       items={[
         ['new', 'Create a community', 'Plus'],
         ['join', 'Join with invite code', 'UserPlus'],
+        ['directory', 'Find a community', 'Compass'],
       ]}
     />
   )

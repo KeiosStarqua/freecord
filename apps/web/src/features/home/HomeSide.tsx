@@ -144,22 +144,34 @@ export function HomeSide() {
         </div>
         {!c.rooms.length ? (
           <div className="mt-8 flex flex-col gap-8 rounded-3xl border border-border p-12">
-            <p className="text-md font-semibold text-text">No communities yet</p>
-            <p className="text-sm text-sub">Create one or join with an invitation.</p>
-            <div className="flex flex-wrap gap-6">
+            <div>
+              <p className="text-md font-semibold text-text">No communities yet</p>
+              <p className="mt-2 text-sm text-sub">Find a public community, join with a code, or create your own.</p>
+            </div>
+            <div className="mt-2 flex flex-col gap-6">
               <button
                 type="button"
-                {...bind('new')}
-                className="rounded-xl bg-purple px-12 py-8 text-md font-medium text-white hover:bg-accent hover:text-bg"
+                {...bind('directory')}
+                className="flex w-full items-center justify-center gap-6 rounded-xl bg-purple px-12 py-8 text-md font-medium text-white hover:bg-accent hover:text-bg"
               >
-                Create community
+                <Icon name="Compass" size={15} />
+                Find community
               </button>
               <button
                 type="button"
                 {...bind('join')}
-                className="rounded-xl border border-border px-12 py-8 text-md font-medium text-sub hover:bg-field hover:text-text"
+                className="flex w-full items-center justify-center gap-6 rounded-xl border border-border px-12 py-8 text-md font-medium text-sub hover:bg-field hover:text-text"
               >
+                <Icon name="UserPlus" size={15} />
                 Join with code
+              </button>
+              <button
+                type="button"
+                {...bind('new')}
+                className="flex w-full items-center justify-center gap-6 rounded-xl border border-border px-12 py-8 text-md font-medium text-sub hover:bg-field hover:text-text"
+              >
+                <Icon name="Plus" size={15} />
+                Create community
               </button>
             </div>
           </div>

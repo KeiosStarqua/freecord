@@ -39,28 +39,26 @@ const attr = (tag: string, name: string): string | null => {
 }
 const rels = (tag: string): string[] => (attr(tag, 'rel') ?? '').toLowerCase().split(/\s+/)
 
-let styles = 0
 html = html.replace(/<link\b[^>]*>/gi, tag => {
   const rel = rels(tag)
   if (rel.includes('manifest') || rel.includes('modulepreload')) return ''
   if (!rel.includes('stylesheet')) return tag
   const href = attr(tag, 'href')
   if (!href || !href.startsWith('/assets/')) throw new Error(`Unexpected stylesheet link: ${tag}`)
-  styles++
   return `<style>${asset(href).replace(/<\/style/gi, '<\\/style')}</style>`
 })
-if (!styles) {
-  const css = (
-    await Promise.all(
-      [
-        new URL('../../../packages/design-tokens/tokens.css', import.meta.url),
-        join(web, 'src', 'tailwind.css'),
-        join(web, 'src', 'ui.css'),
-      ].map(file => readFile(file, 'utf8')),
-    )
-  ).join('\n')
-  html = html.replace(/<\/head>/i, `<style>${css.replace(/<\/style/gi, '<\\/style')}</style></head>`)
-}
+// The container root omits stylesheet links, so always inline the base CSS
+// alongside any component CSS modules Start injects.
+const css = (
+  await Promise.all(
+    [
+      new URL('../../../packages/design-tokens/tokens.css', import.meta.url),
+      join(web, 'src', 'tailwind.css'),
+      join(web, 'src', 'ui.css'),
+    ].map(file => readFile(file, 'utf8')),
+  )
+).join('\n')
+html = html.replace(/<\/head>/i, `<style>${css.replace(/<\/style/gi, '<\\/style')}</style></head>`)
 
 html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs, body) => {
   const src = attr(attrs, 'src')

@@ -24,6 +24,7 @@ import {
   communityClosedNotice,
   contractsForm,
   createCommunityForm,
+  createIdentityForm,
   findCommunityForm,
   identityNeedsRestore,
   joinCommunityForm,
@@ -1487,9 +1488,8 @@ export class FreecordController {
           const { vaultToken } = await deriveRecovery(v.phrase)
           this.modalProgress({ done: null, text: 'Looking for your vault on Freenet… this can take up to a minute.' }, 'Restoring…')
           await this.native.openAutoVault(vaultToken)
-          this.modalProgress({ done: null, text: 'Loading your communities…' }, 'Restoring…')
+          this.modalProgress({ done: null, text: 'Opening your Freecord account…' }, 'Restoring…')
           await this.boot(undefined, true)
-          if (!this.rooms.length) throw Error('Vault opened, but it has no communities. Check that the phrase is correct.')
         },
         'Restore',
       )
@@ -1503,16 +1503,15 @@ export class FreecordController {
             this.modalProgress({ done: null, text: 'Looking for your vault on Freenet… this can take up to a minute.' }, 'Restoring…')
             const { vaultToken } = await deriveRecovery(v.phrase)
             await this.native.openAutoVault(vaultToken)
-            this.modalProgress({ done: null, text: 'Loading your communities…' }, 'Restoring…')
+            this.modalProgress({ done: null, text: 'Opening your Freecord account…' }, 'Restoring…')
             await this.boot(undefined, true)
-            if (!this.rooms.length) throw Error('Vault opened, but it has no communities. Check that the phrase is correct.')
             return
           }
           const text = await v.vault.text()
           const d = JSON.parse(text)
           const out = await restore(text, v.phrase)
           const entries = Object.entries(out) as [string, any][]
-          if (!entries.length || !entries.every(([k, u]: [string, any]) => /^[A-Za-z0-9_-]{43}$/.test(k) && typeof u.seed === 'string'))
+          if (!entries.every(([k, u]: [string, any]) => /^[A-Za-z0-9_-]{43}$/.test(k) && typeof u.seed === 'string'))
             throw Error('Invalid identity file')
           const legacy = d?.v === 3
           const phrase = legacy ? generateRecoveryPhrase() : validateRecoveryPhrase(v.phrase)
@@ -1572,16 +1571,35 @@ export class FreecordController {
         'Look up',
       )
     if (op === 'reload') return this.boot(undefined, false, this.route.home)
+    if (op === 'identity' && this.native) {
+      if (this.native.vaultCtx) return this.boot()
+      return this.dialog(
+        'Create your identity',
+        createIdentityForm(),
+        async (v: any) => {
+          this.modalProgress(
+            { done: null, text: 'Setting up your encrypted identity on Freenet… this can take up to a minute.' },
+            'Creating…',
+          )
+          const hadVault = !!this.native.vaultCtx
+          const phrase = hadVault ? '' : await this.newRecoveryIdentity()
+          this.modalProgress({ done: null, text: 'Creating your profile on Freenet…' }, 'Creating…')
+          await this.api('g-init', { nick: String(v.nick || '').trim() }).catch(() => {})
+          await this.boot()
+          if (phrase) await this.showBackup(phrase)
+        },
+        'Create identity',
+      )
+    }
     if (op === 'add-room')
       return this.dialog('Add community', addCommunityForm())
     if (op === 'new' || op === 'join') {
       const invite = op === 'join' ? this.pendingInvite : ''
       this.pendingInvite = ''
+      const selfNick = m ? nick(m, m.self) : this.g?.displayName || ''
       return this.dialog(
         op === 'new' ? 'Create community' : 'Join community',
-        op === 'new'
-          ? createCommunityForm(m ? nick(m, m.self) : '')
-          : joinCommunityForm(m ? nick(m, m.self) : '', invite),
+        op === 'new' ? createCommunityForm(selfNick) : joinCommunityForm(selfNick, invite),
         async (v: any) => {
           const step = (done: any, total: any) => {
             if (!this.modal) return
@@ -2276,7 +2294,8 @@ export class FreecordController {
     this.pendingInvite = this.readInviteUrl()
     await this.boot(undefined, false, this.route.home)
     // Ensure this user's global mailbox/identity exists even if Home is never opened (others may DM them).
-    this.api('g-init', {}).catch(() => {})
+    // Native clients without an identity yet must not create one before the vault exists.
+    if (!this.native || this.native.vaultCtx) this.api('g-init', {}).catch(() => {})
     if (vaultError) this.error(vaultError)
     else if (this.migratedPhrase) await this.showBackup(this.migratedPhrase)
     if (this.m) {

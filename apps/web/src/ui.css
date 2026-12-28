@@ -463,7 +463,6 @@ header,
 .title,
 .toolbar,
 .row,
-.actions,
 .controls,
 .by,
 .reactions,
@@ -766,13 +765,12 @@ input::placeholder {
   color: var(--body);
 }
 .empty,
-.welcome {
+.empty {
   text-align: center;
   padding: 55px 20px;
   color: var(--sub);
 }
-.empty h3,
-.welcome h1 {
+.empty h3 {
   color: var(--text);
   margin: 10px 0;
 }
@@ -964,7 +962,6 @@ input[type='color'] {
 }
 .form button:not(.avatar, .name, .ic),
 footer button,
-.welcome button,
 .primary,
 .danger {
   padding: 9px 14px;
@@ -1101,27 +1098,6 @@ footer button:hover {
 .splash #chat {
   display: grid;
   place-items: center;
-}
-.welcome {
-  background: var(--side);
-  max-width: 520px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 0 24px 28px;
-  overflow: hidden;
-}
-.hill {
-  height: 160px;
-  background: url(/field.svg) center/cover;
-  margin: 0 -24px -28px;
-}
-.actions {
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-top: 18px;
-}
-.welcome > button {
-  margin-top: 12px;
 }
 @media (min-width: 1550px) {
   #layout {
