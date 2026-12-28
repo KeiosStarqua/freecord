@@ -13,6 +13,10 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 - `lab/web.mjs`: build container SPA TanStack Start (`FREECORD_CONTAINER=1 pnpm --filter @freecord/web build`) thành `apps/website/index.html` một file inline (CSS/JS inline, wasm inline, `/logo.svg` và `/field.svg` thành data URI).
 - `lab/landscape.mjs`: sinh minh họa vector mẫu vào `apps/web/public/field.svg`.
 - `scripts/contract.sh`: build Rust contract `wasm32-unknown-unknown` từ workspace và copy ra `packages/contract-artifacts/dist/freecord.wasm`, kiểm export `update_state`.
+- `scripts/check-freeze.mjs`: kiểm bất biến đóng băng — `blake3(dist/freecord.wasm) == contracts.json current` và registry schema v2 hợp lệ; nhận base ref tùy chọn làm arg để bắt wasm đổi mà registry chưa đổi. Không đổi gì, chỉ exit khác 0 khi lệch.
+- `scripts/sign-pointer.mjs`: đọc seed nhà phát hành từ env `FREECORD_PUBLISHER_SEED` (không argv, không log), ký upgrade pointer `{current, protocol, minProtocol, issued}` và ghi `publisher`+`pointer` vào `contracts.json`.
+- `scripts/release-contract.sh`: `FREECORD_NEW_GENERATION=1 pnpm run release:contract` — build wasm rồi in các bước registry phải làm, chạy `check-freeze` để chặn khi chưa đóng băng.
+- `scripts/release-web.sh`: `pnpm run release:web` — chạy `check-freeze`, `pnpm run build:web`, rồi `fdev -p ${FREENET_PORT:-7509} website update ./apps/website --key freecord --timeout 45`.
 - `scripts/setup-linux.sh`: tải `freenet` và `fdev` 1.0.0 từ GitHub, kiểm SHA-256, cài vào `.bin/` ở root repo (không sudo, không cài service).
 - `scripts/try-freecord.sh`, `scripts/run-website.sh`: dựng binary/install nếu thiếu rồi chạy lab hoặc publish/test website container trên peer cô lập (`tests/container.mjs`).
 
@@ -27,6 +31,8 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 ## Work Guidance
 
 - Sửa lab/seed/peer: chạy `pnpm run test:integration` hoặc `pnpm run test:network`; sửa web build: `pnpm run build:web` rồi `pnpm run test:container`.
+- `pnpm run build`/`build:web` không bao giờ build lại wasm; muốn build wasm phải chạy `pnpm run build:contract` (hoặc `release:contract` cho thế hệ mới).
+- Khi sửa `contracts.json` phải giữ `check:freeze` và `tests/contracts-registry.test.mjs` xanh.
 - Không dùng chung `WEBSITE_HOME`/`LAB_HOME` cho nhiều tiến trình đồng thời.
 
 ## Verification

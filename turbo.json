@@ -10,21 +10,6 @@
         "build/**"
       ]
     },
-    "@freecord/contract-artifacts#build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "$TURBO_ROOT$/crates/**",
-        "$TURBO_ROOT$/Cargo.toml",
-        "$TURBO_ROOT$/Cargo.lock",
-        "$TURBO_ROOT$/tools/scripts/contract.sh",
-        "$TURBO_DEFAULT$"
-      ],
-      "outputs": [
-        "dist/**"
-      ]
-    },
     "@freecord/design-tokens#build": {
       "outputs": [
         "tokens.css",
@@ -41,18 +26,13 @@
     "@freecord/website#build": {
       "dependsOn": [
         "^build",
-        "@freecord/web#build",
-        "@freecord/contract-artifacts#build"
+        "@freecord/web#build"
       ],
       "inputs": [
         "package.json",
         "$TURBO_ROOT$/apps/web/**",
         "$TURBO_ROOT$/packages/**",
-        "$TURBO_ROOT$/tools/lab/web.mjs",
-        "$TURBO_ROOT$/crates/**",
-        "$TURBO_ROOT$/Cargo.toml",
-        "$TURBO_ROOT$/Cargo.lock",
-        "$TURBO_ROOT$/tools/scripts/contract.sh"
+        "$TURBO_ROOT$/tools/lab/web.mjs"
       ],
       "outputs": [
         "index.html"

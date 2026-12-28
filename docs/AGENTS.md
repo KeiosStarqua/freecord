@@ -6,7 +6,7 @@ Tài liệu người dùng và kỹ thuật bằng tiếng Việt cùng giấy p
 
 ## Ownership
 
-- `ENGINEERING.md`: kiến trúc, wire format, vận hành bot/webhook, giới hạn.
+- `ENGINEERING.md`: kiến trúc, wire format, vận hành bot/webhook, giới hạn và vòng đời protocol (App/Protocol/Schema/Contract).
 - `COVERAGE.md`: bảng đối chiếu tính năng và rủi ro trước khi mở công khai.
 - `VERIFICATION.md`: kết quả kiểm chứng đã chạy kèm ngày/môi trường và ranh giới.
 - `LUCIDE-LICENSE`: giấy phép icon Lucide nhúng trong `apps/web/src/icons.mjs`.

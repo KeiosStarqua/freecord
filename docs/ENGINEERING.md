@@ -34,6 +34,42 @@ Snapshots combine identity, roster, config, history and the DM list. A per-profi
 
 A new community publishes about two dozen scopes (one contract PUT each, carrying the WASM). The Freenet stdlib times every request out after 30 seconds ("Request timeout"), so sending all PUTs at once made the last ones fail on a real peer while earlier ones had already succeeded. `Native.create` now sends at most 4 at a time and retries a timed-out or disconnected PUT up to 3 times. If a scope still fails, the error reports `n of total parts are saved`, the dialog keeps the form with a `Retry` button, and retrying the same form resumes with only the missing scopes (same room key). Editing the form starts a new community. A late success of a PUT that already timed out is re-sent on retry; the lab does not reproduce slow real-network PUTs, so the real-network benefit is not measured.
 
+## Vòng đời protocol
+
+Freecord là protocol sống lâu: bản phát hành app **không được** làm đổi contract key. Để làm được điều đó, định danh ổn định tách khỏi địa chỉ vật lý của contract.
+
+Bốn trục phiên bản, độc lập nhau:
+
+| Trục | Nghĩa | Lưu ở đâu |
+| --- | --- | --- |
+| **App** | Phiên bản phần mềm (UI/CLI/bot). Đổi thường xuyên, không đổi contract key | `package.json` |
+| **Protocol** | Phiên bản wire/protocol mà bản build nói được (`protocol`, `minProtocol`) | `contracts.json` |
+| **Schema** | Phiên bản định dạng record/state (`schema`) | `contracts.json` |
+| **Contract** | Thế hệ wasm đang đóng băng (`current`, `legacy[]`) | `contracts.json` |
+
+Định danh ổn định (logical ID) là scope tuple `["freecord.v2", ownerKey, kind, slot]` — không chứa hash wasm. Contract key là `blake3(wasmHash ‖ params)`: `params` là logical ID, còn `wasmHash` chỉ là **địa chỉ vật lý**. Miễn wasm giữ nguyên (cùng thế hệ), mọi bản app đổi không đổi contract key. Mã mời `FC2.`, ID thành viên (từ khóa xác minh đầy đủ) và ID vault đều dẫn xuất từ logical ID chứ không từ hash wasm, nên chúng sống qua các lần nâng cấp app. Contract đóng vai trò **engine cơ sở dữ liệu**: chỉ thực thi validate/ACL/merge/giới hạn; mọi hành vi giao diện là ở client.
+
+Khi nào cần wasm mới (thế hệ mới) và khi nào không:
+
+| Thay đổi | Wasm mới? |
+| --- | --- |
+| Giao diện, layout, chặn/hiển thị cục bộ, copy | Không |
+| Giới hạn kích thước/số mục (hằng số trong contract) | Có |
+| Luật ACL, cách merge state, xác thực record, thêm `kind` | Có |
+| Đổi định dạng `Doc`/`Entry` hoặc luật làm state cũ không hợp lệ | Có (kèm chuyển state trong `Transport.copyLegacy`) |
+| Đổi toolchain/flag build làm đổi hash wasm | Có (dù logic không đổi) |
+
+Quy trình thế hệ mới (`FREECORD_NEW_GENERATION=1 pnpm run release:contract`):
+
+1. `pnpm run build:contract` — build wasm mới.
+2. Chuyển hash cũ vào `legacy[]` (newest first, kèm `note`), đặt `current` = blake3 wasm mới.
+3. Đặt `protocol`/`minProtocol` (tăng `protocol` chỉ khi wire format đổi).
+4. `FREECORD_PUBLISHER_SEED=<seed> node tools/scripts/sign-pointer.mjs` — ký upgrade pointer.
+5. Đối chiếu qua resolver của `Transport` (client tự sao state từ key cũ sang key mới), rồi `pnpm run test:migrate`.
+6. `pnpm run check:freeze` xanh thì mới phát hành.
+
+`pnpm run release:web` cập nhật website container với key cố định `freecord` (không đổi key), và từ chối publish nếu `check:freeze` không xanh.
+
 ## Wire format
 
 - Each community is a chain of Freecord contracts identified by the owner verifying key. Full verifying keys decide owner/deputy/ban and scope access. The short member ID is only display/routing when unambiguous.

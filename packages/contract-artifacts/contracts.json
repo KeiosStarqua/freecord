@@ -1,4 +1,7 @@
 {
+  "protocol": 1,
+  "minProtocol": 1,
+  "schema": 1,
   "current": "43dba0336872e9f96510fddd4afcbbab5fed89853b2a28a62dab189de04ada06",
   "legacy": [
     {
@@ -9,5 +12,7 @@
       "hash": "2c74f151eda06b85eba3781ee8b25e488ed8a8a895b9c055e1c791447ad0052d",
       "note": "v0.2 contract built on an unpinned toolchain (040d594)"
     }
-  ]
+  ],
+  "publisher": null,
+  "pointer": null
 }
