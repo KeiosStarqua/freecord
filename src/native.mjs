@@ -14,6 +14,7 @@ const direct=new Set(['signals','social','dm','reports','requests','admissions']
 const paged=['chat','files','events','votes']
 const pageChannel=(space,slot)=>space.channels.find(c=>c.id===slot||c.pages?.includes(slot))
 export const allScopes=(room,space)=>[...mainKinds.map(k=>scope(room,k)),...space.channels.flatMap(c=>[...channelKinds(c).map(k=>scope(room,k,c.id)),...(c.pages||[]).flatMap(page=>paged.map(k=>scope(room,k,page)))])]
+const VAULT_SALT=b64(new TextEncoder().encode('freecord-vault-1'))
 const newId=()=>b64(crypto.getRandomValues(new Uint8Array(15)))
 const sorted=a=>[...new Set(a)].sort()
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
@@ -48,6 +49,7 @@ export class Native {
  }
  persist(){this.storage.save(this.users);if(this.vaultCtx)this.vaultSave()}
  vaultSalt=''
+ vaultToken=''
  async vaultKeys(pass,salt){
    check(typeof pass==='string'&&pass.length>=12,'Use at least 12 characters for the identity passphrase.')
    const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveBits'])
@@ -65,24 +67,47 @@ export class Native {
    ctx.rev=Math.max(now(),ctx.rev+1)
    return row({seed:ctx.seed},ctx.s,ctx.p,'audit','vault',box,ctx.rev,ctx.rev)
  }
- async openVault(pass,salt){
-   const ctx=await this.vaultContext(pass,salt)
+ async loadVault(ctx){
    let doc
-   try{doc=await this.read(ctx.s,true)}catch{throw Error('No identity vault found for this passphrase.')}
+   try{doc=await this.read(ctx.s,true)}catch{throw Error('No identity vault found for this identity.')}
    const entry=doc.rows.filter(r=>r.who===ctx.owner&&r.id==='vault'&&r.op==='audit').sort((a,b)=>b.rev-a.rev)[0]
-   check(entry&&doc.p.sig===ctx.p.sig&&entry.policy===doc.p.sig,'No identity vault found for this passphrase.')
+   check(entry&&doc.p.sig===ctx.p.sig&&entry.policy===doc.p.sig,'No identity vault found for this identity.')
    let users
    try{users=decrypt(ctx.key,entry.data,[ctx.owner,ctx.salt,'vault'])}catch{throw Error('Wrong identity passphrase.')}
    check(users&&typeof users==='object'&&!Array.isArray(users),'Invalid identity vault')
-   ctx.rev=entry.rev;this.vaultCtx=ctx;this.vaultSalt=salt;this.users=users
+   ctx.rev=entry.rev;this.vaultCtx=ctx;this.users=users
+   return users
+ }
+ async openVault(pass,salt){
+   const ctx=await this.vaultContext(pass,salt)
+   const users=await this.loadVault(ctx)
+   this.vaultSalt=salt;this.vaultToken=''
    return users
  }
  async createVault(pass,salt=b64(crypto.getRandomValues(new Uint8Array(16)))){
    const ctx=await this.vaultContext(pass,salt)
+   await this.createVaultContext(ctx)
+   this.vaultSalt=salt;this.vaultToken='';this.onVaultSalt?.(salt)
+   return salt
+ }
+ // Random capability kept in the URL fragment; no passphrase prompt on create or reload.
+ async openAutoVault(token){
+   check(/^[A-Za-z0-9_-]{43}$/.test(token),'Invalid identity vault key.')
+   const ctx=await this.vaultContext(token,VAULT_SALT)
+   const users=await this.loadVault(ctx)
+   this.vaultToken=token;this.vaultSalt=''
+   return users
+ }
+ async createAutoVault(){
+   const token=secret(),ctx=await this.vaultContext(token,VAULT_SALT)
+   await this.createVaultContext(ctx)
+   this.vaultToken=token;this.vaultSalt='';this.onVaultToken?.(token)
+   return token
+ }
+ async createVaultContext(ctx){
    const r=await this.vaultRow(ctx)
    await this.net.create(ctx.s,{p:ctx.p,rows:[r]})
-   this.vaultCtx=ctx;this.vaultSalt=salt;this.onVaultSalt?.(salt)
-   return salt
+   this.vaultCtx=ctx
  }
  vaultSave(){
    const ctx=this.vaultCtx

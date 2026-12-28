@@ -220,7 +220,7 @@ function welcome(msg = '') {
   $('#side').innerHTML = '';
   $('#people').innerHTML = '';
   $('#top').innerHTML = '';
-  chat.innerHTML = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory','Find by key','Compass')+action('claim','Check application','KeyRound')+(native&&native.vaultSalt&&!native.vaultCtx?action('unlock','Unlock identity','KeyRound'):'')+(native?action('restore','Open identity file','KeyRound'):'')+action('reload', 'Retry', 'RefreshCw')}</div>${rooms.map((r) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`;
+  chat.innerHTML = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory','Find by key','Compass')+action('claim','Check application','KeyRound')+(native&&!native.vaultCtx&&(native.vaultSalt||native.vaultToken)?action('unlock','Unlock identity','KeyRound'):'')+(native?action('restore','Open identity file','KeyRound'):'')+action('reload', 'Retry', 'RefreshCw')}</div>${rooms.map((r) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`;
 }
 async function refresh(force = false) {
   if (!room) return;
@@ -949,9 +949,12 @@ async function handle(op, id = '', el = null) {
     return;
   if (modal.open && !['reveal'].includes(op)) close();
   if (op === 'close') return;
-  if(op==='unlock'&&native)return dialog('Unlock identity',input('Identity passphrase','pass','',200,'password')+'<small>Your private keys are encrypted in a Freenet contract. The passphrase never leaves this browser.</small>',async v=>{
+  if(op==='unlock'&&native){
+    if(native.vaultToken&&!native.vaultSalt)return native.openAutoVault(native.vaultToken).then(()=>boot())
+    return dialog('Unlock identity',input('Identity passphrase','pass','',200,'password')+'<small>Your private keys are encrypted in a Freenet contract. The passphrase never leaves this browser.</small>',async v=>{
     await native.openVault(v.pass,native.vaultSalt);await boot()
   },'Unlock')
+  }
   if(op==='backup'&&native)return dialog('Encrypted identity backup',input('Passphrase · 12 characters or longer','pass','',200,'password')+'<small>Save this file before leaving the sandbox. It contains every current identity and key. A lost passphrase cannot be reset.</small>',async v=>{
  const data=await seal(native.users,v.pass)
  const a=document.createElement('a')
@@ -962,12 +965,15 @@ async function handle(op, id = '', el = null) {
    const out=await restore(await v.vault.text(),v.pass)
    const entries=Object.entries(out)
    if(!entries.length||!entries.every(([k,u])=>/^[A-Za-z0-9_-]{43}$/.test(k)&&typeof u.seed==='string'))throw Error('Invalid identity file')
+   if(native&&!native.vaultCtx&&native.vaultToken)await native.openAutoVault(native.vaultToken)
    for(const [k,u] of entries)native.users[k]=u
-   native.persist();await boot()
+   if(native&&!native.vaultCtx)await native.createAutoVault()
+   else native.persist()
+   await boot()
  },'Open')
- if(op==='claim')return dialog('Check application',area('Private receipt','receipt','',2048)+(native&&!native.vaultCtx?input('Identity passphrase · 12 characters or longer','pass','',200,'password'):''),async v=>{
+ if(op==='claim')return dialog('Check application',area('Private receipt','receipt','',2048),async v=>{
    const out=await api('claim',{receipt:v.receipt})
-   if(native&&!native.vaultCtx)await native.createVault(v.pass)
+   if(native&&!native.vaultCtx)await native.createAutoVault()
    await boot(out.room)
    if(native)notice('Identity encrypted in your contract vault.')
  },'Check and join')
@@ -997,8 +1003,7 @@ async function handle(op, id = '', el = null) {
           ? input('Community name', 'name') +
             check('Public room · anyone with the key may read', 'public') +
             '<small>Encrypted by default. Each community is a Freecord room.</small>'
-          : area('Portable Freecord invite code', 'code', invite, 20000)) +
-        (native&&!native.vaultCtx?input('Identity passphrase · 12 characters or longer','pass','',200,'password')+'<small>Your private keys are encrypted in a Freenet contract. This passphrase never leaves the browser.</small>':''),
+          : area('Portable Freecord invite code', 'code', invite, 20000)),
       async (v) => {
         const submitBtn = modal.querySelector('[type=submit]');
         if (op === 'new' && submitBtn) submitBtn.textContent = 'Creating…';
@@ -1009,7 +1014,7 @@ async function handle(op, id = '', el = null) {
             if (working && submitBtn) submitBtn.textContent = done === total ? 'Finishing…' : `Creating ${done}/${total}`;
           },
         });
-        if(native&&!native.vaultCtx)await native.createVault(v.pass)
+        if(native&&!native.vaultCtx)await native.createAutoVault()
         await boot(out.room);
         if (out.warning) error(out.warning);if(native)notice(native.vaultCtx?'Identity encrypted in your contract vault.':'Save your identity before closing · Community menu → Save encrypted identity file')
       },
@@ -1663,8 +1668,16 @@ async function follow() {
   }
 }
 window.onhashchange = () => follow().catch(error);
+let vaultError=''
+if(native&&!native.vaultCtx){
+  try{
+    if(native.vaultToken)await native.openAutoVault(native.vaultToken)
+    else if(Object.keys(native.users).length)await native.createAutoVault()
+  }catch(e){vaultError=e.message}
+}
 pendingInvite = readInviteUrl();
 await boot();
+if(vaultError)error(vaultError);
 if (m) {
   if (isDM()) {
     mode = 'dm';
@@ -1673,7 +1686,7 @@ if (m) {
   await follow();
 }
 if (pendingInvite) handle('join').catch(error);
-else if(native&&native.vaultSalt&&!native.vaultCtx&&!m&&!modal.open)handle('unlock').catch(error);
+else if(!vaultError&&native&&(native.vaultSalt||native.vaultToken)&&!native.vaultCtx&&!m&&!modal.open)handle('unlock').catch(error);
 function heartbeat(){
  if(m&&pref.presence&&!document.hidden&&m.statuses.get(m.self)?.status!=='Invisible')api('presence',{status:'Online'}).catch(error)
 }
