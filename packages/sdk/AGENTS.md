@@ -19,7 +19,7 @@
 
 ## Work Guidance
 
-- Sửa adapter/integration: chạy `pnpm run test:integration`; logic chiếu liên quan `apps/web/src/model.mjs` thì chạy thêm `pnpm test`.
+- Sửa adapter/integration: chạy `pnpm run test:integration`; logic chiếu liên quan `apps/web/src/model.ts` thì chạy thêm `pnpm test`.
 
 ## Verification
 

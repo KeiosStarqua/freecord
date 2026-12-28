@@ -8,4 +8,4 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import '@freecord/design-tokens/tailwind';
 
-@source '../src/**/*.{mjs,jsx,ts,tsx}';
+@source '../src/**/*.{jsx,ts,tsx}';

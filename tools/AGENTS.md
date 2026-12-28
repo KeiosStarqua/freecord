@@ -10,7 +10,7 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 - `lab/peer.mjs`: spawn `freenet local` ở cổng chỉ định với các thư mục config/data/log 0700 trong home truyền vào.
 - `lab/lab.mjs`, `lab/seed.mjs`: lab nhiều profile (Kai, Mira...) dùng `Client` + `seed` dữ liệu mẫu; lab dùng peer local và STUN loopback.
 - `lab/loopback.mjs`: STUN binding responder chỉ IPv4 loopback cho test/lab.
-- `apps/web/scripts/build-website.mjs` (không còn ở `tools/lab`): build container SPA TanStack Start (`FREECORD_CONTAINER=1 vite build`) thành `apps/web/dist-website/index.html` (gitignored) một file inline (CSS/JS inline, wasm inline, `/logo.svg` và `/field.svg` thành data URI).
+- `apps/web/scripts/build-website.ts` (không còn ở `tools/lab`): build container SPA TanStack Start (`FREECORD_CONTAINER=1 vite build`) thành `apps/web/dist-website/index.html` (gitignored) một file inline (CSS/JS inline, wasm inline, `/logo.svg` và `/field.svg` thành data URI).
 - `lab/landscape.mjs`: sinh minh họa vector mẫu vào `apps/web/public/field.svg`.
 - `scripts/contract.sh`: build Rust contract `wasm32-unknown-unknown` từ workspace (`freecord` và `freecord-registry`) và copy ra `packages/contract-artifacts/dist/freecord.wasm` + `freecord-registry.wasm`, kiểm export `update_state` của cả hai.
 - `scripts/check-freeze.mjs`: kiểm bất biến đóng băng — `blake3(dist/freecord.wasm) == contracts.json current` và registry schema v2 hợp lệ; nhận base ref tùy chọn làm arg để bắt wasm đổi mà registry chưa đổi. Không đổi gì, chỉ exit khác 0 khi lệch.
@@ -26,7 +26,7 @@ Các công cụ vận hành phát triển: HTTP loopback server, dựng peer Fre
 - `setup-linux.sh` chỉ cho Linux x86-64; không đổi hash để "cho chạy", không tự tải bản khác.
 - Lab chỉ bind loopback; cổng qua `LAB_PORT`, `LAB_PEER_PORT`; dữ liệu lab trong `LAB_HOME` tách khỏi hồ sơ người dùng.
 - Mọi script chạy với `process.umask(0o077)` khi ghi hồ sơ/khóa; không in khóa hay invite ra log.
-- `build-website.mjs` giữ `dist-website/index.html` tự chứa: inline script/style/wasm, chặn `</script` trong payload; dùng đường dẫn từ `import.meta.url`, không phụ thuộc cwd. `dist-website` là output sinh tự động, không commit; build lại trước mỗi lần publish.
+- `build-website.ts` giữ `dist-website/index.html` tự chứa: inline script/style/wasm, chặn `</script` trong payload; dùng đường dẫn từ `import.meta.url`, không phụ thuộc cwd. `dist-website` là output sinh tự động, không commit; build lại trước mỗi lần publish.
 - `dev-server/server.mjs` giữ CSP chặt và chỉ bind `127.0.0.1`; phục vụ asset từ `dist/client` không cho path traversal.
 
 ## Work Guidance

@@ -1,10 +1,9 @@
-// @ts-nocheck
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { iconPath } from '../icons.mjs'
-import { compatBanner } from '../compat.mjs'
-import { FreecordController } from './controller.mjs'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from 'react'
+import { iconPath } from '../icons.ts'
+import { compatBanner } from '../compat.ts'
+import { FreecordController } from './controller.ts'
 
-function Icon({ name, size = 18 }) {
+function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return (
     <svg
       aria-hidden="true"
@@ -21,7 +20,7 @@ function Icon({ name, size = 18 }) {
   )
 }
 
-function Modal({ controller, dialogRef }) {
+function Modal({ controller, dialogRef }: { controller: FreecordController; dialogRef: RefObject<HTMLDialogElement | null> }) {
   const modal = controller.modal
   useEffect(() => {
     const dialog = dialogRef.current
@@ -37,7 +36,7 @@ function Modal({ controller, dialogRef }) {
     }
   }, [modal?.id, !!modal, controller, dialogRef])
 
-  const onSubmit = (e) => {
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const fields = Object.fromEntries(new FormData(e.currentTarget))
     controller.submitModal(fields)
@@ -107,7 +106,7 @@ function Modal({ controller, dialogRef }) {
   )
 }
 
-function UpgradeBanner({ controller }) {
+function UpgradeBanner({ controller }: { controller: FreecordController }) {
   const banner = compatBanner(controller.compatStatus, controller.compatDismissed)
   if (!banner.visible) return null
   const required = banner.status === 'upgrade-required'
@@ -137,10 +136,10 @@ export function FreecordApp() {
     () => controller.version,
     () => controller.version,
   )
-  const draftRef = useRef(null)
-  const chatRef = useRef(null)
-  const dialogRef = useRef(null)
-  const chatScroll = useRef(null)
+  const draftRef = useRef<HTMLTextAreaElement>(null)
+  const chatRef = useRef<HTMLElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const chatScroll = useRef<{ top: number; height: number; client: number } | null>(null)
 
   useEffect(() => {
     controller.init().catch((e) => controller.error(e))

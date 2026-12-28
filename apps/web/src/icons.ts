@@ -294,8 +294,8 @@ export const paths = {
   ChartNoAxesColumn: '<path d="M5 21v-6"/><path d="M12 21V3"/><path d="M19 21V9"/>',
   RotateCw: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
 };
-export const iconPath = (n) => paths[n] || paths.CircleHelp;
-export const I = (n, s = 18) =>
+export const iconPath = (n: string): string => (paths as Record<string, string>)[n] || paths.CircleHelp;
+export const I = (n: string, s = 18): string =>
   '<svg aria-hidden="true" width="' +
   s +
   '" height="' +

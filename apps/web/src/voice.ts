@@ -1,29 +1,68 @@
-import { pack } from './model.mjs';
-import { I } from './icons.mjs';
-import { btn, esc, nick } from './view.mjs';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const fresh = (s) => s && Math.abs(Date.now() - s.at) < 90000;
+import { pack } from './model.ts';
+import { I } from './icons.ts';
+import { btn, esc, nick } from './view.ts';
+
+type VoiceApi = (op: string, args?: any, cache?: boolean) => Promise<any>
+type Peer = {
+  pc: RTCPeerConnection
+  key: string
+  sid: string
+  stream: MediaStream
+  audio?: RTCRtpSender
+  video?: RTCRtpSender
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const fresh = (s: any) => s && Math.abs(Date.now() - s.at) < 90000;
 export class Voice {
-  constructor(api, notice, refresh, ice) {
-    Object.assign(this, { api, notice, refresh, ice });
-    this.peers = new Map();
-    this.seen = new Set();
-    this.volumes = new Map();
-    this.el = document.querySelector('#call');
+  api: VoiceApi;
+  notice: (msg: string, bad?: boolean) => void;
+  refresh: (force?: boolean) => Promise<void>;
+  ice: RTCIceServer[] | undefined;
+  peers = new Map<string, Peer>();
+  seen = new Set<string>();
+  volumes = new Map<string, number>();
+  el: HTMLElement;
+  last = 0;
+  room = '';
+  sid: string | null = null;
+  c = '';
+  hand = false;
+  self = '';
+  listen = false;
+  muted = false;
+  deaf = false;
+  ptt = false;
+  held = false;
+  ctx: AudioContext | null = null;
+  mix: MediaStreamAudioDestinationNode | null = null;
+  input: MediaStream | null = null;
+  local!: MediaStream;
+  m: any = null;
+  updating = false;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  video: string | null = null;
+
+  constructor(api: VoiceApi, notice: (msg: string, bad?: boolean) => void, refresh: (force?: boolean) => Promise<void>, ice?: RTCIceServer[]) {
+    this.api = api;
+    this.notice = notice;
+    this.refresh = refresh;
+    this.ice = ice;
+    this.el = document.querySelector('#call') as HTMLElement;
   }
-  async ping(end = false) {
+  async ping(end = false): Promise<void> {
     this.last = Date.now();
-    return this.api('send', {
+    await this.api('send', {
       room: this.room,
       text: pack({ k: 'call', sid: this.sid, c: this.c, end, hand: this.hand }),
     });
   }
-  async join(m, c) {
+  async join(m: any, c: any): Promise<void> {
     if (this.sid) await this.leave();
     const listen =
       c.type === 'stage' &&
       !m.admin &&
-      !m.space.roles.find((r) => r.id === m.space.assign[m.self])?.speak;
+      !m.space.roles.find((r: any) => r.id === m.space.assign[m.self])?.speak;
     const local = new MediaStream();
     if (!listen) {
       const input = await navigator.mediaDevices.getUserMedia({
@@ -65,7 +104,7 @@ export class Voice {
       throw e;
     }
   }
-  async leave(post = true) {
+  async leave(post = true): Promise<void> {
     if (!this.sid) return;
     const bye = post ? this.ping(true).catch(this.notice) : null;
     clearTimeout(this.timer);
@@ -81,13 +120,13 @@ export class Voice {
     this.el.replaceChildren();
     await bye;
   }
-  async update(m, blocked = []) {
+  async update(m: any, blocked: string[] = []): Promise<void> {
     if (!this.sid || this.room !== m.owner || this.updating) return;
     this.m = m;
     this.updating = true;
     try {
       const active = [...m.sessions.values()].filter(
-        (s) =>
+        (s: any) =>
           s.key !== this.self &&
           !blocked.includes(s.key) &&
           m.byKey.has(s.key) &&
@@ -95,12 +134,12 @@ export class Voice {
           s.c === this.c,
       );
       for (const [k, p] of this.peers)
-        if (!active.some((s) => s.key === k && s.sid === p.sid)) {
+        if (!active.some((s: any) => s.key === k && s.sid === p.sid)) {
           p.pc.close();
           this.peers.delete(k);
           this.render();
         }
-      if (!m.space.channels.some((c) => c.id === this.c && ['voice', 'stage'].includes(c.type))) {
+      if (!m.space.channels.some((c: any) => c.id === this.c && ['voice', 'stage'].includes(c.type))) {
         await this.leave();
         return;
       }
@@ -132,7 +171,8 @@ export class Voice {
               const track = this.local.getTracks().find((x) => x.kind === kind);
               t.direction = 'sendrecv';
               if (track) await t.sender.replaceTrack(track);
-              p[kind] = t.sender;
+              if (kind === 'video') p.video = t.sender
+              else p.audio = t.sender;
             }
             await this.signal(p, 'answer');
           } else if (sig.type === 'answer' && p?.pc.signalingState === 'have-local-offer') {
@@ -140,15 +180,15 @@ export class Voice {
           }
         }
       }
-    } catch (e) {
+    } catch (e: any) {
       this.notice('Call · ' + e.message);
     } finally {
       this.updating = false;
     }
   }
-  make(s, answer = false) {
+  make(s: any, answer = false): Peer {
     const pc = new RTCPeerConnection({ iceServers: this.ice });
-    const p = { pc, key: s.key, sid: s.sid, stream: new MediaStream() };
+    const p: Peer = { pc, key: s.key, sid: s.sid, stream: new MediaStream() };
     this.peers.set(s.key, p);
     if (!answer)
       for (const kind of ['audio', 'video']) {
@@ -167,13 +207,14 @@ export class Voice {
     this.render();
     return p;
   }
-  async signal(p, type) {
+  async signal(p: Peer, type: 'offer' | 'answer'): Promise<void> {
     const sid = this.sid,
       pc = p.pc;
     await pc.setLocalDescription(type === 'offer' ? await pc.createOffer() : await pc.createAnswer());
     for (let i = 0; i < 60 && pc.iceGatheringState !== 'complete'; i++) await sleep(100);
     if (!sid || sid !== this.sid || pc.signalingState === 'closed') return;
-    if (!pc.localDescription.sdp.includes('a=candidate:'))
+    const description = pc.localDescription;
+    if (!description || !description.sdp.includes('a=candidate:'))
       throw Error('No ICE candidates. Configure a reachable STUN or TURN service and rejoin.');
     await this.api('dm', {
       room: this.room,
@@ -185,32 +226,34 @@ export class Voice {
         from: this.self,
         to: p.key,
         type,
-        sdp: pc.localDescription.sdp,
+        sdp: description.sdp,
       }),
     });
   }
-  syncMic() {
+  syncMic(): void {
     this.input
       ?.getAudioTracks()
       .forEach((t) => (t.enabled = !this.muted && !this.deaf && (!this.ptt || this.held)));
   }
-  talk(pressed) {
+  talk(pressed: boolean): void {
     if (!this.sid || !this.ptt || this.held === pressed) return;
     this.held = pressed;
     this.syncMic();
     this.el.querySelector('[data-act=ptt]')?.classList.toggle('speaking', pressed);
   }
-  async tone(effect) {
-    if (!this.ctx || !this.sid || this.listen || this.deaf) return;
+  async tone(effect: string): Promise<void> {
+    if (!this.ctx || !this.mix || !this.sid || this.listen || this.deaf) return;
     await this.ctx.resume();
     const ctx = this.ctx;
-    const melody = {
+    const melody: Record<string, number[]> = {
       bell: [523, 659, 784],
       drop: [440, 330, 220, 110],
       jingle: [740, 880, 1174, 1480],
       ping: [988, 1318],
-    }[effect];
-    for (const [i, f] of melody.entries()) {
+    };
+    const notes = melody[effect];
+    if (!notes) return;
+    for (const [i, f] of notes.entries()) {
       const o = ctx.createOscillator(),
         g = ctx.createGain(),
         t = ctx.currentTime + i * 0.115;
@@ -225,7 +268,7 @@ export class Voice {
       o.stop(t + 0.44);
     }
   }
-  async control(op) {
+  async control(op: string): Promise<void> {
     if (!this.sid) return;
     if (op === 'hangup') {
       await this.leave();
@@ -246,7 +289,7 @@ export class Voice {
     this.syncMic();
     if (['camera', 'share', 'stop-video'].includes(op) && !this.listen) {
       const prev = this.local.getVideoTracks()[0];
-      let next = null;
+      let next: MediaStreamTrack | null = null;
       if (op !== 'stop-video' && !(prev && this.video === op)) {
         const media =
           op === 'camera'
@@ -263,13 +306,16 @@ export class Voice {
         this.local.removeTrack(prev);
       }
       if (next) this.local.addTrack(next);
-      await Promise.all([...this.peers.values()].map((p) => p.video.replaceTrack(next)));
+      await Promise.all([...this.peers.values()].map((p) => p.video?.replaceTrack(next)));
     }
     this.render();
   }
-  render() {
+  render(): void {
     if (!this.sid) return;
-    const vids = [{ stream: this.local, key: this.self }, ...this.peers.values()];
+    const vids: { stream: MediaStream; key: string; pc?: RTCPeerConnection }[] = [
+      { stream: this.local, key: this.self },
+      ...this.peers.values(),
+    ];
     this.el.innerHTML = `<div class="stage">${vids.map(({ key, pc }) => `<figure><video autoplay playsinline muted></video><figcaption>${esc(nick(this.m, key))} · ${pc ? esc(pc.connectionState) : this.listen ? 'Listening' : this.muted || this.deaf ? 'Muted' : 'You'}</figcaption></figure>`).join('')}</div><div class="controls">
    ${this.listen ? btn('hand', 'Hand', 'Raise or lower hand', '', this.hand ? 'selected' : '') : btn('mic', this.muted ? 'MicOff' : 'Mic', 'Toggle mic') + btn('camera', 'Video', 'Camera') + btn('share', 'MonitorUp', 'Share screen') + btn('ptt', 'Keyboard', 'Push to talk · Hold V', '', this.ptt ? 'selected' : '') + btn('soundboard', 'Music', 'Soundboard')}
    ${btn('deaf', this.deaf ? 'HeadphoneOff' : 'Headphones', 'Deafen')}${btn('hangup', 'PhoneOff', 'Disconnect', '', 'danger')}</div>`;
@@ -292,7 +338,7 @@ export class Voice {
           v.volume = Number(range.value);
           this.volumes.set(vids[i].key, v.volume);
         };
-        v.parentElement.append(range);
+        v.parentElement?.append(range);
       }
       v.play().catch(() => {
         v.controls = true;

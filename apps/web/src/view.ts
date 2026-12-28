@@ -1,15 +1,15 @@
-import { I } from './icons.mjs';
-import { attachment } from './model.mjs';
-export const esc = (s) =>
+import { I } from './icons.ts';
+import { attachment } from './model.ts';
+export const esc = (s: unknown): string =>
   String(s ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    (c) => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c],
   );
-export const btn = (op, icon, label, id = '', cls = '', n = 18) =>
+export const btn = (op: string, icon: string, label: string, id = '', cls = '', n = 18): string =>
   `<button class="ic ${cls}" title="${esc(label)}" aria-label="${esc(label)}" data-act="${op}" data-id="${esc(id)}">${I(icon, n)}</button>`;
-export const action = (op, label, icon = '', id = '', cls = '') =>
+export const action = (op: string, label: string, icon = '', id = '', cls = ''): string =>
   `<button data-act="${op}" data-id="${esc(id)}" class="${cls}">${icon ? I(icon, 17) : ''}${esc(label)}</button>`;
-export const cIcon = (t) =>
+export const cIcon = (t: string): string =>
   ({
     voice: 'Volume2',
     text: 'Hash',
@@ -17,9 +17,10 @@ export const cIcon = (t) =>
     announcement: 'Megaphone',
     forum: 'MessagesSquare',
     dm: 'AtSign',
-  })[t] || 'Hash';
-export const time = (d) => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-export const day = (d) =>
+  } as Record<string, string>)[t] || 'Hash';
+export const time = (d: string | number | Date): string =>
+  new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+export const day = (d: string | number | Date): string =>
   new Date(d).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 export const emoji = [
   '🔥',
@@ -75,7 +76,7 @@ export const color = [
   '#f69383',
   '#95cf8c',
 ];
-const index = (m, k) => {
+const index = (m: any, k: string | undefined): number => {
   const i = m.statuses.get(k)?.avatar;
   return Number.isInteger(i) && i >= 0 && i < 8 ? i : (k?.charCodeAt(0) || 0) % 8;
 };
@@ -90,18 +91,18 @@ const shapes = [
   '<circle cx="13" cy="14" r="9" fill="#793d46"/><circle cx="35" cy="14" r="9" fill="#793d46"/><circle cx="24" cy="28" r="18" fill="#9c5851"/><ellipse cx="24" cy="34" rx="10" ry="8" fill="#ffc496"/><circle cx="16" cy="23" r="3"/><circle cx="32" cy="23" r="3"/><circle cx="24" cy="31" r="3"/>',
   '<circle cx="13" cy="17" r="9" fill="#5a9f59"/><circle cx="35" cy="17" r="9" fill="#5a9f59"/><ellipse cx="24" cy="29" rx="20" ry="15" fill="#e4f7ae"/><circle cx="13" cy="17" r="4"/><circle cx="35" cy="17" r="4"/><path d="M15 29q9 8 18 0" stroke="#51905d" stroke-width="3" fill="none"/>',
 ];
-export const face = (i) =>
+export const face = (i: number): string =>
   `<svg viewBox="0 0 48 48" fill="#292338" aria-hidden="true"><rect width="48" height="48" fill="${color[i]}"/>${shapes[i]}</svg>`;
-export function avatar(m, k, size = 40) {
+export function avatar(m: any, k: string, size = 40): string {
   const i = index(m, k);
   return `<button class="avatar" style="--size:${size}px" data-act="person" data-id="${esc(k)}" aria-label="View ${esc(nick(m, k))}">${face(i)}</button>`;
 }
-export const nick = (m, k) => m.byKey.get(k)?.nickname || k?.slice(0, 8) || 'Former member';
-export const role = (m, k) => m.space.roles.find((r) => r.id === m.space.assign[k]);
-export const hue = (m, k) => role(m, k)?.color || color[index(m, k)];
-export const empty = (icon, head, info = '') =>
+export const nick = (m: any, k?: string): string => m.byKey.get(k)?.nickname || k?.slice(0, 8) || 'Former member';
+export const role = (m: any, k: string): any => m.space.roles.find((r: any) => r.id === m.space.assign[k]);
+export const hue = (m: any, k: string): string => role(m, k)?.color || color[index(m, k)];
+export const empty = (icon: string, head: string, info = ''): string =>
   `<div class="empty">${I(icon, 32)}<h3>${esc(head)}</h3><p>${esc(info)}</p></div>`;
-export function rich(s, m) {
+export function rich(s: unknown, m: any): string {
   const segments = String(s).split(
     /(```[\s\S]{1,10000}?```|`[^`\n]{1,1000}`|\*\*[^*\n]{1,1000}\*\*|~~[^~\n]{1,1000}~~|\|\|[^|\n]{1,1000}\|\||https?:\/\/[^\s<>"']+|[@#][\p{L}\p{N}_-]+|:[a-zA-Z0-9_-]+:|\*[^*\n]{1,1000}\*)/gu,
   );
@@ -113,16 +114,16 @@ export function rich(s, m) {
         return '<a rel="noopener noreferrer nofollow" target="_blank" href="' + x + '">' + x + '</a>';
       if (t[0] === '@') return '<span class="mention">' + x + '</span>';
       if (t[0] === '#') {
-        const c = m.space.channels.find((v) => v.name === t.slice(1));
+        const c = m.space.channels.find((v: any) => v.name === t.slice(1));
         return c ? action('channel', t, '', c.id, 'mention') : x;
       }
       if (t[0] === ':') {
-        const e = m.space.emotes.find((v) => v.name === t.slice(1, -1));
+        const e = m.space.emotes.find((v: any) => v.name === t.slice(1, -1));
         if (e && attachment({ name: e.name, url: e.src })?.url.startsWith('data:image'))
           return '<img class="emote" alt="' + x + '" src="' + e.src + '">';
         return x;
       }
-      const pair = t.startsWith('```')
+      const pair: [string, number] = t.startsWith('```')
         ? ['pre', 3]
         : t[0] === '`'
           ? ['code', 1]
@@ -147,7 +148,7 @@ export function rich(s, m) {
     })
     .join('');
 }
-export function media(p) {
+export function media(p: any): string {
   if (p.art)
     return (
       '<button data-act="preview" data-id="' +
@@ -165,11 +166,11 @@ export function media(p) {
     return `<audio controls preload="metadata" src="${f.url}"></audio>`;
   return `<a href="${f.url}" class="file" download="${esc(f.name)}">${I('File', 22)}${esc(f.name)}${I('Download')}</a>`;
 }
-export function poll(p) {
+export function poll(p: any): string {
   if (!p.options) return '';
   const expired = p.deadline && p.deadline < Date.now();
   return `<div class="poll">${p.event ? '<div class="row">' + I('Calendar') + esc(new Date(p.event).toLocaleString()) + '</div>' : ''}${p.options
-    .map((o, i) => {
+    .map((o: any, i: number) => {
       const n = [...p.votes.values()].filter((v) => v === i).length;
       return `<button class="${p.votes.get(p.self) === i ? 'voted' : ''}" data-act="vote" data-id="${esc(p.id)}" data-option="${i}" ${expired ? 'disabled' : ''} style="--share:${(100 * n) / (p.votes.size || 1)}%"><span>${esc(o)}</span><b>${n}</b></button>`;
     })
@@ -179,11 +180,15 @@ export function poll(p) {
 }
 
 // One component for every secret phrase (recovery phrase, passphrase): hidden by default, with a show/hide toggle.
-const eyeButton = (shown, what) =>
+const eyeButton = (shown: boolean, what: string): string =>
   `<button type="button" class="ic secret-toggle" data-act="secret-toggle" aria-pressed="${shown}" aria-label="${shown ? 'Hide' : 'Show'} ${esc(what)}" title="${shown ? 'Hide' : 'Show'}">${I(shown ? 'EyeOff' : 'Eye', 17)}</button>`;
-export const secretField = (label, name, { required = true, max = 1000, hint = '' } = {}) =>
+export const secretField = (
+  label: string,
+  name: string,
+  { required = true, max = 1000, hint = '' }: { required?: boolean; max?: number; hint?: string } = {},
+): string =>
   `<label>${esc(label)}<span class="secret"><input type="password" name="${esc(name)}" data-secret maxlength="${max}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" ${required ? 'required' : ''}>${eyeButton(false, label)}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</label>`;
-export const secretWords = (phrase, label = 'recovery phrase') => {
+export const secretWords = (phrase: string, label = 'recovery phrase'): string => {
   const words = String(phrase).split(' ');
   return `<div class="secret secret-words">${eyeButton(false, label)}<div class="recovery-words" role="group" aria-label="${esc(label)}">${words.map((w, i) => `<span><small>${i + 1}</small><b>${esc(w)}</b></span>`).join('')}</div></div>`;
 };

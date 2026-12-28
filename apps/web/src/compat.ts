@@ -6,11 +6,22 @@
 export const MESSAGES = {
   'upgrade-available': 'A newer Freecord is available',
   'upgrade-required': 'Update required to keep sending messages',
-}
+} as const
 
 export const SEND_BLOCK_MESSAGE = 'Update Freecord to keep sending messages.'
 
-export function compatBanner(status, dismissed = false) {
+export type CompatStatus = 'ok' | 'upgrade-available' | 'upgrade-required'
+
+export interface CompatBanner {
+  visible: boolean
+  status: CompatStatus
+  role: 'status' | 'alert'
+  dismissible: boolean
+  blockSend: boolean
+  message: string
+}
+
+export function compatBanner(status: string, dismissed = false): CompatBanner {
   if (status === 'upgrade-required')
     return {
       visible: true,

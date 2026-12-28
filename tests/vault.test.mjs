@@ -7,7 +7,7 @@ import {
   restore,
   seal,
   validateRecoveryPhrase,
-} from '../apps/web/src/vault.mjs'
+} from '../apps/web/src/vault.ts'
 import { pub, secret } from '../packages/crypto/src/keys.mjs'
 
 const sampleProfiles = () => {

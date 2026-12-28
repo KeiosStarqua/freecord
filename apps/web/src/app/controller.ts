@@ -1,30 +1,137 @@
-import { seal, restore, generateRecoveryPhrase, deriveRecovery, validateRecoveryPhrase } from '../vault.mjs'
-import { I } from '../icons.mjs'
-import { build, pack, canPost, attachment } from '../model.mjs'
-import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.mjs'
+import { seal, restore, generateRecoveryPhrase, deriveRecovery, validateRecoveryPhrase } from '../vault.ts'
+import { I } from '../icons.ts'
+import { build, pack, canPost, attachment } from '../model.ts'
+import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
 import {
   esc, btn, action, secretField, secretWords, cIcon, time, day, emoji, color, face, avatar, nick, role, hue, empty, rich, media, poll,
-} from '../view.mjs'
-import { Voice } from '../voice.mjs'
+} from '../view.ts'
+import { Voice } from '../voice.ts'
 
-const input = (label, name, value = '', max = 48, type = 'text', required = true) =>
+const input = (label: string, name: string, value: string | number = '', max = 48, type = 'text', required = true): string =>
   `<label>${esc(label)}<input type="${type}" name="${name}" value="${esc(value)}" maxlength="${max}" ${required ? 'required' : ''}></label>`
-const area = (label, name, value = '', max = 1000, required = true) =>
+const area = (label: string, name: string, value = '', max = 1000, required = true): string =>
   `<label>${esc(label)}<textarea name="${name}" rows="3" maxlength="${max}" ${required ? 'required' : ''}>${esc(value)}</textarea></label>`
-const check = (label, name, yes = false) =>
+const check = (label: string, name: string, yes = false): string =>
   `<label class="row"><input type="checkbox" name="${name}" ${yes ? 'checked' : ''}>${esc(label)}</label>`
-const select = (label, name, opts, value) =>
+const select = (label: string, name: string, opts: [string, string][], value?: string | number): string =>
   `<label>${label}<select name="${name}">${opts.map(([k, v]) => `<option value="${esc(k)}" ${k === value ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`
-const iconList = (list) => '<div class="list">' + list.map((a) => action(...a)).join('') + '</div>'
-const toggle = (list, k) => {
+const iconList = (list: string[][]): string => '<div class="list">' + list.map((a: any) => action(...(a as [string, string, string?, string?, string?]))).join('') + '</div>'
+const toggle = (list: string[], k: string): void => {
   const i = list.indexOf(k)
   if (i === -1) list.push(k)
   else list.splice(i, 1)
 }
-const idOf = () => crypto.randomUUID().slice(0, 12)
-const nativeGlobal = () => globalThis.freecordClient
+const idOf = (): string => crypto.randomUUID().slice(0, 12)
+const nativeGlobal = (): any => (globalThis as any).freecordClient
+
+type ModalCallback = (fields: any) => any
+interface ModalProgress { done: number | null; total?: number; text: string }
+interface ModalState {
+  id: number
+  title: string
+  html: string
+  callback: ModalCallback | null
+  submit: string
+  error: string
+  progress: ModalProgress | null
+  submitText: string
+  busy: boolean
+}
+interface Pref { theme: string; density: boolean; alerts: boolean; presence?: boolean; private?: boolean }
+interface LocalState {
+  blocked: string[]
+  saved: string[]
+  mute: string[]
+  read: Record<string, number>
+  dest?: string
+  fold?: string[]
+}
+interface SessionState { mode: string; profile: string; ice?: RTCIceServer[]; token?: string }
+interface StorageLike { getItem(k: string): string | null; setItem(k: string, v: string): void }
+type Listener = () => void
+type KeyLike = {
+  key: string
+  code?: string
+  shiftKey?: boolean
+  isComposing?: boolean
+  ctrlKey?: boolean
+  metaKey?: boolean
+  altKey?: boolean
+  target: EventTarget & { closest?: (selector: string) => Element | null }
+  preventDefault(): void
+}
+type PasteLike = { clipboardData?: { files?: FileList | null } | null; preventDefault(): void }
 
 export class FreecordController {
+  version = 0
+  listeners = new Set<Listener>()
+  cacheMem = new Map<string, any>()
+  native: any
+  storage: StorageLike | null = null
+  session: SessionState | null = null
+  key = ''
+  pref: Pref = { theme: 'dark', density: false, alerts: false }
+  m: any = null
+  rooms: any[] = []
+  room = ''
+  dest = 'general'
+  thread = ''
+  reply = ''
+  edit = ''
+  file: any = null
+  etag = ''
+  working = false
+  tag = ''
+  drawer = ''
+  mode = 'chat'
+  scroll = true
+  online = false
+  search = ''
+  pendingInvite = ''
+  lastSnapshot = 0
+  local: LocalState = { blocked: [], saved: [], mute: [], read: {} }
+  draftValue = ''
+  record: (MediaRecorder & { cancelled?: boolean }) | null = null
+  recordTimer: ReturnType<typeof setTimeout> | null = null
+  refreshing: Promise<void> | null = null
+  statusText = ''
+  noticeState = { msg: '', bad: false, show: false }
+  noticeTimer: ReturnType<typeof setTimeout> | null = null
+  modal: ModalState | null = null
+  selectModalText = false
+  splash = true
+  showSide = false
+  showPeople = false
+  hidePeople = false
+  railHtml = ''
+  sideHtml = ''
+  topHtml = ''
+  peopleHtml = ''
+  chatHtml = ''
+  contextHtml = ''
+  draftPlaceholder = 'Message'
+  draftDisabled = false
+  resultsHtml = ''
+  panelTitle = ''
+  pageTitle = 'Freecord'
+  sendBusy = false
+  sendIcon = 'Send'
+  draftEl: HTMLTextAreaElement | null = null
+  voice: Voice | null = null
+  unmounted = false
+  compatStatus = 'ok'
+  compatDismissed = false
+  releaseChecking = false
+  initialized = false
+  migratedPhrase = ''
+  nextModalId = 0
+  onClick!: (e: MouseEvent) => void
+  onKeyUp!: (e: KeyboardEvent) => void
+  onBlur!: () => void
+  onKeyDown!: (e: KeyboardEvent) => void
+  onVisibility!: () => void
+  onHashChange!: () => void
+
   constructor() {
     this.version = 0
     this.listeners = new Set()
@@ -89,70 +196,70 @@ export class FreecordController {
   }
 
   // ---- store -------------------------------------------------------------
-  subscribe = (fn) => {
+  subscribe = (fn: Listener): (() => void) => {
     this.listeners.add(fn)
     return () => this.listeners.delete(fn)
   }
-  emit() {
+  emit(): void {
     if (this.unmounted) return
     this.version++
     for (const fn of this.listeners) fn()
   }
 
   // ---- preferences / local storage --------------------------------------
-  get(k, d) {
+  get(k: string, d?: any): any {
     try {
-      return JSON.parse(this.storage.getItem(this.key + k)) ?? d
+      return JSON.parse(this.storage!.getItem(this.key + k) ?? 'null') ?? d
     } catch {
       return d
     }
   }
-  set(k, v) {
-    this.storage.setItem(this.key + k, JSON.stringify(v))
+  set(k: string, v: any): void {
+    this.storage!.setItem(this.key + k, JSON.stringify(v))
   }
-  loadStored() {
+  loadStored(): void {
     this.pref = { theme: 'dark', density: false, alerts: false, ...this.get('prefs', {}) }
     this.apply()
   }
-  apply() {
+  apply(): void {
     document.body.dataset.theme = this.pref.theme
     document.body.classList.toggle('dense', !!this.pref.density)
   }
-  save() {
+  save(): void {
     this.set('.' + this.room, this.local)
   }
-  isDM() {
+  isDM(): boolean {
     return this.dest.startsWith('@')
   }
-  current() {
+  current(): any {
     return this.isDM()
       ? { id: this.dest, type: 'dm', name: nick(this.m, this.dest.slice(1)), topic: 'Private · Freecord direct message' }
-      : this.m.space.channels.find((x) => x.id === this.dest) || this.m.space.channels[0]
+      : this.m.space.channels.find((x: any) => x.id === this.dest) || this.m.space.channels[0]
   }
-  posts() {
+  posts(): any[] {
     return [...this.m.posts, ...this.m.dms].filter(
-      (p) =>
+      (p: any) =>
         !p.join &&
         !this.local.blocked.includes(p.key) &&
         (!p.dm || !this.local.blocked.includes(p.channel.slice(1))),
     )
   }
-  recordOf(id) {
-    return this.posts().find((p) => p.id === id)
+  recordOf(id: string): any {
+    return this.posts().find((p: any) => p.id === id)
   }
-  draftKey() {
+  draftKey(): string {
     return this.room + '-' + this.dest + '-' + this.thread
   }
-  saveDraftKey() {
+  saveDraftKey(): string {
     return this.draftKey()
   }
-  error(e) {
+  error(e: any): void {
     this.notice(e?.message || e, true)
   }
-  compat() {
+  compat(): ReturnType<typeof compatBanner> {
     return compatBanner(this.compatStatus, this.compatDismissed)
   }
-  checkCompat() {
+  checkCompat(): void {
     this.applyCompat()
     // Ask the release-registry contract for a newer signed pointer in the
     // background (never blocks the UI); re-evaluate if it changed anything.
@@ -166,7 +273,7 @@ export class FreecordController {
         this.releaseChecking = false
       })
   }
-  applyCompat() {
+  applyCompat(): void {
     let status = 'ok'
     try {
       status = this.native?.compat?.().status || 'ok'
@@ -179,12 +286,12 @@ export class FreecordController {
       this.emit()
     }
   }
-  dismissUpgrade() {
+  dismissUpgrade(): void {
     this.compatDismissed = true
     this.emit()
   }
-  notice(msg, bad = false) {
-    clearTimeout(this.noticeTimer)
+  notice(msg: unknown, bad = false): void {
+    clearTimeout(this.noticeTimer ?? undefined)
     this.noticeState = { msg: String(msg), bad, show: true }
     this.noticeTimer = setTimeout(
       () => {
@@ -197,8 +304,7 @@ export class FreecordController {
   }
 
   // ---- dialogs -----------------------------------------------------------
-  nextModalId = 0
-  dialog(title, html, callback = null, submit = 'Save') {
+  dialog(title: string, html: string, callback: ModalCallback | null = null, submit = 'Save'): void {
     this.modal = {
       id: ++this.nextModalId,
       title,
@@ -213,40 +319,40 @@ export class FreecordController {
     this.selectModalText = false
     this.emit()
   }
-  closeModal() {
+  closeModal(): void {
     if (!this.modal) return
     this.modal = null
     this.emit()
   }
-  modalBusy(busy) {
+  modalBusy(busy: boolean): void {
     if (this.modal) {
       this.modal.busy = busy
       this.emit()
     }
   }
-  modalError(error) {
+  modalError(error: string): void {
     if (this.modal) {
       this.modal.error = error
       this.emit()
     }
   }
-  modalProgress(progress, submitText = '') {
+  modalProgress(progress: ModalProgress, submitText = ''): void {
     if (this.modal) {
       this.modal.progress = progress
       this.modal.submitText = submitText
       this.emit()
     }
   }
-  modalSubmitText(text) {
+  modalSubmitText(text: string): void {
     if (this.modal) {
       this.modal.submitText = text
       this.emit()
     }
   }
-  async submitModal(fields) {
+  async submitModal(fields: any): Promise<void> {
     const modal = this.modal
     if (!modal || !modal.callback || modal.busy || this.working) return
-    this.modal.error = ''
+    modal.error = ''
     modal.busy = true
     this.working = true
     this.emit()
@@ -254,7 +360,7 @@ export class FreecordController {
     try {
       await modal.callback(fields)
       if (this.modal === modal) this.closeModal()
-    } catch (e) {
+    } catch (e: any) {
       if (this.modal === modal) {
         modal.error = e?.message || String(e)
         next = e?.done != null ? 'Retry' : ''
@@ -272,13 +378,13 @@ export class FreecordController {
   }
 
   // ---- API ---------------------------------------------------------------
-  async api(op, args = {}, cache = false) {
+  async api(op: string, args: any = {}, cache = false): Promise<any> {
     if (this.native) {
       const value = await this.native.call(op, { room: this.room, ...args })
       if (op === 'snapshot') {
         const tag = JSON.stringify([
           value.space.v,
-          value.messages.map((x) => [x.message_id, x.edited, x.content, x.reactions]),
+          value.messages.map((x: any) => [x.message_id, x.edited, x.content, x.reactions]),
           value.inbox,
           value.reports,
           value.moderation,
@@ -295,7 +401,7 @@ export class FreecordController {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-freecord': this.session.token,
+        'x-freecord': this.session!.token ?? '',
         ...(cache && this.etag ? { 'If-None-Match': this.etag } : {}),
       },
       body: JSON.stringify({ op, room: this.room, ...args }),
@@ -308,13 +414,13 @@ export class FreecordController {
   }
 
   // ---- identity backup / vault ------------------------------------------
-  async newRecoveryIdentity() {
+  async newRecoveryIdentity(): Promise<string> {
     const phrase = generateRecoveryPhrase()
     const { vaultToken } = await deriveRecovery(phrase)
     await this.native.createAutoVault(vaultToken)
     return phrase
   }
-  async showBackup(phrase) {
+  async showBackup(phrase?: string): Promise<void> {
     if (!this.native) return
     const recovery = validateRecoveryPhrase(phrase || generateRecoveryPhrase())
     const data = await seal(this.native.users, recovery)
@@ -341,7 +447,7 @@ export class FreecordController {
   }
 
   // ---- boot / refresh ----------------------------------------------------
-  reset() {
+  reset(): void {
     this.edit = ''
     this.reply = ''
     this.file = null
@@ -351,7 +457,7 @@ export class FreecordController {
     this.scroll = true
     this.mode = 'chat'
   }
-  loading(text) {
+  loading(text: string): void {
     this.splash = true
     this.chatHtml =
       '<div class="welcome"><div class="hill"></div><img width="56" src="/logo.svg" alt=""><h1>Freecord</h1><div class="mx-auto mt-14 h-26 w-26 animate-spin rounded-full border-2 border-border border-t-accent" aria-hidden="true"></div><p role="status">' +
@@ -359,13 +465,13 @@ export class FreecordController {
       '</p><small>A new peer may take a minute to load a room.</small></div>'
     this.emit()
   }
-  async boot(to) {
+  async boot(to?: string): Promise<void> {
     if (!this.m) this.loading('Connecting to your Freenet peer…')
     try {
       this.rooms = await this.api('rooms')
       this.rooms.sort(
-        (a, b) =>
-          (b.name === 'Orbit Studio') - (a.name === 'Orbit Studio') || a.name.localeCompare(b.name),
+        (a: any, b: any) =>
+          Number(b.name === 'Orbit Studio') - Number(a.name === 'Orbit Studio') || a.name.localeCompare(b.name),
       )
       if (!this.rooms.length) {
         if (this.voice?.sid) await this.voice.leave(false)
@@ -373,11 +479,11 @@ export class FreecordController {
         return
       }
       const target =
-        [to, this.get('last', ''), this.rooms.find((x) => x.name === 'Orbit Studio')?.owner_key].find((id) =>
-          this.rooms.some((x) => x.owner_key === id),
+        [to, this.get('last', ''), this.rooms.find((x: any) => x.name === 'Orbit Studio')?.owner_key].find((id: any) =>
+          this.rooms.some((x: any) => x.owner_key === id),
         ) || this.rooms[0].owner_key
       if (target !== this.room || !this.m) {
-        if (this.voice?.sid) await this.voice.leave(this.rooms.some((r) => r.owner_key === this.room))
+        if (this.voice?.sid) await this.voice.leave(this.rooms.some((r: any) => r.owner_key === this.room))
         this.room = target
         this.etag = ''
         this.set('last', this.room)
@@ -390,12 +496,12 @@ export class FreecordController {
         this.draftValue = this.get(this.draftKey(), '')
         await this.refresh(true)
       } else await this.refresh(true)
-    } catch (e) {
+    } catch (e: any) {
       if (!this.m) this.welcome(e.message)
       else this.error(e)
     }
   }
-  welcome(msg = '') {
+  welcome(msg = ''): void {
     this.m = null
     this.room = ''
     this.splash = true
@@ -404,11 +510,11 @@ export class FreecordController {
     this.sideHtml = ''
     this.peopleHtml = ''
     this.topHtml = ''
-    this.chatHtml = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory', 'Find by key', 'Compass')}${action('claim', 'Check application', 'KeyRound')}${this.native && !this.native.vaultCtx && this.native.vaultToken ? action('unlock', 'Unlock identity', 'KeyRound') : ''}${this.native ? action('recover', 'Use recovery phrase', 'KeyRound') + action('restore', 'Open identity file', 'KeyRound') : ''}${action('reload', 'Retry', 'RefreshCw')}</div>${this.rooms.map((r) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`
+    this.chatHtml = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory', 'Find by key', 'Compass')}${action('claim', 'Check application', 'KeyRound')}${this.native && !this.native.vaultCtx && this.native.vaultToken ? action('unlock', 'Unlock identity', 'KeyRound') : ''}${this.native ? action('recover', 'Use recovery phrase', 'KeyRound') + action('restore', 'Open identity file', 'KeyRound') : ''}${action('reload', 'Retry', 'RefreshCw')}</div>${this.rooms.map((r: any) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`
     this.pageTitle = 'Freecord'
     this.emit()
   }
-  async refresh(force = false) {
+  async refresh(force = false): Promise<void> {
     if (!this.room) return
     if (this.refreshing) {
       if (!force) return
@@ -435,12 +541,12 @@ export class FreecordController {
       this.m = build(raw, prev?.space || this.get('layout.' + this.room, null))
       this.etag = raw.tag
       if (this.m.space.v !== prev?.space.v) this.set('layout.' + this.room, this.m.space)
-      if (this.isDM() ? !this.m.byKey.has(this.dest.slice(1)) : !this.m.space.channels.some((c) => c.id === this.dest))
+      if (this.isDM() ? !this.m.byKey.has(this.dest.slice(1)) : !this.m.space.channels.some((c: any) => c.id === this.dest))
         this.dest = 'general'
       if (prev && this.pref.alerts && document.hidden && window.Notification?.permission === 'granted') {
-        const old = new Set([...prev.posts, ...prev.dms].map((x) => x.id))
+        const old = new Set([...prev.posts, ...prev.dms].map((x: any) => x.id))
         const latest = this.posts()
-          .filter((p) => p.key !== this.m.self && !old.has(p.id) && !this.local.mute.includes(p.channel))
+          .filter((p: any) => p.key !== this.m.self && !old.has(p.id) && !this.local.mute.includes(p.channel))
           .at(-1)
         if (latest)
           new Notification('Freecord · ' + nick(this.m, latest.key), {
@@ -460,7 +566,7 @@ export class FreecordController {
     })()
     try {
       await this.refreshing
-    } catch (e) {
+    } catch (e: any) {
       this.online = false
       if (this.m) {
         this.statusText = 'Peer unavailable'
@@ -471,16 +577,16 @@ export class FreecordController {
       this.refreshing = null
     }
   }
-  async write(op, p = {}) {
+  async write(op: string, p: any = {}): Promise<any> {
     const out = await this.api(op, p)
     try {
       await this.refresh(true)
-    } catch (e) {
+    } catch (e: any) {
       this.error('Action sent. Refresh failed · ' + e.message)
     }
     return out
   }
-  async manifest(log, fn) {
+  async manifest(log: string, fn: (s: any) => any): Promise<void> {
     if (!this.m.admin) throw Error('Owner only')
     const s = structuredClone(this.m.space)
     fn(s)
@@ -490,14 +596,14 @@ export class FreecordController {
     this.fits(text)
     await this.write('send', { text })
   }
-  fits(s) {
+  fits(s: string): void {
     const bytes = new TextEncoder().encode(s).length
     if (bytes > Math.min(62000, this.m.config.max_message_size - 80))
       throw Error('Message exceeds the room limit. Shorten it or use a smaller file.')
   }
-  unread(id) {
+  unread(id: string): number {
     return this.posts().filter(
-      (p) =>
+      (p: any) =>
         p.key !== this.m.self &&
         p.channel === id &&
         id !== this.dest &&
@@ -506,7 +612,7 @@ export class FreecordController {
         Date.parse(p.timestamp) > this.local.read[id],
     ).length
   }
-  selectDest(id, rootId = '') {
+  selectDest(id: string, rootId = ''): void {
     if (!this.m) return
     if (this.record) {
       this.record.cancelled = true
@@ -525,83 +631,83 @@ export class FreecordController {
     this.update()
     this.draftEl?.focus()
   }
-  link(p) {
+  link(p: any): string {
     return '#' + [this.room, p.channel, p.id].join('/')
   }
 
   // ---- HTML fragments (all user content escaped via esc/rich) -----------
-  item(c) {
+  item(c: any): string {
     const n = this.unread(c.id)
     const live = [...this.m.sessions.values()].filter(
-      (s) => s.c === c.id && Math.abs(Date.now() - s.at) < 90000,
+      (s: any) => s.c === c.id && Math.abs(Date.now() - s.at) < 90000,
     )
-    return `<div class="channel ${this.dest === c.id ? 'active' : ''}"><button data-act="channel" data-id="${esc(c.id)}">${I(cIcon(c.type), 18)}<span>${esc(c.name)}</span>${n ? '<b>' + n + '</b>' : this.local.mute.includes(c.id) ? I('BellOff', 14) : ''}</button>${this.m.admin ? btn('change-channel', 'Settings', 'Edit channel', c.id, '', 15) : ''}</div>${live.map((s) => '<small class="live">' + (s.hand ? '✋ ' : '● ') + esc(nick(this.m, s.key)) + '</small>').join('')}`
+    return `<div class="channel ${this.dest === c.id ? 'active' : ''}"><button data-act="channel" data-id="${esc(c.id)}">${I(cIcon(c.type), 18)}<span>${esc(c.name)}</span>${n ? '<b>' + n + '</b>' : this.local.mute.includes(c.id) ? I('BellOff', 14) : ''}</button>${this.m.admin ? btn('change-channel', 'Settings', 'Edit channel', c.id, '', 15) : ''}</div>${live.map((s: any) => '<small class="live">' + (s.hand ? '✋ ' : '● ') + esc(nick(this.m, s.key)) + '</small>').join('')}`
   }
-  member(k) {
+  member(k: string): string {
     const bio = this.m.statuses.get(k)
     const active = this.m.presence.some(
-      (x) => x.who === k && x.status === 'Online' && Math.abs(Date.now() - Date.parse(x.at)) < 95000,
+      (x: any) => x.who === k && x.status === 'Online' && Math.abs(Date.now() - Date.parse(x.at)) < 95000,
     )
     return `<div class="person">${avatar(this.m, k, 36)}<button class="name" data-act="person" data-id="${esc(k)}"><strong style="color:${hue(this.m, k)}">${esc(nick(this.m, k))}${k === this.m.owner ? I('Crown', 14) : ''}</strong><small>${active ? '● Online · ' : ''}${esc(bio?.bio || bio?.status || this.m.byKey.get(k)?.member_id)}</small></button></div>`
   }
-  nav() {
+  nav(): void {
     const m = this.m
     const c = this.current()
     const dm = this.mode === 'dm' || this.isDM()
-    const group = [...new Set(m.space.channels.map((x) => x.group))]
-    const r = this.rooms.find((x) => x.owner_key === this.room)
+    const group: string[] = [...new Set<string>(m.space.channels.map((x: any) => x.group as string))]
+    const r = this.rooms.find((x: any) => x.owner_key === this.room)
     const name = m.space.name || r?.name || 'Community'
-    const others = m.members.filter((x) => x.verifying_key !== m.self)
-    this.railHtml = `<button data-act="dm-list" title="Direct messages" aria-label="Direct messages" class="brand"><img src="/logo.svg" width="42"></button><hr>${this.rooms.map((r, i) => `<button class="server ${this.room === r.owner_key ? 'chosen' : ''}" style="--h:${[265, 160, 24, 212, 339][i % 5]}" title="${esc(r.name)}" aria-label="${esc(r.name)}" data-id="${r.owner_key}" data-act="room">${I({ 'Orbit Studio': 'Orbit', 'Dev Garden': 'Leaf', 'Night Shift': 'Moon' }[r.name] || ['Orbit', 'Leaf', 'Moon', 'Code2', 'Rocket'][i % 5], 24)}</button>`).join('')}${btn('add-room', 'Plus', 'Add a community', '', 'server add', 23)}<div class="spacer"></div>${btn('about', 'Network', 'Peer details', '', 'peer', 21)}`
+    const others = m.members.filter((x: any) => x.verifying_key !== m.self)
+    this.railHtml = `<button data-act="dm-list" title="Direct messages" aria-label="Direct messages" class="brand"><img src="/logo.svg" width="42"></button><hr>${this.rooms.map((r, i) => `<button class="server ${this.room === r.owner_key ? 'chosen' : ''}" style="--h:${[265, 160, 24, 212, 339][i % 5]}" title="${esc(r.name)}" aria-label="${esc(r.name)}" data-id="${r.owner_key}" data-act="room">${I(({ 'Orbit Studio': 'Orbit', 'Dev Garden': 'Leaf', 'Night Shift': 'Moon' } as Record<string, string>)[r.name] || ['Orbit', 'Leaf', 'Moon', 'Code2', 'Rocket'][i % 5], 24)}</button>`).join('')}${btn('add-room', 'Plus', 'Add a community', '', 'server add', 23)}<div class="spacer"></div>${btn('about', 'Network', 'Peer details', '', 'peer', 21)}`
     this.sideHtml = `<div class="brandline"><b>Freecord</b>${btn('inbox', 'Inbox', 'Inbox') + btn('prefs', 'Settings', 'Preferences')}</div>
  <div class="navscroll"><button class="hero" data-act="manage"><span>${esc(name)} ${I('ChevronDown', 18)}</span></button>
  ${this.native ? action('backup', 'Save identity before closing', 'KeyRound', '', 'wide') : ''}
  <div class="shorts">${action('invite', 'Invite people', 'UserRoundPlus') + action('dm-list', dm ? 'Channels' : 'Direct messages', dm ? 'Hash' : 'MessageCircle') + action('events', 'Events', 'CalendarDays')}</div>
  ${
    dm
-     ? `<div class="cap">Direct messages</div>${action('friends', 'Friends & requests', 'Users', '', 'wide') + action('group', 'New private group', 'UserPlus', '', 'wide')}${others.map((x) => `<button class="wide ${this.dest === '@' + x.verifying_key ? 'active' : ''}" data-act="dm" data-id="${x.verifying_key}">${I('AtSign', 16)}${esc(nick(m, x.verifying_key))} ${this.unread('@' + x.verifying_key) || ''}</button>`).join('')}`
+     ? `<div class="cap">Direct messages</div>${action('friends', 'Friends & requests', 'Users', '', 'wide') + action('group', 'New private group', 'UserPlus', '', 'wide')}${others.map((x: any) => `<button class="wide ${this.dest === '@' + x.verifying_key ? 'active' : ''}" data-act="dm" data-id="${x.verifying_key}">${I('AtSign', 16)}${esc(nick(m, x.verifying_key))} ${this.unread('@' + x.verifying_key) || ''}</button>`).join('')}`
      : group
          .map(
-           (g) =>
+           (g: any) =>
              `<div class="cap"><button data-act="fold" data-id="${esc(g)}">${I(this.local.fold?.includes(g) ? 'ChevronRight' : 'ChevronDown', 13)}${esc(g)}</button>${m.admin ? btn('new-channel', 'Plus', 'Add channel', g, '', 16) : ''}</div>${
                this.local.fold?.includes(g)
                  ? ''
                  : m.space.channels
-                     .filter((c) => c.group === g)
-                     .map((c) => this.item(c))
+                     .filter((c: any) => c.group === g)
+                     .map((c: any) => this.item(c))
                      .join('')
              }`,
          )
          .join('')
  }
  </div>
- <button class="status" data-act="about">${I('Network', 15)}<span id="status">${this.statusText || (this.online ? 'Freenet · ' + esc(this.session.mode) : 'Disconnected')}</span>${I(m.config.privacy_mode === 'Private' ? 'Lock' : 'Globe', 13)}</button>
+ <button class="status" data-act="about">${I('Network', 15)}<span id="status">${this.statusText || (this.online ? 'Freenet · ' + esc(this.session?.mode ?? '') : 'Disconnected')}</span>${I(m.config.privacy_mode === 'Private' ? 'Lock' : 'Globe', 13)}</button>
  <div class="me">${avatar(m, m.self, 35)}<button class="name" data-act="profile"><strong>${esc(nick(m, m.self))}</strong><small>${esc(m.statuses.get(m.self)?.status || 'My profile')}</small></button>${btn('profile', 'SlidersHorizontal', 'Edit profile')}</div>`
     this.topHtml = `${btn('mobile', 'Menu', 'Channels', '', 'mobile')}<div class="title">${I(cIcon(c.type), 23)}<h2>${esc(c.name)}</h2></div><span class="topic">${esc(c.topic)}</span><div class="toolbar">
  ${btn('mute', this.local.mute.includes(this.dest) ? 'BellOff' : 'Bell', 'Channel notifications') + btn('pins', 'Pin', 'Pinned messages') + btn('saved', 'Bookmark', 'Saved messages') + btn('people', 'Users', 'Members', '', 'members-btn')}
  <button class="search" data-act="search">${I('Search', 16)}<span>Search</span><kbd>⌘ K</kbd></button>${btn('manage', 'Ellipsis', 'Community menu')}</div>`
-    const nonowners = m.members.filter((x) => x.verifying_key !== m.owner)
-    const sections = [
-      ['Owner', m.members.filter((x) => x.verifying_key === m.owner)],
-      ...m.space.roles.map((r) => [r.name, nonowners.filter((x) => role(m, x.verifying_key) === r)]),
-      ['Members', nonowners.filter((x) => !role(m, x.verifying_key))],
+    const nonowners = m.members.filter((x: any) => x.verifying_key !== m.owner)
+    const sections: [string, any[]][] = [
+      ['Owner', m.members.filter((x: any) => x.verifying_key === m.owner)],
+      ...m.space.roles.map((r: any) => [r.name, nonowners.filter((x: any) => role(m, x.verifying_key) === r)]),
+      ['Members', nonowners.filter((x: any) => !role(m, x.verifying_key))],
     ]
     this.peopleHtml = `<header><h3>Members <span>${m.members.length}</span></h3>${btn('invite', 'UserPlus', 'Create invite')}</header><div class="roster">${sections
       .filter(([, xs]) => xs.length)
       .map(
         ([n, xs]) =>
-          `<div class="cap">${esc(n)} · ${xs.length}</div>${xs.map((x) => this.member(x.verifying_key)).join('')}`,
+          `<div class="cap">${esc(n)} · ${xs.length}</div>${xs.map((x: any) => this.member(x.verifying_key)).join('')}`,
       )
       .join('')}</div>`
     this.pageTitle = c.name + ' · ' + name + ' · Freecord'
   }
-  bubble(p) {
+  bubble(p: any): string {
     const m = this.m
     const id = esc(p.id)
     const name = nick(m, p.key)
     const ref = p.reply_to
     const rr = ref && m.byMessage.get(ref.message_id)
-    const count = m.posts.filter((x) => x.root === p.id).length
+    const count = m.posts.filter((x: any) => x.root === p.id).length
     const reactions = Object.entries(p.reactions || {})
       .map(
         ([e, n]) =>
@@ -618,12 +724,12 @@ export class FreecordController {
  </div></div>
  <div class="tools">${!p.dm ? btn('react-picker', 'SmilePlus', 'React', p.id) + btn('reply', 'Reply', 'Reply', p.id) + btn('thread', 'MessagesSquare', 'Thread', p.id) : ''}${btn('post-menu', 'Ellipsis', 'Message actions', p.id)}</div></article>`
   }
-  composeChatHtml() {
+  composeChatHtml(): string {
     const m = this.m
     const c = this.current()
     const call = ['voice', 'stage'].includes(c.type)
     const list = this.posts().filter(
-      (p) =>
+      (p: any) =>
         !p.join &&
         p.channel === this.dest &&
         (this.thread ? p.id === this.thread || p.root === this.thread : !p.root),
@@ -638,7 +744,7 @@ export class FreecordController {
       intro +
       (list.length
         ? list
-            .map((p) => {
+            .map((p: any) => {
               const today = day(p.timestamp)
               const sep =
                 last === today
@@ -651,7 +757,7 @@ export class FreecordController {
         : empty(cIcon(c.type), 'Welcome to ' + c.name, c.topic))
     )
   }
-  composerState() {
+  composerState(): void {
     const c = this.current()
     const outdated = this.compat().blockSend
     const locked = !this.isDM() && !canPost(this.m.space, c, this.m.self, this.m.owner)
@@ -685,11 +791,11 @@ export class FreecordController {
     this.draftDisabled = locked || outdated
     this.sendIcon = this.sendBusy ? 'Clock' : 'Send'
   }
-  resultsHtmlCompute() {
+  resultsHtmlCompute(): string {
     const m = this.m
     const q = this.search.toLowerCase().trim().split(/\s+/)
     const drawer = this.drawer
-    const a = this.posts().filter((p) =>
+    const a = this.posts().filter((p: any) =>
       drawer === 'pins'
         ? m.space.pins.includes(p.id)
         : drawer === 'saved'
@@ -698,9 +804,9 @@ export class FreecordController {
             ? p.event
             : drawer === 'inbox'
               ? p.dm || p.text.includes('@' + nick(m, m.self))
-              : q.every((t) =>
+              : q.every((t: any) =>
                   t.startsWith('in:')
-                    ? m.space.channels.find((c) => c.id === p.channel)?.name.toLowerCase() === t.slice(3)
+                    ? m.space.channels.find((c: any) => c.id === p.channel)?.name.toLowerCase() === t.slice(3)
                     : t.startsWith('from:')
                       ? nick(m, p.key).toLowerCase().includes(t.slice(5))
                       : t === 'has:file'
@@ -715,13 +821,13 @@ export class FreecordController {
             drawer === 'events' ? x.event - y.event : Date.parse(y.timestamp) - Date.parse(x.timestamp),
           )
           .map(
-            (p) =>
+            (p: any) =>
               `<button data-act="jump" data-id="${esc(p.id)}"><strong>${esc(nick(m, p.key))}</strong><small>${esc(p.event ? new Date(p.event).toLocaleString() : day(p.timestamp))}</small><span>${esc(p.text.slice(0, 160) || p.file?.name)}</span></button>`,
           )
           .join('') || empty('Inbox', 'Nothing here yet')
     )
   }
-  panelState() {
+  panelState(): void {
     const label = {
       pins: 'Pinned messages',
       saved: 'Saved messages',
@@ -732,14 +838,14 @@ export class FreecordController {
     this.panelTitle = label || ''
     this.resultsHtml = this.drawer ? this.resultsHtmlCompute() : ''
   }
-  compute() {
+  compute(): void {
     if (!this.m) return
     this.nav()
     this.chatHtml = this.composeChatHtml()
     this.composerState()
     this.panelState()
   }
-  update() {
+  update(): void {
     if (!this.m) {
       this.emit()
       return
@@ -747,7 +853,7 @@ export class FreecordController {
     this.compute()
     this.emit()
   }
-  setSearch(value) {
+  setSearch(value: string): void {
     this.search = value
     if (this.m) {
       this.panelState()
@@ -756,7 +862,7 @@ export class FreecordController {
   }
 
   // ---- channel / dialogs -------------------------------------------------
-  channelForm(existing, group) {
+  channelForm(existing: any, group?: string): void {
     const m = this.m
     const c = existing || {
       id: idOf(),
@@ -775,7 +881,7 @@ export class FreecordController {
           : select(
               'Channel type',
               'type',
-              ['text', 'forum', 'voice', 'stage', 'announcement'].map((t) => [t, t]),
+              ['text', 'forum', 'voice', 'stage', 'announcement'].map((t: any) => [t, t]),
               c.type,
             )) +
         select(
@@ -792,18 +898,18 @@ export class FreecordController {
         select(
           'Who can post in Freecord',
           'write',
-          [['', 'All eligible members'], ...m.space.roles.map((r) => [r.id, r.name])],
+          [['', 'All eligible members'], ...m.space.roles.map((r: any) => [r.id, r.name])],
           c.write,
         ) +
         (c.id === 'general'
           ? ''
-          : select('Who can decrypt new messages', 'read', [['', 'Community'], ...m.space.roles.map((r) => [r.id, r.name])], c.read)) +
+          : select('Who can decrypt new messages', 'read', [['', 'Community'], ...m.space.roles.map((r: any) => [r.id, r.name])], c.read)) +
         '<small>Restricted channels use a separate key. Changes apply to future messages. Channel names and roles are visible within the community.</small>' +
         (existing ? action('page', 'Add a history page', 'Plus', c.id) : '') +
         (existing && c.id !== 'general' ? action('remove-channel', 'Remove channel', 'Trash2', c.id, 'danger') : ''),
-      async (v) => {
-        await this.manifest('Updated channel ' + v.name, (s) => {
-          s.channels = s.channels.filter((x) => x.id !== c.id)
+      async (v: any) => {
+        await this.manifest('Updated channel ' + v.name, (s: any) => {
+          s.channels = s.channels.filter((x: any) => x.id !== c.id)
           s.channels.splice(existing ? m.space.channels.indexOf(c) : s.channels.length, 0, {
             ...c,
             ...v,
@@ -813,7 +919,7 @@ export class FreecordController {
       },
     )
   }
-  manage() {
+  manage(): void {
     const m = this.m
     const cmds = [
       ...(this.native ? [['backup', 'Save encrypted identity file', 'KeyRound']] : []),
@@ -844,7 +950,7 @@ export class FreecordController {
     else cmds.push(['leave', 'Leave community', 'LogOut', '', 'danger'])
     this.dialog(m.space.name || 'Community', iconList(cmds))
   }
-  person(id) {
+  person(id: string): void {
     const m = this.m
     if (id === m.self) return this.profile()
     const p = m.byKey.get(id)
@@ -879,7 +985,7 @@ export class FreecordController {
         iconList(list),
     )
   }
-  profile() {
+  profile(): void {
     const m = this.m
     const p = m.statuses.get(m.self)
     this.dialog(
@@ -890,11 +996,11 @@ export class FreecordController {
         select(
           'Status shared with this room',
           'status',
-          ['Available', 'Away', 'Busy', 'Invisible'].map((t) => [t, t]),
+          ['Available', 'Away', 'Busy', 'Invisible'].map((t: any) => [t, t]),
           p?.status,
         ) +
         '<small>Saved as a Freecord profile message visible to members. Status is manual.</small>',
-      async (v) => {
+      async (v: any) => {
         if (v.nick !== nick(m, m.self)) await this.api('nick', { nick: v.nick })
         await this.write('send', {
           text: pack({ k: 'profile', bio: v.bio, status: v.status, avatar: Number(v.avatar) }),
@@ -902,7 +1008,7 @@ export class FreecordController {
       },
     )
   }
-  messageMenu(id) {
+  messageMenu(id: string): void {
     const m = this.m
     const p = this.recordOf(id)
     if (!p) return
@@ -925,15 +1031,15 @@ export class FreecordController {
     } else if (p.key !== m.self) cmds.push(['purge', 'Purge incoming DM', 'Trash2', id, 'danger'])
     this.dialog('Message', iconList(cmds))
   }
-  picker(id) {
+  picker(id: string): void {
     const m = this.m
     this.dialog(
       id ? 'Add a reaction' : 'Emoji',
-      `<div class="emoji">${emoji.map((x) => `<button data-act="${id ? 'react' : 'insert'}" data-id="${esc(id)}" data-emoji="${x}">${x}</button>`).join('')}</div>` +
-        (id ? '' : m.space.emotes.map((e) => action('emote', ':' + e.name + ':', 'Smile', e.name)).join('')),
+      `<div class="emoji">${emoji.map((x: any) => `<button data-act="${id ? 'react' : 'insert'}" data-id="${esc(id)}" data-emoji="${x}">${x}</button>`).join('')}</div>` +
+        (id ? '' : m.space.emotes.map((e: any) => action('emote', ':' + e.name + ':', 'Smile', e.name)).join('')),
     )
   }
-  insert(s) {
+  insert(s: string): void {
     const el = this.draftEl
     if (el) {
       el.setRangeText(s, el.selectionStart, el.selectionEnd, 'end')
@@ -944,7 +1050,7 @@ export class FreecordController {
     this.composerState()
     this.emit()
   }
-  go(id) {
+  go(id: string): void {
     const p = this.recordOf(id)
     if (!p) return this.notice('Message outside current history')
     this.selectDest(p.channel, p.root || '')
@@ -954,7 +1060,7 @@ export class FreecordController {
       el?.classList.add('flash')
     })
   }
-  async copy(t) {
+  async copy(t: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(t)
       this.notice('Copied')
@@ -964,16 +1070,16 @@ export class FreecordController {
       this.emit()
     }
   }
-  async sendPost(extra) {
+  async sendPost(extra: any): Promise<void> {
     const m = this.m
     const c = this.current()
     if (!this.isDM() && !canPost(m.space, c, m.self, m.owner)) throw Error('Restricted channel')
     if (!m.admin && !this.isDM() && !this.edit && c.slow) {
-      const last = m.posts.filter((p) => p.key === m.self && p.channel === this.dest).at(-1)
+      const last = m.posts.filter((p: any) => p.key === m.self && p.channel === this.dest).at(-1)
       const wait = Math.ceil((Date.parse(last?.timestamp) + Number(c.slow) * 1000 - Date.now()) / 1000)
       if (wait > 0) throw Error('Slow mode · wait ' + wait + ' seconds')
     }
-    if (!m.admin && !this.isDM() && m.space.words.some((w) => extra.text.toLowerCase().includes(w.toLowerCase())))
+    if (!m.admin && !this.isDM() && m.space.words.some((w: any) => extra.text.toLowerCase().includes(w.toLowerCase())))
       throw Error('Filtered word. Review community rules.')
     const obj = { k: 'post', c: this.dest, root: this.thread || undefined, ...extra }
     if (obj.file?.url && !this.isDM() && pack(obj).length > 54000) {
@@ -1002,7 +1108,7 @@ export class FreecordController {
     else if (this.reply) await this.api('reply', { id: this.reply, text })
     else await this.api('send', { text })
   }
-  async send() {
+  async send(): Promise<any> {
     if (this.record) {
       this.record.stop()
       return
@@ -1042,12 +1148,12 @@ export class FreecordController {
       }
     }
   }
-  setDraft(value, save = true) {
+  setDraft(value: string, save = true): void {
     this.draftValue = value
     if (save && !this.edit) this.set(this.draftKey(), value)
     this.emit()
   }
-  async encodeFile(f, limit) {
+  async encodeFile(f: any, limit: number): Promise<any> {
     let blob = f
     if (f.type.startsWith('image/') && f.size > limit && f.type !== 'image/svg+xml') {
       const bmp = await createImageBitmap(f)
@@ -1056,17 +1162,17 @@ export class FreecordController {
         const ratio = Math.min(1, width / Math.max(bmp.width, bmp.height))
         canvas.width = bmp.width * ratio
         canvas.height = bmp.height * ratio
-        canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height)
-        blob = await new Promise((ok) => canvas.toBlob(ok, 'image/webp', 0.78))
+        canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+        blob = await new Promise((ok: any) => canvas.toBlob(ok, 'image/webp', 0.78))
         if (blob.size <= limit) break
       }
       bmp.close()
     }
     if (blob.size > limit)
       throw Error('File too large. Maximum ' + Math.floor(limit / 1024) + ' KiB after compression.')
-    const url = await new Promise((resolve, reject) => {
+    const url = await new Promise<string>((resolve, reject) => {
       const r = new FileReader()
-      r.onload = () => resolve(r.result)
+      r.onload = () => resolve(r.result as string)
       r.onerror = reject
       r.readAsDataURL(blob)
     })
@@ -1079,7 +1185,7 @@ export class FreecordController {
       }
     )
   }
-  async attach(f) {
+  async attach(f: any): Promise<void> {
     const key = this.draftKey()
     const result = await this.encodeFile(
       f,
@@ -1096,27 +1202,27 @@ export class FreecordController {
     this.composerState()
     this.emit()
   }
-  async voiceNote() {
+  async voiceNote(): Promise<void> {
     if (this.record) {
       this.record.stop()
       return
     }
     if (this.native) throw Error('Use the local media client to record audio.')
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    const format = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((x) =>
+    const format = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((x: any) =>
       MediaRecorder.isTypeSupported(x),
     )
     try {
-      const chunks = []
+      const chunks: Blob[] = []
       const d = this.draftKey()
-      const recorder = (this.record = new MediaRecorder(stream, {
+      const recorder: MediaRecorder & { cancelled?: boolean } = (this.record = new MediaRecorder(stream, {
         mimeType: format,
         audioBitsPerSecond: 16000,
       }))
-      recorder.ondataavailable = (e) => chunks.push(e.data)
+      recorder.ondataavailable = (e: any) => chunks.push(e.data)
       recorder.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop())
-        clearTimeout(this.recordTimer)
+        stream.getTracks().forEach((t: any) => t.stop())
+        clearTimeout(this.recordTimer ?? undefined)
         this.record = null
         this.composerState()
         this.emit()
@@ -1127,21 +1233,21 @@ export class FreecordController {
       this.recordTimer = setTimeout(() => recorder.stop(), this.isDM() ? 2600 : 15000)
       this.composerState()
       this.emit()
-    } catch (e) {
-      stream.getTracks().forEach((t) => t.stop())
+    } catch (e: any) {
+      stream.getTracks().forEach((t: any) => t.stop())
       throw e
     }
   }
 
-  inviteLink(code) {
+  inviteLink(code: string): string {
     const query = '?invitation=' + encodeURIComponent(code)
     const contract = location.pathname.match(/^\/v1\/contract\/web\/([^/]+)(?:\/|$)/)
     return contract ? 'https://freenet.org/open#' + contract[1] + '/' + query : location.origin + '/' + query
   }
-  validInvite(code) {
+  validInvite(code: any): string {
     return typeof code === 'string' && code.startsWith('FC2.') && code.length <= 20000 ? code : ''
   }
-  readInviteUrl() {
+  readInviteUrl(): string {
     const params = new URLSearchParams(location.search)
     const fromQuery = params.get('invitation')
     if (fromQuery !== null) {
@@ -1164,21 +1270,21 @@ export class FreecordController {
       return ''
     }
   }
-  async follow() {
+  async follow(): Promise<void> {
     const invite = this.readInviteUrl()
     if (invite) {
       this.pendingInvite = invite
       return this.handle('join')
     }
     const [r, c, id] = location.hash.slice(1).split('/')
-    if (id && this.rooms.some((x) => x.owner_key === r)) {
+    if (id && this.rooms.some((x: any) => x.owner_key === r)) {
       if (r !== this.room) await this.boot(r)
       this.go(id)
     }
   }
 
   // ---- actions -----------------------------------------------------------
-  async handle(op, id = '', el = null) {
+  async handle(op: string, id = '', el: any = null): Promise<any> {
     const m = this.m
     if (
       this.working &&
@@ -1201,7 +1307,7 @@ export class FreecordController {
         'Restore from recovery phrase',
         secretField('Recovery phrase · 24 words', 'phrase') +
           '<small>Your identity is restored from your encrypted vault on Freenet. Never share these words.</small>',
-        async (v) => {
+        async (v: any) => {
           this.modalProgress({ done: null, text: 'Deriving your keys…' }, 'Restoring…')
           const { vaultToken } = await deriveRecovery(v.phrase)
           this.modalProgress({ done: null, text: 'Looking for your vault on Freenet… this can take up to a minute.' }, 'Restoring…')
@@ -1217,7 +1323,7 @@ export class FreecordController {
         '<input name="vault" type="file">' +
           secretField('Recovery phrase · 24 words (for v4 backups)', 'phrase', { required: false }) +
           '<small>Choose a backup file, or leave it empty and enter only your recovery phrase to restore from Freenet. Version 3 backups migrate automatically; new v4 backups also need their recovery phrase.</small>',
-        async (v) => {
+        async (v: any) => {
           if (!v.vault?.size) {
             if (!String(v.phrase || '').trim()) throw Error('Choose a backup file or enter your recovery phrase.')
             this.modalProgress({ done: null, text: 'Looking for your vault on Freenet… this can take up to a minute.' }, 'Restoring…')
@@ -1230,8 +1336,8 @@ export class FreecordController {
           const text = await v.vault.text()
           const d = JSON.parse(text)
           const out = await restore(text, v.phrase)
-          const entries = Object.entries(out)
-          if (!entries.length || !entries.every(([k, u]) => /^[A-Za-z0-9_-]{43}$/.test(k) && typeof u.seed === 'string'))
+          const entries = Object.entries(out) as [string, any][]
+          if (!entries.length || !entries.every(([k, u]: [string, any]) => /^[A-Za-z0-9_-]{43}$/.test(k) && typeof u.seed === 'string'))
             throw Error('Invalid identity file')
           const legacy = d?.v === 3
           const phrase = legacy ? generateRecoveryPhrase() : validateRecoveryPhrase(v.phrase)
@@ -1261,7 +1367,7 @@ export class FreecordController {
       return this.dialog(
         'Check application',
         area('Private receipt', 'receipt', '', 2048),
-        async (v) => {
+        async (v: any) => {
           const out = await this.api('claim', { receipt: v.receipt })
           const created = this.native && !this.native.vaultCtx
           const phrase = created ? await this.newRecoveryIdentity() : ''
@@ -1275,7 +1381,7 @@ export class FreecordController {
       return this.dialog(
         'Find community',
         input('Community owner key', 'owner', '', 48),
-        async (v) => {
+        async (v: any) => {
           const result = await this.api('lookup', { owner: v.owner })
           if (!result.open)
             return this.dialog(result.name, '<p>' + esc(result.description) + '</p><small>Applications closed.</small>')
@@ -1284,7 +1390,7 @@ export class FreecordController {
             '<p>' + esc(result.description) + '</p>' +
               input('Your nickname', 'nick') +
               area('Why do you want to join? Sent privately to the owner.', 'note', '', 320),
-            async (x) => {
+            async (x: any) => {
               const { receipt } = await this.api('apply', { owner: v.owner, ...x })
               this.dialog(
                 'Save your private receipt',
@@ -1318,8 +1424,8 @@ export class FreecordController {
               check('Public room · anyone with the key may read', 'public') +
               '<small>Encrypted by default. Each community is a Freecord room.</small>'
             : area('Portable Freecord invite code', 'code', invite, 20000)),
-        async (v) => {
-          const step = (done, total) => {
+        async (v: any) => {
+          const step = (done: any, total: any) => {
             if (!this.modal) return
             const text = !done
               ? 'Contacting Freenet… this can take up to a minute.'
@@ -1361,7 +1467,7 @@ export class FreecordController {
         'Native Freenet contracts',
         m.topics
           .map(
-            (t) =>
+            (t: any) =>
               '<small>' +
               esc(t.kind) +
               ' / ' +
@@ -1380,14 +1486,14 @@ export class FreecordController {
       return this.dialog(
         'Report a message',
         area('Reason · encrypted for the owner', 'note', '', 800),
-        (v) => this.write('report', { id, note: v.note }),
+        (v: any) => this.write('report', { id, note: v.note }),
         'Send report',
       )
     if (op === 'reports')
       return this.dialog(
         'Member reports',
         m.reports
-          .map((r) => '<p><b>' + esc(nick(m, r.who)) + '</b> · ' + esc(r.note) + '</p>' + action('jump', 'View reported message', 'MessageCircle', r.message))
+          .map((r: any) => '<p><b>' + esc(nick(m, r.who)) + '</b> · ' + esc(r.note) + '</p>' + action('jump', 'View reported message', 'MessageCircle', r.message))
           .join('') || '<p>No reports.</p>',
       )
     if (op === 'moderation')
@@ -1395,7 +1501,7 @@ export class FreecordController {
         'Deputy actions',
         m.moderation
           .map(
-            (r) =>
+            (r: any) =>
               '<p>' +
               esc(nick(m, r.who)) +
               ' · ' +
@@ -1414,7 +1520,7 @@ export class FreecordController {
         'Applications',
         m.requests
           .map(
-            (v) =>
+            (v: any) =>
               '<div><b>' +
               esc(v.name) +
               '</b><p>' +
@@ -1429,16 +1535,16 @@ export class FreecordController {
       )
     if (op === 'game') {
       if (this.isDM()) throw Error('Open a channel to play.')
-      const moves = m.activity.filter((x) => x.c === this.dest && ['rock', 'paper', 'scissors'].includes(x.move))
-      const mine = moves.find((x) => x.who === m.self)
-      const verdict = (other) =>
-        !mine ? '' : mine.move === other ? 'Draw' : ({ rock: 'scissors', scissors: 'paper', paper: 'rock' })[mine.move] === other ? 'You win' : 'You lose'
+      const moves = m.activity.filter((x: any) => x.c === this.dest && ['rock', 'paper', 'scissors'].includes(x.move))
+      const mine = moves.find((x: any) => x.who === m.self)
+      const verdict = (other: any) =>
+        !mine ? '' : mine.move === other ? 'Draw' : ({ rock: 'scissors', scissors: 'paper', paper: 'rock' } as Record<string, string>)[mine.move] === other ? 'You win' : 'You lose'
       return this.dialog(
         'Rock, paper, scissors',
         '<small>Open moves in this channel. Play again to change your move.</small>' +
-          iconList(['rock', 'paper', 'scissors'].map((x) => ['move', x, 'Gamepad2', x])) +
+          iconList(['rock', 'paper', 'scissors'].map((x: any) => ['move', x, 'Gamepad2', x])) +
           moves
-            .map((x) => '<p>' + esc(nick(m, x.who)) + ' · ' + esc(x.move) + ' ' + (x.who === m.self ? '' : verdict(x.move)) + '</p>')
+            .map((x: any) => '<p>' + esc(nick(m, x.who)) + ' · ' + esc(x.move) + ' ' + (x.who === m.self ? '' : verdict(x.move)) + '</p>')
             .join(''),
       )
     }
@@ -1450,16 +1556,16 @@ export class FreecordController {
       return this.dialog(
         'Soundboard',
         '<small>Plays into the call, including when your microphone is muted.</small>' +
-          iconList(['bell', 'drop', 'jingle', 'ping'].map((x) => ['tone', x, 'CirclePlay', x])),
+          iconList(['bell', 'drop', 'jingle', 'ping'].map((x: any) => ['tone', x, 'CirclePlay', x])),
       )
-    if (op === 'tone') return this.voice.tone(id)
-    if (['ptt', 'hand', 'mic', 'deaf', 'share', 'camera', 'hangup'].includes(op)) return this.voice.control(op)
+    if (op === 'tone') return this.voice?.tone(id)
+    if (['ptt', 'hand', 'mic', 'deaf', 'share', 'camera', 'hangup'].includes(op)) return this.voice?.control(op)
     if (['search', 'saved', 'events', 'pins', 'inbox', 'close-drawer'].includes(op)) {
       this.drawer = op === 'close-drawer' || op === this.drawer ? '' : op
       this.search = ''
       this.panelState()
       this.emit()
-      requestAnimationFrame(() => document.querySelector('#panel input')?.focus())
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('#panel input')?.focus())
       return
     }
     if (op === 'mobile') {
@@ -1503,13 +1609,13 @@ export class FreecordController {
       if (m.space.channels.length >= 150) throw Error('Community channel limit reached.')
       return this.channelForm(null, id)
     }
-    if (op === 'change-channel') return this.channelForm(m.space.channels.find((x) => x.id === id))
+    if (op === 'change-channel') return this.channelForm(m.space.channels.find((x: any) => x.id === id))
     if (op === 'remove-channel')
       return this.dialog(
         'Remove channel',
         '<p>' + esc('Messages remain in Freecord history.') + '</p>',
         async () => {
-          await this.manifest('Removed a channel', (s) => (s.channels = s.channels.filter((x) => x.id !== id)))
+          await this.manifest('Removed a channel', (s: any) => (s.channels = s.channels.filter((x: any) => x.id !== id)))
           this.selectDest('general')
         },
         'Remove',
@@ -1543,16 +1649,16 @@ export class FreecordController {
     if (op === 'settings')
       return this.dialog(
         'Community settings',
-        input('Name', 'name', m.space.name || this.rooms.find((x) => x.owner_key === this.room).name) +
+        input('Name', 'name', m.space.name || this.rooms.find((x: any) => x.owner_key === this.room).name) +
           area('Rules', 'rules', m.space.rules, 1500, false) +
           check('Allow key lookup of this community', 'listed', m.space.listed) +
           check('Allow public applications', 'requests', m.space.openRequests) +
           input('Public description', 'description', m.space.description || '', 180, 'text', false) +
           input('Message bytes · 1000–64000', 'size', m.config.max_message_size, 5, 'number') +
           '<small>Listings are public. Applications are encrypted for the owner. The message size setting applies to this client.</small>',
-        async (v) => {
+        async (v: any) => {
           if (+v.size < 1000 || +v.size > 64000) throw Error('Use 1,000 to 64,000 bytes')
-          await this.manifest('Changed community settings', (s) => {
+          await this.manifest('Changed community settings', (s: any) => {
             s.listed = !!v.listed
             s.openRequests = !!v.requests
             s.description = v.description
@@ -1570,7 +1676,7 @@ export class FreecordController {
         '<small>Contracts enforce signed membership, bans and channel posting access. Slow mode, filters and timeouts are client rules.</small>' +
           iconList([
             ['role', 'New role', 'Plus'],
-            ...m.space.roles.map((r) => ['role', r.name, 'Shield', r.id]),
+            ...m.space.roles.map((r: any) => ['role', r.name, 'Shield', r.id]),
             ['filter', 'Word filter', 'ShieldAlert'],
             ['bans', 'Freecord bans', 'Ban'],
           ]) +
@@ -1580,16 +1686,16 @@ export class FreecordController {
       return this.dialog(
         'Filtered words',
         area('One phrase per line', 'words', m.space.words.join('\n'), 512, false),
-        (v) =>
-          this.manifest('Changed word filter', (s) => {
+        (v: any) =>
+          this.manifest('Changed word filter', (s: any) => {
             s.words = v.words
               .split('\n')
-              .map((w) => w.trim())
+              .map((w: any) => w.trim())
               .filter(Boolean)
           }),
       )
     if (op === 'role') {
-      const r = m.space.roles.find((v) => v.id === id)
+      const r = m.space.roles.find((v: any) => v.id === id)
       return this.dialog(
         'Role',
         input('Name', 'name', r?.name, 25) +
@@ -1597,20 +1703,20 @@ export class FreecordController {
           check('Publish announcements', 'announce', r?.announce) +
           check('Speak on stage after joining', 'speak', r?.speak) +
           (r ? action('drop-role', 'Delete role', 'Trash2', id, 'danger') : ''),
-        (v) =>
-          this.manifest('Updated ' + v.name, (s) => {
+        (v: any) =>
+          this.manifest('Updated ' + v.name, (s: any) => {
             s.roles = [
-              ...s.roles.filter((x) => x.id !== id),
+              ...s.roles.filter((x: any) => x.id !== id),
               { id: id || idOf(), ...v, announce: !!v.announce, speak: !!v.speak },
             ]
           }),
       )
     }
     if (op === 'drop-role')
-      return this.manifest('Removed role', (s) => {
-        if (s.channels.some((c) => c.write === id || c.read === id))
+      return this.manifest('Removed role', (s: any) => {
+        if (s.channels.some((c: any) => c.write === id || c.read === id))
           throw Error('Update channel permissions before deleting this role.')
-        s.roles = s.roles.filter((x) => x.id !== id)
+        s.roles = s.roles.filter((x: any) => x.id !== id)
         for (const k in s.assign) if (s.assign[k] === id) delete s.assign[k]
       })
     if (op === 'assign')
@@ -1619,10 +1725,10 @@ export class FreecordController {
         select(
           'Role',
           'role',
-          [['', 'Member'], ...m.space.roles.map((r) => [r.id, r.name])],
+          [['', 'Member'], ...m.space.roles.map((r: any) => [r.id, r.name])],
           m.space.assign[id],
         ),
-        (v) => this.manifest('Changed role for ' + nick(m, id), (s) => (s.assign[id] = v.role)),
+        (v: any) => this.manifest('Changed role for ' + nick(m, id), (s: any) => (s.assign[id] = v.role)),
       )
     if (op === 'page')
       return this.dialog(
@@ -1637,13 +1743,13 @@ export class FreecordController {
       return this.dialog(
         'Freecord timeout',
         select('Duration', 'mins', [
-          [0, 'Clear'],
-          [5, '5 minutes'],
-          [60, 'One hour'],
-          [1440, 'One day'],
+          ['0', 'Clear'],
+          ['5', '5 minutes'],
+          ['60', 'One hour'],
+          ['1440', 'One day'],
         ]) + '<small>Applies in this client. It cannot block a custom client.</small>',
-        (v) =>
-          this.manifest('Timeout changed for ' + nick(m, id), (s) => {
+        (v: any) =>
+          this.manifest('Timeout changed for ' + nick(m, id), (s: any) => {
             s.timeouts[id] = {
               start: Date.now(),
               end: v.mins === '0' ? 0 : Date.now() + v.mins * 60000,
@@ -1671,7 +1777,7 @@ export class FreecordController {
       return this.dialog(
         'Freecord bans',
         (await this.api('bans'))
-          .map((b) => '<p>' + esc(b.time) + '</p><code>' + esc(b.key) + '</code>' + action('unban', 'Restore access', 'UserPlus', b.key))
+          .map((b: any) => '<p>' + esc(b.time) + '</p><code>' + esc(b.key) + '</code>' + action('unban', 'Restore access', 'UserPlus', b.key))
           .join('') || '<p>No bans.</p>',
       )
     if (op === 'audit')
@@ -1681,13 +1787,13 @@ export class FreecordController {
           m.logs
             .slice()
             .reverse()
-            .map((l) => `<div>${esc(l.what)} <small>${esc(new Date(l.at).toLocaleString())}</small></div>`)
+            .map((l: any) => `<div>${esc(l.what)} <small>${esc(new Date(l.at).toLocaleString())}</small></div>`)
             .join(''),
       )
     if (op === 'about')
       return this.dialog(
         'Freenet peer',
-        `<p>${esc(this.session.mode)} · ${esc(m.config.privacy_mode)} room</p><label>Room owner key<code>${this.room}</code></label><label>My verifying key<code>${esc(m.self)}</code></label><p>${m.messages.length} visible records · ${m.config.max_message_size} bytes each</p><small>Last sync ${time(this.lastSnapshot)}. ${esc(m.warning || '')} Restricted channels have separate keys.</small>` +
+        `<p>${esc(this.session?.mode ?? '')} · ${esc(m.config.privacy_mode)} room</p><label>Room owner key<code>${this.room}</code></label><label>My verifying key<code>${esc(m.self)}</code></label><p>${m.messages.length} visible records · ${m.config.max_message_size} bytes each</p><small>Last sync ${time(this.lastSnapshot)}. ${esc(m.warning || '')} Restricted channels have separate keys.</small>` +
           action('reload', 'Refresh peer', 'RefreshCw'),
       )
     if (op === 'prefs')
@@ -1708,7 +1814,7 @@ export class FreecordController {
           check('Desktop alerts while in background', 'alerts', this.pref.alerts) +
           check('Hide notification previews', 'private', this.pref.private) +
           action('help', 'Keyboard & commands', 'Keyboard'),
-        async (v) => {
+        async (v: any) => {
           if (v.alerts && (!window.Notification || (await Notification.requestPermission()) !== 'granted'))
             throw Error('Allow notifications in the browser first.')
           Object.assign(this.pref, {
@@ -1737,7 +1843,7 @@ export class FreecordController {
     if (op === 'export') {
       const a = document.createElement('a')
       a.href = URL.createObjectURL(
-        new Blob([JSON.stringify(this.posts().filter((p) => !p.dm), null, 2)], { type: 'application/json' }),
+        new Blob([JSON.stringify(this.posts().filter((p: any) => !p.dm), null, 2)], { type: 'application/json' }),
       )
       a.download = 'freecord-' + this.room.slice(0, 8) + '.json'
       a.click()
@@ -1745,22 +1851,23 @@ export class FreecordController {
       return
     }
     if (op === 'block' || op === 'fold' || op === 'mute' || op === 'save') {
-      const list = { block: 'blocked', fold: 'fold', mute: 'mute', save: 'saved' }[op]
-      toggle((this.local[list] ??= []), op === 'mute' ? this.dest : id)
+      const list = ({ block: 'blocked', fold: 'fold', mute: 'mute', save: 'saved' } as Record<string, 'blocked' | 'fold' | 'mute' | 'saved'>)[op]
+      const values = (this.local[list] ??= [])
+      toggle(values, op === 'mute' ? this.dest : id)
       this.save()
       this.update()
       return
     }
     if (op === 'group') {
-      const candidates = m.members.filter((x) => x.verifying_key !== m.self && !this.local.blocked.includes(x.verifying_key))
+      const candidates = m.members.filter((x: any) => x.verifying_key !== m.self && !this.local.blocked.includes(x.verifying_key))
       if (!candidates.length) throw Error('Invite a member first.')
       return this.dialog(
         'New encrypted group',
         input('Group name', 'title') +
           '<small>Creates a new private Freecord room and sends individual invitations in this community.</small>' +
-          candidates.map((x) => check(nick(m, x.verifying_key), 'to-' + x.verifying_key)).join(''),
-        async (v) => {
-          const targets = candidates.filter((x) => v['to-' + x.verifying_key])
+          candidates.map((x: any) => check(nick(m, x.verifying_key), 'to-' + x.verifying_key)).join(''),
+        async (v: any) => {
+          const targets = candidates.filter((x: any) => v['to-' + x.verifying_key])
           if (!targets.length) throw Error('Select a recipient.')
           const carrier = this.room
           const result = await this.api('create', { name: v.title, nick: nick(m, m.self) })
@@ -1784,8 +1891,8 @@ export class FreecordController {
       return this.dialog(
         'Friends & requests',
         m.members
-          .filter((x) => x.verifying_key !== m.self)
-          .map((x) => {
+          .filter((x: any) => x.verifying_key !== m.self)
+          .map((x: any) => {
             const f = m.friends.get(x.verifying_key)
             return (
               this.member(x.verifying_key) +
@@ -1808,9 +1915,9 @@ export class FreecordController {
         select(
           'Community',
           'other',
-          this.rooms.filter((r) => r.owner_key !== this.room).map((r) => [r.owner_key, r.name]),
+          this.rooms.filter((r: any) => r.owner_key !== this.room).map((r: any) => [r.owner_key, r.name]),
         ),
-        (v) => this.write('dm-invite', { other: v.other, target: id }),
+        (v: any) => this.write('dm-invite', { other: v.other, target: id }),
         'Send',
       )
     if (op === 'accept-dm') {
@@ -1819,7 +1926,7 @@ export class FreecordController {
       return this.dialog(
         'Join invited community',
         input('Nickname', 'nick', nick(m, m.self)),
-        async (v) => {
+        async (v: any) => {
           const r = await this.api('dm-accept', { nick: v.nick, target: invite.key, other })
           await this.boot(r.room_owner_key)
         },
@@ -1845,7 +1952,7 @@ export class FreecordController {
       return
     }
     if (op === 'pin' || op === 'hide')
-      return this.manifest(op === 'pin' ? 'Changed pins' : 'Hid a message', (s) =>
+      return this.manifest(op === 'pin' ? 'Changed pins' : 'Hid a message', (s: any) =>
         toggle(op === 'pin' ? s.pins : s.hidden, id),
       )
     if (op === 'delete' || op === 'purge')
@@ -1919,7 +2026,7 @@ export class FreecordController {
       )
     if (op === 'upload') {
       if (this.edit) throw Error('Finish editing first')
-      document.querySelector('#upload')?.click()
+      document.querySelector<HTMLElement>('#upload')?.click()
       return
     }
     if (op === 'record') {
@@ -1931,16 +2038,16 @@ export class FreecordController {
         'Custom emoji',
         input('Short name', 'name', '', 16) +
           '<input type="file" name="icon" accept="image/*" required>' +
-          m.space.emotes.map((e) => action('drop-emote', 'Remove :' + e.name + ':', 'Trash2', e.name)).join(''),
-        async (v) => {
+          m.space.emotes.map((e: any) => action('drop-emote', 'Remove :' + e.name + ':', 'Trash2', e.name)).join(''),
+        async (v: any) => {
           const f = await this.encodeFile(v.icon, 3200)
           if (!/^[a-z0-9_-]+$/i.test(v.name) || !f.url.startsWith('data:image/'))
             throw Error('Use a simple name and a small image.')
-          await this.manifest('Added emoji ' + v.name, (s) => s.emotes.push({ name: v.name, src: f.url }))
+          await this.manifest('Added emoji ' + v.name, (s: any) => s.emotes.push({ name: v.name, src: f.url }))
         },
       )
     if (op === 'drop-emote')
-      return this.manifest('Removed emoji', (s) => (s.emotes = s.emotes.filter((e) => e.name !== id)))
+      return this.manifest('Removed emoji', (s: any) => (s.emotes = s.emotes.filter((e: any) => e.name !== id)))
     if (op === 'vote') {
       const p = this.recordOf(id)
       const i = Number(el.dataset.option)
@@ -1950,7 +2057,7 @@ export class FreecordController {
       })
     }
     if (op === 'event' || op === 'poll') {
-      if (this.isDM()) this.selectDest(m.space.channels.some((c) => c.id === 'events') ? 'events' : 'general')
+      if (this.isDM()) this.selectDest(m.space.channels.some((c: any) => c.id === 'events') ? 'events' : 'general')
       if (this.edit || this.reply) throw Error('Finish editing or replying first')
       return this.dialog(
         op === 'poll' ? 'Create a poll' : 'Schedule an event',
@@ -1958,18 +2065,18 @@ export class FreecordController {
           (op === 'poll'
             ? area('Options · one per line', 'choices', '', 600) +
               select('Close after', 'hours', [
-                [0, 'No deadline'],
-                [1, '1 hour'],
-                [24, '1 day'],
-                [168, '1 week'],
+                ['0', 'No deadline'],
+                ['1', '1 hour'],
+                ['24', '1 day'],
+                ['168', '1 week'],
               ])
             : input('Local date & time', 'date', '', 30, 'datetime-local')) +
           '<small>Votes are visible to room members.</small>',
-        async (v) => {
+        async (v: any) => {
           const options = v.choices
             ? v.choices
                 .split('\n')
-                .map((x) => x.trim())
+                .map((x: any) => x.trim())
                 .filter(Boolean)
             : ['Going', 'Maybe', 'Can’t go']
           if (options.length < 2 || options.length > 10) throw Error('Choose 2 to 10 options')
@@ -1994,47 +2101,47 @@ export class FreecordController {
         '<p>' +
           esc('Direct WebRTC calls may reveal your IP to participants. Voice sessions are announced in this room. Signaling travels in Freecord DMs.') +
           '</p>',
-        () => this.voice.join(m, this.current()),
+        () => this.voice?.join(m, this.current()),
         'Join',
       )
     if (op === 'send') return this.send()
   }
 
   // ---- input events ------------------------------------------------------
-  draftInput(value) {
+  draftInput(value: string): void {
     this.draftValue = value
     if (!this.edit) this.set(this.draftKey(), value)
     this.emit()
   }
-  draftKeyDown(e) {
+  draftKeyDown(e: KeyLike): void {
     if (e.isComposing) return
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      this.send().catch((err) => this.error(err))
+      this.send().catch((err: any) => this.error(err))
     }
     if (e.key === 'ArrowUp' && !this.draftValue && !this.isDM()) {
-      const last = this.m?.posts.filter((p) => p.channel === this.dest && p.key === this.m.self).at(-1)
+      const last = this.m?.posts.filter((p: any) => p.channel === this.dest && p.key === this.m.self).at(-1)
       if (last) this.handle('edit', last.id)
     }
   }
-  async draftPaste(e) {
+  async draftPaste(e: PasteLike): Promise<void> {
     const f = e.clipboardData?.files?.[0]
     if (f) {
       e.preventDefault()
       await this.attach(f)
     }
   }
-  async uploadFile(f) {
+  async uploadFile(f: File | null): Promise<void> {
     if (f) await this.attach(f)
   }
-  keydown(e) {
+  keydown(e: KeyboardEvent): void {
     if (
       this.voice?.ptt &&
       e.code === 'KeyV' &&
       !e.ctrlKey &&
       !e.metaKey &&
       !e.altKey &&
-      !e.target.closest('input,textarea,select') &&
+      !(e.target instanceof Element && e.target.closest('input,textarea,select')) &&
       !this.modal
     )
       this.voice.talk(true)
@@ -2053,19 +2160,19 @@ export class FreecordController {
       this.emit()
     }
   }
-  keyup(e) {
+  keyup(e: KeyboardEvent): void {
     if (e.code === 'KeyV') this.voice?.talk(false)
   }
-  blur() {
+  blur(): void {
     this.voice?.talk(false)
   }
 
   // ---- lifecycle ---------------------------------------------------------
-  heartbeat() {
+  heartbeat(): void {
     if (this.m && this.pref.presence && !document.hidden && this.m.statuses.get(this.m.self)?.status !== 'Invisible')
-      this.api('presence', { status: 'Online' }).catch((e) => this.error(e))
+      this.api('presence', { status: 'Online' }).catch((e: any) => this.error(e))
   }
-  async init() {
+  async init(): Promise<void> {
     if (this.initialized) return
     this.initialized = true
     this.loading('Connecting to Freecord…')
@@ -2073,37 +2180,37 @@ export class FreecordController {
     if (this.native) {
       this.session = { mode: 'Web contract', profile: 'web', ice: [] }
       const cacheMem = new Map()
-      this.storage = { getItem: (k) => cacheMem.get(k) ?? null, setItem: (k, v) => cacheMem.set(k, v) }
+      this.storage = { getItem: (k: any) => cacheMem.get(k) ?? null, setItem: (k, v) => cacheMem.set(k, v) }
       this.key = 'freecord-web'
     } else {
       this.storage = localStorage
       this.session = await (await fetch('/session')).json()
-      this.key = 'freecord-' + this.session.profile
+      this.key = 'freecord-' + this.session!.profile
     }
     this.loadStored()
     this.voice = new Voice(
       (op, args, cache) => this.api(op, args, cache),
       (msg, bad) => this.notice(msg, bad),
-      (force) => this.refresh(force),
-      this.session.ice,
+      (force: any) => this.refresh(force),
+      this.session!.ice,
     )
-    this.voice.el = document.querySelector('#call')
+    this.voice!.el = document.querySelector('#call') as HTMLElement
 
     // Bind DOM listeners once.
-    this.onClick = (e) => {
-      const el = e.target.closest('[data-act]')
-      if (!el || el.disabled) return
+    this.onClick = (e: MouseEvent) => {
+      const el = (e.target as Element | null)?.closest('[data-act]') as HTMLElement | null
+      if (!el || (el as HTMLButtonElement).disabled) return
       e.preventDefault()
-      this.handle(el.dataset.act, el.dataset.id, el).catch((err) => this.error(err))
+      this.handle(el.dataset.act ?? '', el.dataset.id, el).catch((err: any) => this.error(err))
     }
-    this.onKeyUp = (e) => this.keyup(e)
+    this.onKeyUp = (e: KeyboardEvent) => this.keyup(e)
     this.onBlur = () => this.blur()
-    this.onKeyDown = (e) => this.keydown(e)
+    this.onKeyDown = (e: KeyboardEvent) => this.keydown(e)
     this.onVisibility = () => {
-      if (!document.hidden && this.m) this.refresh(true).catch((err) => this.error(err))
+      if (!document.hidden && this.m) this.refresh(true).catch((err: any) => this.error(err))
     }
     this.onHashChange = () => {
-      this.follow().catch((err) => this.error(err))
+      this.follow().catch((err: any) => this.error(err))
     }
     document.addEventListener('click', this.onClick)
     window.addEventListener('keyup', this.onKeyUp)
@@ -2123,7 +2230,7 @@ export class FreecordController {
         else if (Object.keys(this.native.users).length) this.migratedPhrase = await this.newRecoveryIdentity()
         else if (this.native.vaultSalt)
           vaultError = 'This link uses an older vault format. Open your identity backup file instead.'
-      } catch (e) {
+      } catch (e: any) {
         vaultError = e.message
       }
     }
@@ -2138,7 +2245,7 @@ export class FreecordController {
       }
       await this.follow()
     }
-    if (this.pendingInvite) this.handle('join').catch((err) => this.error(err))
+    if (this.pendingInvite) this.handle('join').catch((err: any) => this.error(err))
     else if (
       !vaultError &&
       this.native &&
@@ -2147,14 +2254,14 @@ export class FreecordController {
       !this.m &&
       !this.modal
     )
-      this.handle('unlock').catch((err) => this.error(err))
+      this.handle('unlock').catch((err: any) => this.error(err))
 
-    let pendingPush
+    let pendingPush: ReturnType<typeof setTimeout> | undefined
     const wake = () => {
       clearTimeout(pendingPush)
       pendingPush = setTimeout(async () => {
         if (this.refreshing) await this.refreshing.catch(() => {})
-        if (this.m) this.refresh().catch((err) => this.error(err))
+        if (this.m) this.refresh().catch((err: any) => this.error(err))
       }, 125)
     }
     if (this.native) this.native.changed(wake)

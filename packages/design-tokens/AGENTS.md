@@ -18,8 +18,8 @@ Package TypeScript `@freecord/design-tokens` lưu toàn bộ design system hiệ
 
 - Toàn bộ code trong package viết bằng TypeScript (`.ts`); Node chạy bằng `--experimental-strip-types` (không cần build JS).
 - Mọi thay đổi design system sửa `src/tokens.ts` trước, chạy `pnpm --filter @freecord/design-tokens build`, rồi commit cả `tokens.css` và `tailwind.css`; chạy lại `pnpm --filter @freecord/web build:css` để cập nhật `apps/web/src/tailwind.css`.
-- Không sửa trực tiếp `tokens.css`, `tailwind.css` hay các biến `--bg`/`--size` trong `apps/web/src/ui.css`; giữ tương thích tên biến hiện tại cho `apps/web/src/ui.css` và `apps/web/src/app/controller.mjs` (`data-theme`, `.dense`).
-- `apps/web/src/routes/__root.tsx` nạp CSS theo thứ tự `tokens` → `tailwind` → `ui` qua link stylesheet (Vite `?url`); `apps/web/scripts/build-website.mjs` nội tuyến CSS từ container SPA build. `apps/web/styles/tailwind.css` không khai báo giá trị design nào; mọi giá trị mới thêm vào `src/tokens.ts`. Web khai báo `@freecord/design-tokens` là `workspace:*`; Turbo chạy `@freecord/design-tokens#build` trước `@freecord/web#build`.
+- Không sửa trực tiếp `tokens.css`, `tailwind.css` hay các biến `--bg`/`--size` trong `apps/web/src/ui.css`; giữ tương thích tên biến hiện tại cho `apps/web/src/ui.css` và `apps/web/src/app/controller.ts` (`data-theme`, `.dense`).
+- `apps/web/src/routes/__root.tsx` nạp CSS theo thứ tự `tokens` → `tailwind` → `ui` qua link stylesheet (Vite `?url`); `apps/web/scripts/build-website.ts` nội tuyến CSS từ container SPA build. `apps/web/styles/tailwind.css` không khai báo giá trị design nào; mọi giá trị mới thêm vào `src/tokens.ts`. Web khai báo `@freecord/design-tokens` là `workspace:*`; Turbo chạy `@freecord/design-tokens#build` trước `@freecord/web#build`.
 
 ## Work Guidance
 

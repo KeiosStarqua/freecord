@@ -4,32 +4,46 @@ import { argon2idAsync } from '@noble/hashes/argon2.js'
 import { hkdf } from '@noble/hashes/hkdf.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 
-const enc = x => new TextEncoder().encode(x)
-const b64u = bytes => {
+const enc = (x: string) => new TextEncoder().encode(x)
+const b64u = (bytes: Uint8Array): string => {
   let s = ''
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192))
   return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 }
-const fromB64u = s => {
+const fromB64u = (s: unknown): Uint8Array<ArrayBuffer> => {
   if (typeof s !== 'string' || !/^[A-Za-z0-9_-]+$/.test(s)) throw Error('Invalid vault encoding')
   return Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0))
 }
-const hex = a => Array.from(new Uint8Array(a), x => x.toString(16).padStart(2, '0')).join('')
-const fromHex = s => {
+const hex = (a: Uint8Array): string =>
+  Array.from(new Uint8Array(a), x => x.toString(16).padStart(2, '0')).join('')
+const fromHex = (s: unknown): Uint8Array<ArrayBuffer> => {
   if (typeof s !== 'string' || s.length % 2 || !/^[a-f0-9]+$/.test(s)) throw Error('Invalid vault encoding')
-  return Uint8Array.from(s.match(/../g), v => parseInt(v, 16))
+  return Uint8Array.from(s.match(/../g) ?? [], v => parseInt(v, 16))
 }
 const BACKUP_AAD = enc('freecord-encrypted-vault:v4')
 const KDF = { memoryKiB: 65536, iterations: 3, parallelism: 4 }
 
-export const normalizeRecoveryPhrase = phrase =>
+export interface BackupKdf {
+  memoryKiB: number
+  iterations: number
+  parallelism: number
+}
+
+export interface RecoveryKeys {
+  vaultToken: string
+  identitySeed: string
+  encryptionKey: string
+  vaultKey: string
+}
+
+export const normalizeRecoveryPhrase = (phrase: unknown): string =>
   String(phrase ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean).join(' ')
 
-export function generateRecoveryPhrase() {
+export function generateRecoveryPhrase(): string {
   return generateMnemonic(wordlist, 256)
 }
 
-export function validateRecoveryPhrase(phrase) {
+export function validateRecoveryPhrase(phrase: unknown): string {
   const normalized = normalizeRecoveryPhrase(phrase)
   if (normalized.split(' ').length !== 24 || !validateMnemonic(normalized, wordlist))
     throw Error('Invalid 24-word recovery phrase.')
@@ -38,10 +52,10 @@ export function validateRecoveryPhrase(phrase) {
 
 
 // BIP-39 seed -> domain-separated keys. Kept deterministic across devices.
-export async function deriveRecovery(phrase) {
+export async function deriveRecovery(phrase: unknown): Promise<RecoveryKeys> {
   const normalized = validateRecoveryPhrase(phrase)
   const master = await mnemonicToSeedWebcrypto(normalized)
-  const derive = (domain, length = 32) =>
+  const derive = (domain: string, length = 32): Uint8Array =>
     hkdf(sha256, master, enc('freecord-v4'), enc(domain), length)
   return {
     vaultToken: b64u(derive('vault-token')),
@@ -51,18 +65,18 @@ export async function deriveRecovery(phrase) {
   }
 }
 
-async function deriveBackupKey(phrase, salt, kdf) {
+async function deriveBackupKey(phrase: unknown, salt: Uint8Array, kdf: BackupKdf): Promise<Uint8Array<ArrayBuffer>> {
   const password = enc(validateRecoveryPhrase(phrase))
-  return argon2idAsync(password, salt, {
+  return Uint8Array.from(await argon2idAsync(password, salt, {
     t: kdf.iterations,
     m: kdf.memoryKiB,
     p: kdf.parallelism,
     dkLen: 32,
     maxmem: kdf.memoryKiB * 1024,
-  })
+  }))
 }
 
-function validKdf(kdf) {
+function validKdf(kdf: any): BackupKdf {
   if (
     kdf?.algorithm !== 'argon2id' ||
     !Number.isInteger(kdf.memoryKiB) || kdf.memoryKiB < 8192 || kdf.memoryKiB > 131072 ||
@@ -73,7 +87,7 @@ function validKdf(kdf) {
   return { memoryKiB: kdf.memoryKiB, iterations: kdf.iterations, parallelism: kdf.parallelism }
 }
 
-export async function seal(profiles, phrase) {
+export async function seal(profiles: unknown, phrase: unknown): Promise<string> {
   const normalized = validateRecoveryPhrase(phrase)
   const salt = crypto.getRandomValues(new Uint8Array(16))
   const nonce = crypto.getRandomValues(new Uint8Array(12))
@@ -100,7 +114,7 @@ export async function seal(profiles, phrase) {
   })
 }
 
-async function restoreLegacy(text) {
+async function restoreLegacy(text: string): Promise<any> {
   const d = JSON.parse(text)
   if (d?.v === 3) {
     const pass = d.pass
@@ -125,7 +139,7 @@ async function restoreLegacy(text) {
   throw Error('Expected a Freecord identity backup.')
 }
 
-export async function restore(text, phrase) {
+export async function restore(text: string, phrase: unknown): Promise<any> {
   const d = JSON.parse(text)
   if (d?.version === 4) {
     if (d.format !== 'freecord-encrypted-vault') throw Error('Unsupported backup format.')
@@ -153,7 +167,7 @@ export async function restore(text, phrase) {
   return restoreLegacy(text)
 }
 
-export async function migrateV3(text, phrase) {
+export async function migrateV3(text: string, phrase: unknown): Promise<{ profiles: any; backup: string }> {
   const d = JSON.parse(text)
   if (d?.v !== 3) throw Error('Expected a Freecord 3 backup.')
   const profiles = await restoreLegacy(text)

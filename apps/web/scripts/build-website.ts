@@ -10,7 +10,7 @@ const web = fileURLToPath(new URL('..', import.meta.url))
 const client = join(web, 'dist-container', 'client')
 const website = join(web, 'dist-website')
 
-const run = (cmd, args, opts) => new Promise((done, fail) => {
+const run = (cmd: string, args: string[], opts: import('node:child_process').SpawnOptions): Promise<void> => new Promise((done, fail) => {
   const child = spawn(cmd, args, {stdio: 'inherit', ...opts})
   child.on('error', fail)
   child.on('exit', code => code === 0 ? done() : fail(new Error(`${cmd} ${args.join(' ')} exited with ${code}`)))
@@ -20,24 +20,24 @@ const run = (cmd, args, opts) => new Promise((done, fail) => {
 await run('pnpm', ['run', 'build:css'], {cwd: web})
 await run('pnpm', ['exec', 'vite', 'build'], {cwd: web, env: {...process.env, FREECORD_CONTAINER: '1'}})
 
-let html
+let html: string
 try {
   html = await readFile(join(client, '_shell.html'), 'utf8')
 } catch {
   throw new Error(`Missing ${join(client, '_shell.html')}; the container build did not emit the SPA shell`)
 }
 
-const asset = href => {
+const asset = (href: string): string => {
   const path = resolve(client, href.replace(/^\/+/, '').split(/[?#]/)[0])
   if (!path.startsWith(client + sep)) throw new Error(`Asset escapes build output: ${href}`)
   return readFileSync(path, 'utf8')
 }
 
-const attr = (tag, name) => {
+const attr = (tag: string, name: string): string | null => {
   const match = tag.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))
-  return match && (match[1] ?? match[2] ?? match[3])
+  return match ? (match[1] ?? match[2] ?? match[3] ?? null) : null
 }
-const rels = tag => (attr(tag, 'rel') ?? '').toLowerCase().split(/\s+/)
+const rels = (tag: string): string[] => (attr(tag, 'rel') ?? '').toLowerCase().split(/\s+/)
 
 let styles = 0
 html = html.replace(/<link\b[^>]*>/gi, tag => {
@@ -77,7 +77,7 @@ html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs, body
   return `<script type="module">${asset(src).replace(/<\/script/gi, '<\\/script')}</script>`
 })
 
-const svg = async name => 'data:image/svg+xml;base64,' + (await readFile(join(client, `${name}.svg`))).toString('base64')
+const svg = async (name: string): Promise<string> => 'data:image/svg+xml;base64,' + (await readFile(join(client, `${name}.svg`))).toString('base64')
 const field = await svg('field')
 const logo = await svg('logo')
 html = html.replaceAll('/field.svg', field).replaceAll('/logo.svg', logo)
