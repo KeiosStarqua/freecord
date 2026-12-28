@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { iconPath } from '../icons.mjs'
+import { compatBanner } from '../compat.mjs'
 import { FreecordController } from './controller.mjs'
 
 function Icon({ name, size = 18 }) {
@@ -91,6 +92,29 @@ function Modal({ controller, dialogRef }) {
   )
 }
 
+function UpgradeBanner({ controller }) {
+  const banner = compatBanner(controller.compatStatus, controller.compatDismissed)
+  if (!banner.visible) return null
+  const required = banner.status === 'upgrade-required'
+  return (
+    <div
+      role={banner.role}
+      className={
+        'flex items-center gap-10 border-b px-16 py-10 text-md ' +
+        (required ? 'bg-tint text-red border-red' : 'bg-surface text-text border-border')
+      }
+    >
+      <Icon name={required ? 'TriangleAlert' : 'Info'} size={16} />
+      <span className="flex-1">{banner.message}</span>
+      {banner.dismissible && (
+        <button type="button" className="ic" title="Dismiss" aria-label="Dismiss" onClick={() => controller.dismissUpgrade()}>
+          <Icon name="X" size={15} />
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function FreecordApp() {
   const [controller] = useState(() => new FreecordController())
   useSyncExternalStore(
@@ -141,6 +165,7 @@ export function FreecordApp() {
 
   const c = controller
   const layoutClass = [
+    'flex-1 min-h-0',
     c.splash ? 'splash' : '',
     c.showSide ? 'show-side' : '',
     c.showPeople ? 'show-people' : '',
@@ -151,7 +176,9 @@ export function FreecordApp() {
 
   return (
     <>
-      <div id="layout" className={layoutClass}>
+      <div className="flex h-dvh flex-col">
+        <UpgradeBanner controller={c} />
+        <div id="layout" className={layoutClass}>
         <nav aria-label="Communities" id="rail" dangerouslySetInnerHTML={{ __html: c.railHtml }} />
         <aside id="side" dangerouslySetInnerHTML={{ __html: c.sideHtml }} />
         <main>
@@ -253,6 +280,7 @@ export function FreecordApp() {
           </div>
         </main>
         <aside id="people" dangerouslySetInnerHTML={{ __html: c.peopleHtml }} />
+        </div>
       </div>
       <button id="scrim" data-act="close-side" aria-label="Close navigation" />
       <input

@@ -1,6 +1,7 @@
 import { seal, restore, generateRecoveryPhrase, deriveRecovery, validateRecoveryPhrase } from '../vault.mjs'
 import { I } from '../icons.mjs'
 import { build, pack, canPost, attachment } from '../model.mjs'
+import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.mjs'
 import {
   esc, btn, action, cIcon, time, day, emoji, color, face, avatar, nick, role, hue, empty, rich, media, poll,
 } from '../view.mjs'
@@ -83,6 +84,8 @@ export class FreecordController {
     this.draftEl = null
     this.voice = null
     this.unmounted = false
+    this.compatStatus = 'ok'
+    this.compatDismissed = false
   }
 
   // ---- store -------------------------------------------------------------
@@ -145,6 +148,26 @@ export class FreecordController {
   }
   error(e) {
     this.notice(e?.message || e, true)
+  }
+  compat() {
+    return compatBanner(this.compatStatus, this.compatDismissed)
+  }
+  checkCompat() {
+    let status = 'ok'
+    try {
+      status = this.native?.compat?.().status || 'ok'
+    } catch {
+      status = 'ok'
+    }
+    if (status !== this.compatStatus) {
+      this.compatStatus = status
+      if (this.m) this.composerState()
+      this.emit()
+    }
+  }
+  dismissUpgrade() {
+    this.compatDismissed = true
+    this.emit()
   }
   notice(msg, bad = false) {
     clearTimeout(this.noticeTimer)
@@ -383,7 +406,10 @@ export class FreecordController {
     this.refreshing = (async () => {
       const raw = await this.api('snapshot', {}, !force)
       if (this.room !== before) return
-      if (!this.online && this.m) this.notice('Peer connected')
+      if (!this.online && this.m) {
+        this.notice('Peer connected')
+        this.checkCompat()
+      }
       this.online = true
       this.statusText = ''
       this.lastSnapshot = Date.now()
@@ -614,31 +640,36 @@ export class FreecordController {
   }
   composerState() {
     const c = this.current()
+    const outdated = this.compat().blockSend
     const locked = !this.isDM() && !canPost(this.m.space, c, this.m.self, this.m.owner)
-    const context = this.reply
-      ? 'Replying to ' + nick(this.m, this.recordOf(this.reply)?.key)
-      : this.edit
-        ? 'Editing message'
-        : this.file
-          ? this.file.name
-          : this.record
-            ? 'Recording a voice note…'
-            : locked
-              ? 'Posting restricted in this channel'
-              : ''
+    const context = outdated
+      ? 'Update required to keep sending messages'
+      : this.reply
+        ? 'Replying to ' + nick(this.m, this.recordOf(this.reply)?.key)
+        : this.edit
+          ? 'Editing message'
+          : this.file
+            ? this.file.name
+            : this.record
+              ? 'Recording a voice note…'
+              : locked
+                ? 'Posting restricted in this channel'
+                : ''
     this.contextHtml = context
-      ? `<div class="row">${esc(context)} ${locked ? '' : btn('cancel', 'X', 'Cancel')}</div>`
+      ? `<div class="row">${esc(context)} ${locked || outdated ? '' : btn('cancel', 'X', 'Cancel')}</div>`
       : ''
-    this.draftPlaceholder = locked
-      ? 'Read only'
-      : this.thread
-        ? 'Reply in thread'
-        : this.isDM()
-          ? 'Message @' + c.name
-          : c.type === 'forum'
-            ? 'Start a discussion'
-            : 'Message #' + c.name
-    this.draftDisabled = locked
+    this.draftPlaceholder = outdated
+      ? 'Update required to send messages'
+      : locked
+        ? 'Read only'
+        : this.thread
+          ? 'Reply in thread'
+          : this.isDM()
+            ? 'Message @' + c.name
+            : c.type === 'forum'
+              ? 'Start a discussion'
+              : 'Message #' + c.name
+    this.draftDisabled = locked || outdated
     this.sendIcon = this.sendBusy ? 'Clock' : 'Send'
   }
   resultsHtmlCompute() {
@@ -963,6 +994,7 @@ export class FreecordController {
       this.record.stop()
       return
     }
+    if (this.compat().blockSend) throw Error(SEND_BLOCK_MESSAGE)
     if (this.working || this.draftDisabled || (!this.draftValue.trim() && !this.file)) return
     let text = this.draftValue.trim()
     if (!this.edit && !this.file && /^\/(poll|event|help|invite|nick|search)$/.test(text)) {
@@ -2000,6 +2032,7 @@ export class FreecordController {
   async init() {
     if (this.initialized) return
     this.initialized = true
+    this.checkCompat()
     if (this.native) {
       this.session = { mode: 'Web contract', profile: 'web', ice: [] }
       const cacheMem = new Map()
