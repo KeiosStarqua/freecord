@@ -87,6 +87,10 @@ Freecord là ứng dụng cộng đồng chạy cục bộ trên Freenet (bản 
 - **UI là tiếng Anh**, tài liệu người dùng (README, COVERAGE) bằng tiếng Việt. Giữ câu chữ ngắn gọn, thực tế, không phóng đại khả năng. UI hiện dùng Lucide nhúng sẵn trong `app/icons.mjs` (giấy phép `docs/LUCIDE-LICENSE`); chỉ chuyển sang Phosphor khi có yêu cầu riêng.
 - **Ghi chú:** sau khi thay đổi hành vi, phát hiện cạm bẫy mới hoặc giới hạn mới, cập nhật `README.md`, `docs/ENGINEERING.md` hoặc `docs/COVERAGE.md`/`docs/VERIFICATION.md` tương ứng; không ghi đè kết quả kiểm chứng bằng tuyên bố chưa chạy.
 
+### Commit và push
+
+- Sau khi hoàn tất và kiểm chứng thay đổi, commit atomic rồi push lên **cả hai** remote: `origin` (GitHub) và `tangled` (cùng nhánh hiện tại). Không dừng ở một remote; nếu một remote từ chối, vẫn thử remote còn lại và báo rõ phần chưa push.
+
 ### Lệnh thường dùng
 
 ```bash
