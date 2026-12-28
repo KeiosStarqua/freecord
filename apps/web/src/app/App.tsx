@@ -1,110 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from 'react'
-import { iconPath } from '../icons.ts'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Icon } from '../shared/Icon.tsx'
+import { ControllerContext } from '../shared/controller-context.tsx'
+import { Modal } from '../features/modal/Modal.tsx'
+import { RailRegion, SideRegion, TopRegion, PeopleRegion } from './regions/shell.tsx'
+import { ChatRegion, ContextRegion, ResultsRegion } from './regions/chat.tsx'
+import { VoiceRegion } from './regions/voice.tsx'
 import { compatBanner } from '../compat.ts'
 import { FreecordController } from './controller.ts'
-
-function Icon({ name, size = 18 }: { name: string; size?: number }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.85"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      dangerouslySetInnerHTML={{ __html: iconPath(name) }}
-    />
-  )
-}
-
-function Modal({ controller, dialogRef }: { controller: FreecordController; dialogRef: RefObject<HTMLDialogElement | null> }) {
-  const modal = controller.modal
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (modal && !dialog.open) dialog.showModal()
-    if (!modal && dialog.open) dialog.close()
-    if (modal && controller.selectModalText) {
-      controller.selectModalText = false
-      requestAnimationFrame(() => {
-        const field = dialog.querySelector('textarea')
-        field?.select()
-      })
-    }
-  }, [modal?.id, !!modal, controller, dialogRef])
-
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const fields = Object.fromEntries(new FormData(e.currentTarget))
-    controller.submitModal(fields)
-  }
-
-  return (
-    <dialog
-      id="modal"
-      ref={dialogRef}
-      onClose={() => {
-        if (controller.modal) controller.closeModal()
-      }}
-    >
-      {modal && (
-        <form
-          key={modal.id}
-          onSubmit={onSubmit}
-          onPaste={(e) => {
-            const t = e.target
-            if (!(t instanceof HTMLInputElement) || !t.hasAttribute('data-secret')) return
-            // Password inputs strip newlines; keep pasted words separated.
-            e.preventDefault()
-            const text = e.clipboardData.getData('text').trim().split(/\s+/).join(' ')
-            t.setRangeText(text, t.selectionStart ?? 0, t.selectionEnd ?? 0, 'end')
-          }}
-        >
-          <header>
-            <h2>{modal.title}</h2>
-            <button type="button" className="ic" title="Close" aria-label="Close" data-act="close">
-              <Icon name="X" />
-            </button>
-          </header>
-          <div className="form">
-            <div dangerouslySetInnerHTML={{ __html: modal.html }} />
-            {modal.progress && (
-              <div className="progress" role="status">
-                {modal.progress.done == null ? (
-                  <progress />
-                ) : (
-                  <progress max={modal.progress.total} value={modal.progress.done} />
-                )}
-                <span>{modal.progress.text}</span>
-              </div>
-            )}
-            {modal.error ? (
-              <p
-                className="form-error text-red border border-red rounded-2xl px-12 py-10 text-md"
-                role="alert"
-              >
-                {modal.error}
-              </p>
-            ) : null}
-          </div>
-          {modal.callback && (
-            <footer>
-              <button type="button" data-act="close" className="">
-                Cancel
-              </button>
-              <button type="submit" className="primary" disabled={modal.busy}>
-                {modal.submitText || modal.submit}
-              </button>
-            </footer>
-          )}
-        </form>
-      )}
-    </dialog>
-  )
-}
 
 function UpgradeBanner({ controller }: { controller: FreecordController }) {
   const banner = compatBanner(controller.compatStatus, controller.compatDismissed)
@@ -138,7 +40,6 @@ export function FreecordApp() {
   )
   const draftRef = useRef<HTMLTextAreaElement>(null)
   const chatRef = useRef<HTMLElement>(null)
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const chatScroll = useRef<{ top: number; height: number; client: number } | null>(null)
 
   useEffect(() => {
@@ -175,7 +76,7 @@ export function FreecordApp() {
       height: el.scrollHeight,
       client: el.clientHeight,
     }
-  }, [controller.chatHtml, controller])
+  }, [controller.screen, controller])
 
   const c = controller
   const layoutClass = [
@@ -189,15 +90,23 @@ export function FreecordApp() {
     .join(' ')
 
   return (
-    <>
+    <ControllerContext.Provider value={c}>
       <div className="flex h-dvh flex-col">
         <UpgradeBanner controller={c} />
         <div id="layout" className={layoutClass}>
-        <nav aria-label="Communities" id="rail" dangerouslySetInnerHTML={{ __html: c.railHtml }} />
-        <aside id="side" dangerouslySetInnerHTML={{ __html: c.sideHtml }} />
+        <nav aria-label="Communities" id="rail">
+          <RailRegion controller={c} />
+        </nav>
+        <aside id="side">
+          <SideRegion controller={c} />
+        </aside>
         <main>
-          <header id="top" dangerouslySetInnerHTML={{ __html: c.topHtml }} />
-          <div id="call" />
+          <header id="top">
+            <TopRegion controller={c} />
+          </header>
+          <div id="call">
+            <VoiceRegion controller={c} />
+          </div>
           <div id="flow">
             <section
               id="chat"
@@ -212,8 +121,9 @@ export function FreecordApp() {
                     client: el.clientHeight,
                   }
               }}
-              dangerouslySetInnerHTML={{ __html: c.chatHtml }}
-            />
+            >
+              <ChatRegion controller={c} />
+            </section>
             {c.drawer ? (
               <aside id="panel">
                 <header>
@@ -235,16 +145,17 @@ export function FreecordApp() {
                     onChange={(e) => c.setSearch(e.target.value)}
                   />
                 )}
-                <div
-                  className="results"
-                  dangerouslySetInnerHTML={{ __html: c.resultsHtml }}
-                />
+                <div className="results">
+                  <ResultsRegion controller={c} />
+                </div>
               </aside>
             ) : null}
           </div>
           {c.friendsView ? null : (
           <div id="composer">
-            <div id="context" dangerouslySetInnerHTML={{ __html: c.contextHtml }} />
+            <div id="context">
+              <ContextRegion controller={c} />
+            </div>
             <div id="write">
               <button
                 data-act="add"
@@ -295,7 +206,9 @@ export function FreecordApp() {
           </div>
           )}
         </main>
-        <aside id="people" dangerouslySetInnerHTML={{ __html: c.peopleHtml }} />
+        <aside id="people">
+          <PeopleRegion controller={c} />
+        </aside>
         </div>
       </div>
       <button id="scrim" data-act="close-side" aria-label="Close navigation" />
@@ -309,7 +222,7 @@ export function FreecordApp() {
           e.target.value = ''
         }}
       />
-      <Modal controller={c} dialogRef={dialogRef} />
+      <Modal />
       <div
         id="notice"
         role="status"
@@ -317,6 +230,6 @@ export function FreecordApp() {
       >
         {c.noticeState.msg}
       </div>
-    </>
+    </ControllerContext.Provider>
   )
 }

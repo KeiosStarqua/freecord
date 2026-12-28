@@ -1,5 +1,6 @@
+import { emptyVoiceView, type VoiceView } from '@freecord/ui/freecord/voice-stage';
 import { pack } from './model.ts';
-import { btn, esc, nick } from './view.ts';
+import { nick } from './view.ts';
 
 type VoiceApi = (op: string, args?: any, cache?: boolean) => Promise<any>
 type Peer = {
@@ -21,7 +22,10 @@ export class Voice {
   peers = new Map<string, Peer>();
   seen = new Set<string>();
   volumes = new Map<string, number>();
-  el: HTMLElement;
+  // Kept only so the legacy controller assignment (`voice.el = ...`) still type-checks; React renders #call now.
+  el: HTMLElement | null = null;
+  private listeners = new Set<() => void>();
+  private view: VoiceView = emptyVoiceView;
   last = 0;
   room = '';
   sid: string | null = null;
@@ -47,8 +51,15 @@ export class Voice {
     this.notice = notice;
     this.refresh = refresh;
     this.ice = ice;
-    this.el = document.querySelector('#call') as HTMLElement;
   }
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+  snapshot = (): VoiceView => this.view;
+  setVolume = (key: string, volume: number): void => {
+    this.volumes.set(key, volume);
+  };
   async ping(end = false): Promise<void> {
     this.last = Date.now();
     await this.api('send', {
@@ -116,7 +127,7 @@ export class Voice {
     for (const p of this.peers.values()) p.pc.close();
     this.peers.clear();
     this.seen.clear();
-    this.el.replaceChildren();
+    this.render();
     await bye;
   }
   async update(m: any, blocked: string[] = []): Promise<void> {
@@ -238,7 +249,7 @@ export class Voice {
     if (!this.sid || !this.ptt || this.held === pressed) return;
     this.held = pressed;
     this.syncMic();
-    this.el.querySelector('[data-act=ptt]')?.classList.toggle('speaking', pressed);
+    this.render();
   }
   async tone(effect: string): Promise<void> {
     if (!this.ctx || !this.mix || !this.sid || this.listen || this.deaf) return;
@@ -310,38 +321,37 @@ export class Voice {
     this.render();
   }
   render(): void {
-    if (!this.sid) return;
-    const vids: { stream: MediaStream; key: string; pc?: RTCPeerConnection }[] = [
-      { stream: this.local, key: this.self },
-      ...this.peers.values(),
-    ];
-    this.el.innerHTML = `<div class="stage">${vids.map(({ key, pc }) => `<figure><video autoplay playsinline muted></video><figcaption>${esc(nick(this.m, key))} · ${pc ? esc(pc.connectionState) : this.listen ? 'Listening' : this.muted || this.deaf ? 'Muted' : 'You'}</figcaption></figure>`).join('')}</div><div class="controls">
-   ${this.listen ? btn('hand', 'Hand', 'Raise or lower hand', '', this.hand ? 'selected' : '') : btn('mic', this.muted ? 'MicOff' : 'Mic', 'Toggle mic') + btn('camera', 'Video', 'Camera') + btn('share', 'MonitorUp', 'Share screen') + btn('ptt', 'Keyboard', 'Push to talk · Hold V', '', this.ptt ? 'selected' : '') + btn('soundboard', 'Music', 'Soundboard')}
-   ${btn('deaf', this.deaf ? 'HeadphoneOff' : 'Headphones', 'Deafen')}${btn('hangup', 'PhoneOff', 'Disconnect', '', 'danger')}</div>`;
-    this.el.querySelectorAll('video').forEach((v, i) => {
-      v.srcObject = vids[i].stream;
-      v.muted = !i || this.deaf;
-      if (i) {
-        v.volume = this.volumes.get(vids[i].key) ?? 1;
-        v.ondblclick = () => v.requestFullscreen().catch(this.notice);
-        const range = document.createElement('input');
-        Object.assign(range, {
-          type: 'range',
-          min: '0',
-          max: '1',
-          step: '.05',
-          value: v.volume,
-          title: 'Participant volume',
-        });
-        range.oninput = () => {
-          v.volume = Number(range.value);
-          this.volumes.set(vids[i].key, v.volume);
-        };
-        v.parentElement?.append(range);
-      }
-      v.play().catch(() => {
-        v.controls = true;
-      });
-    });
+    if (!this.sid) {
+      this.view = emptyVoiceView;
+    } else {
+      this.view = {
+        active: true,
+        listen: this.listen,
+        muted: this.muted,
+        deaf: this.deaf,
+        hand: this.hand,
+        ptt: this.ptt,
+        held: this.held,
+        participants: [
+          {
+            key: this.self,
+            name: nick(this.m, this.self),
+            status: this.listen ? 'Listening' : this.muted || this.deaf ? 'Muted' : 'You',
+            stream: this.local,
+            volume: 1,
+            self: true,
+          },
+          ...[...this.peers.values()].map((p) => ({
+            key: p.key,
+            name: nick(this.m, p.key),
+            status: p.pc.connectionState,
+            stream: p.stream,
+            volume: this.volumes.get(p.key) ?? 1,
+            self: false,
+          })),
+        ],
+      };
+    }
+    for (const fn of this.listeners) fn();
   }
 }

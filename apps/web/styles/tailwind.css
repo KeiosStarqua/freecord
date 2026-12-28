@@ -9,3 +9,4 @@
 @import '@freecord/design-tokens/tailwind';
 
 @source '../src/**/*.{jsx,ts,tsx}';
+@source '../../../packages/ui/src/freecord/**/*.{ts,tsx}';

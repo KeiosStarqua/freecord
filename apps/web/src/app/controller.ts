@@ -2,11 +2,52 @@ import { seal, restore, generateRecoveryPhrase, deriveRecovery, validateRecovery
 import { I } from '../icons.ts'
 import { build, pack, canPost, attachment } from '../model.ts'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
-import {
-  esc, btn, action, secretField, secretWords, cIcon, time, day, emoji, color, face, avatarIndex, avatar, nick, role, hue, empty, rich, media, poll,
-  fieldInput, fieldArea, fieldCheck, fieldSelect, iconList,
-} from '../view.ts'
+import { esc, cIcon, time, day, emoji, color, face, avatarIndex, nick, role, hue, rich } from '../view.ts'
 import { Voice } from '../voice.ts'
+import type { ReactNode } from 'react'
+import {
+  addCommunityForm,
+  applyCommunityForm,
+  backupForm,
+  claimForm,
+  communityClosedNotice,
+  contractsForm,
+  createCommunityForm,
+  findCommunityForm,
+  identityNeedsRestore,
+  joinCommunityForm,
+  joinInvitedCommunityForm,
+  joinVoiceNotice,
+  receiptForm,
+  recoverForm,
+  restoreForm,
+} from './dialogs/identity.tsx'
+import {
+  reportForm, memberReportsForm, deputyActionsForm, applicationsForm, communityAccessForm, invitePeopleForm,
+  leaveCommunityForm, communityRulesForm, communitySettingsForm, rolesModerationForm, filteredWordsForm, roleForm,
+  assignRoleForm, historyPageForm, timeoutForm, memberActionForm, restoreMemberForm, bansForm, communityChangesForm,
+  peerForm, removeChannelForm, removeMessageForm,
+} from './dialogs/moderation.tsx'
+import {
+  addToMessageForm,
+  channelDialog,
+  communityMenuForm,
+  copyManuallyForm,
+  customEmojiForm,
+  emojiPickerForm,
+  memberProfileForm,
+  messageMenuForm,
+  newGroupForm,
+  newDmForm,
+  pollEventForm,
+  preferencesForm,
+  previewForm,
+  profileForm,
+  rpsGameForm,
+  sendInvitationForm,
+  shortcutsForm,
+  soundboardForm,
+} from './dialogs/social.tsx'
 
 const toggle = (list: string[], k: string): void => {
   const i = list.indexOf(k)
@@ -18,10 +59,11 @@ const nativeGlobal = (): any => (globalThis as any).freecordClient
 
 type ModalCallback = (fields: any) => any
 interface ModalProgress { done: number | null; total?: number; text: string }
+type Screen = { kind: 'loading'; text: string } | { kind: 'welcome'; message: string }
 interface ModalState {
   id: number
   title: string
-  html: string
+  body: ReactNode
   callback: ModalCallback | null
   submit: string
   error: string
@@ -93,18 +135,12 @@ export class FreecordController {
   modal: ModalState | null = null
   selectModalText = false
   splash = true
+  screen: Screen | null = null
   showSide = false
   showPeople = false
   hidePeople = false
-  railHtml = ''
-  sideHtml = ''
-  topHtml = ''
-  peopleHtml = ''
-  chatHtml = ''
-  contextHtml = ''
   draftPlaceholder = 'Message'
   draftDisabled = false
-  resultsHtml = ''
   panelTitle = ''
   pageTitle = 'Freecord'
   sendBusy = false
@@ -119,7 +155,6 @@ export class FreecordController {
   migratedPhrase = ''
   nextModalId = 0
   onClick!: (e: MouseEvent) => void
-  onInput!: (e: Event) => void
   onKeyUp!: (e: KeyboardEvent) => void
   onBlur!: () => void
   onKeyDown!: (e: KeyboardEvent) => void
@@ -167,15 +202,8 @@ export class FreecordController {
     this.showSide = false
     this.showPeople = false
     this.hidePeople = false
-    this.railHtml = ''
-    this.sideHtml = ''
-    this.topHtml = ''
-    this.peopleHtml = ''
-    this.chatHtml = ''
-    this.contextHtml = ''
     this.draftPlaceholder = 'Message'
     this.draftDisabled = false
-    this.resultsHtml = ''
     this.panelTitle = ''
     this.pageTitle = 'Freecord'
     this.sendBusy = false
@@ -293,11 +321,16 @@ export class FreecordController {
   }
 
   // ---- dialogs -----------------------------------------------------------
-  dialog(title: string, html: string, callback: ModalCallback | null = null, submit = 'Save'): void {
+  dialog(
+    title: string,
+    body: ReactNode,
+    callback: ModalCallback | null = null,
+    submit = 'Save',
+  ): void {
     this.modal = {
       id: ++this.nextModalId,
       title,
-      html,
+      body,
       callback,
       submit,
       error: '',
@@ -415,13 +448,7 @@ export class FreecordController {
     const data = await seal(this.native.users, recovery)
     this.dialog(
       'Your recovery phrase',
-      `<p><b>Write down these 24 words in order and keep them somewhere safe.</b> Anyone with these words can recover your identity.</p>` +
-        secretWords(recovery, '24-word recovery phrase') +
-        `<textarea name="phrase" hidden readonly>${esc(recovery)}</textarea>` +
-        `<label>Encrypted backup<textarea name="backup" rows="5" readonly>${esc(data)}</textarea></label>` +
-        `<small>Never share your recovery phrase with anyone. The encrypted backup is protected by this phrase and contains no key in plaintext.</small>` +
-        action('copy-key', 'Copy recovery phrase', 'Copy', recovery) +
-        action('copy-key', 'Copy backup', 'Copy', data),
+      backupForm({ phrase: recovery, backup: data }),
       async () => {
         const a = document.createElement('a')
         a.download = 'freecord-vault.json'
@@ -448,10 +475,7 @@ export class FreecordController {
   }
   loading(text: string): void {
     this.splash = true
-    this.chatHtml =
-      '<div class="welcome"><div class="hill"></div><img width="56" src="/logo.svg" alt=""><h1>Freecord</h1><div class="mx-auto mt-14 h-26 w-26 animate-spin rounded-full border-2 border-border border-t-accent" aria-hidden="true"></div><p role="status">' +
-      esc(text) +
-      '</p><small>A new peer may take a minute to load a room.</small></div>'
+    this.screen = { kind: 'loading', text }
     this.emit()
   }
   // strict: rethrow after resetting the screen so a calling dialog can show the error inline.
@@ -480,7 +504,6 @@ export class FreecordController {
         this.m = null
         this.reset()
         this.loading('Syncing messages and members…')
-        this.resultsHtml = ''
         this.local = this.get('.' + this.room, { blocked: [], saved: [], mute: [], read: {} })
         this.dest = this.local.dest || 'general'
         this.draftValue = this.get(this.draftKey(), '')
@@ -499,12 +522,7 @@ export class FreecordController {
     this.m = null
     this.room = ''
     this.splash = true
-    this.resultsHtml = ''
-    this.railHtml = ''
-    this.sideHtml = ''
-    this.peopleHtml = ''
-    this.topHtml = ''
-    this.chatHtml = `<div class="welcome"><div class="hill"></div><img src="/logo.svg" width="56"><h1>Freecord</h1><p>${esc(msg || 'Your communities on Freenet. Create a private space or join one with a Freecord invitation.')}</p><div class="actions">${action('new', 'Create community', 'Plus', '', 'primary')}${action('join', 'Join with code', 'UserPlus')}${action('directory', 'Find by key', 'Compass')}${action('claim', 'Check application', 'KeyRound')}${this.native && !this.native.vaultCtx && this.native.vaultToken ? action('unlock', 'Unlock identity', 'KeyRound') : ''}${this.native ? action('recover', 'Use recovery phrase', 'KeyRound') + action('restore', 'Open identity file', 'KeyRound') : ''}${action('reload', 'Retry', 'RefreshCw')}</div>${this.rooms.map((r: any) => action('room', r.name, 'Orbit', r.owner_key)).join('')}</div>`
+    this.screen = { kind: 'welcome', message: msg }
     this.pageTitle = 'Freecord'
     this.emit()
   }
@@ -555,6 +573,7 @@ export class FreecordController {
       }
       this.save()
       this.splash = false
+      this.screen = null
       this.update()
       if (this.voice?.sid) this.voice.update(this.m, this.local.blocked)
     })()
@@ -642,9 +661,6 @@ export class FreecordController {
   get friendsView(): boolean {
     return this.mode === 'friends' && !!this.m
   }
-  avatarBadge(k: string, size = 32, edge = 'border-side'): string {
-    return `<span class="relative flex-none" style="width:${size}px;height:${size}px"><span class="block h-full w-full overflow-hidden rounded-full">${face(avatarIndex(this.m, k))}</span>${this.isOnline(k) ? `<span class="absolute bottom-0 right-0 h-10 w-10 rounded-full border-2 ${edge} bg-green" aria-label="Online"></span>` : ''}</span>`
-  }
   pendingCount(): number {
     return this.m.members.filter((x: any) => {
       if (x.verifying_key === this.m.self || this.local.blocked.includes(x.verifying_key)) return false
@@ -652,290 +668,14 @@ export class FreecordController {
       return r.received && !r.sent
     }).length
   }
-  dmListHtml(): string {
-    const m = this.m
-    const q = this.dmQuery.trim().toLowerCase()
-    const lastAt = new Map<string, number>()
-    for (const p of m.dms) lastAt.set(p.channel.slice(1), Math.max(lastAt.get(p.channel.slice(1)) || 0, Date.parse(p.timestamp) || 0))
-    const list = m.members
-      .filter((x: any) => x.verifying_key !== m.self && !this.local.blocked.includes(x.verifying_key))
-      .filter(
-        (x: any) =>
-          !q ||
-          nick(m, x.verifying_key).toLowerCase().includes(q) ||
-          String(x.member_id || '').toLowerCase().includes(q) ||
-          x.verifying_key.toLowerCase().includes(q),
-      )
-      .sort(
-        (a: any, b: any) =>
-          (lastAt.get(b.verifying_key) || 0) - (lastAt.get(a.verifying_key) || 0) ||
-          nick(m, a.verifying_key).localeCompare(nick(m, b.verifying_key)),
-      )
-    if (!list.length)
-      return `<p class="px-10 py-14 text-md text-sub">${q ? 'No matches.' : 'No members to message yet.'}</p>`
-    return list
-      .map((x: any) => {
-        const k = x.verifying_key
-        const n = this.unread('@' + k)
-        const active = this.mode === 'dm' && this.dest === '@' + k
-        return `<button class="flex w-full items-center gap-10 rounded-3xl px-10 py-7 text-left ${active ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'}" data-act="dm" data-id="${esc(k)}">${this.avatarBadge(k, 32)}<span class="min-w-0 flex-1 truncate text-lg font-medium">${esc(nick(m, k))}</span>${n ? `<b class="rounded-full bg-purple px-6 text-xs font-semibold text-white">${n}</b>` : ''}</button>`
-      })
-      .join('')
-  }
-  dmSidebarHtml(): string {
-    const pending = this.pendingCount()
-    return `<div class="flex flex-col gap-8">
- <input id="dm-search" type="search" autocomplete="off" aria-label="Find or start a conversation" placeholder="Find or start a conversation" value="${esc(this.dmQuery)}" class="w-full rounded-2xl border border-border bg-rail px-12 py-9 text-md text-text">
- <button data-act="friends" class="flex w-full items-center gap-10 rounded-3xl px-10 py-7 text-left text-lg font-medium ${this.mode === 'friends' ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'}">${I('Users', 18)}<span class="flex-1">Friends</span>${pending ? `<b class="min-w-18 rounded-full bg-red px-6 text-center text-xs font-bold text-white">${pending}</b>` : ''}</button>
- <div class="mt-8 flex items-center justify-between pl-10 pr-2">
-  <span class="text-xs font-bold uppercase tracking-caps text-sub">Direct Messages</span>
-  ${btn('new-dm', 'Plus', 'Start a conversation', '', '', 16)}
- </div>
- <div id="dm-list-items" class="flex flex-col gap-2">${this.dmListHtml()}</div>
-</div>`
-  }
-  friendRow(k: string, actions = ''): string {
-    const m = this.m
-    const bio = m.statuses.get(k)
-    return `<div class="flex items-center gap-12 rounded-4xl border border-border bg-surface px-12 py-10">
- ${this.avatarBadge(k, 36, 'border-surface')}
- <div class="min-w-0 flex-1"><strong class="block truncate text-base font-semibold" style="color:${hue(m, k)}">${esc(nick(m, k))}</strong><small class="block truncate">${esc(bio?.bio || bio?.status || m.byKey.get(k)?.member_id || '')}</small></div>
- <div class="flex flex-none items-center gap-6">${actions}</div>
-</div>`
-  }
-  friendsBodyHtml(): string {
-    const m = this.m
-    const q = this.friendSearch.trim().toLowerCase()
-    const match = (k: string) =>
-      !q ||
-      nick(m, k).toLowerCase().includes(q) ||
-      String(m.byKey.get(k)?.member_id || '').toLowerCase().includes(q) ||
-      k.toLowerCase().includes(q)
-    const members = m.members.filter((x: any) => x.verifying_key !== m.self && !this.local.blocked.includes(x.verifying_key) && match(x.verifying_key))
-    const secondary = 'flex items-center gap-6 rounded-xl border border-border px-12 py-8 text-md font-medium text-sub hover:bg-field hover:text-text'
-    if (this.friendTab === 'online' || this.friendTab === 'all') {
-      const list = members.filter((x: any) => {
-        const r = this.relation(x.verifying_key)
-        return r.friends && (this.friendTab === 'all' || this.isOnline(x.verifying_key))
-      })
-      if (!list.length)
-        return this.friendTab === 'online'
-          ? empty('Users', q ? 'No online friends match' : 'No one is online', q ? 'Try another name.' : 'When a friend is online, they will show up here.')
-          : empty('Users', q ? 'No friends match' : 'No friends yet', q ? 'Try another name.' : 'Send a friend request from the Add Friend tab.')
-      return list.map((x: any) => this.friendRow(x.verifying_key, action('dm', 'Message', 'MessageCircle', x.verifying_key, 'primary'))).join('')
-    }
-    if (this.friendTab === 'pending') {
-      const incoming = members.filter((x: any) => {
-        const r = this.relation(x.verifying_key)
-        return r.received && !r.sent
-      })
-      const outgoing = members.filter((x: any) => {
-        const r = this.relation(x.verifying_key)
-        return r.sent && !r.received
-      })
-      if (!incoming.length && !outgoing.length)
-        return empty('UserPlus', q ? 'No pending requests match' : 'No pending requests', 'Friend requests you receive or send show up here.')
-      return (
-        (incoming.length ? `<div class="cap">Incoming · ${incoming.length}</div>` : '') +
-        incoming.map((x: any) => this.friendRow(x.verifying_key, action('friend', 'Accept', 'Check', x.verifying_key, 'primary'))).join('') +
-        (outgoing.length ? `<div class="cap">Outgoing · ${outgoing.length}</div>` : '') +
-        outgoing.map((x: any) => this.friendRow(x.verifying_key, action('friend', 'Cancel request', 'X', x.verifying_key, secondary))).join('')
-      )
-    }
-    const candidates = members.filter((x: any) => {
-      const r = this.relation(x.verifying_key)
-      return !r.friends
-    })
-    if (!candidates.length)
-      return `<div class="empty">${I('UserRoundPlus', 32)}<h3>${q ? 'No members match' : 'Everyone is already a friend'}</h3><p>${q ? 'Try another name.' : 'Invite more people to this community to add them here.'}</p></div>` + (q ? '' : action('invite', 'Invite people', 'UserRoundPlus', '', 'primary'))
-    return (
-      '<p class="text-md text-sub">Friends are members of this community. Send a request, then message them directly once accepted.</p>' +
-      candidates
-        .map((x: any) => {
-          const r = this.relation(x.verifying_key)
-          const act = r.received
-            ? action('friend', 'Accept', 'Check', x.verifying_key, 'primary')
-            : r.sent
-              ? `<span class="${secondary} opacity-disabled">Request sent</span>`
-              : action('friend', 'Send request', 'UserPlus', x.verifying_key, 'primary')
-          return this.friendRow(x.verifying_key, act)
-        })
-        .join('')
-    )
-  }
-  friendsTopHtml(): string {
-    const pending = this.pendingCount()
-    const tab = (id: string, label: string, extra = '') =>
-      `<button data-act="friend-tab" data-id="${id}" class="flex items-center gap-6 rounded-2xl px-12 py-6 text-lg font-medium ${this.friendTab === id ? 'bg-field text-text' : 'text-sub hover:bg-surface hover:text-text'}">${label}${extra}</button>`
-    return `${btn('mobile', 'Menu', 'Channels', '', 'mobile')}<div class="title">${I('Users', 23)}<h2>Friends</h2></div><div class="ml-14 flex min-w-0 flex-1 items-center gap-6 overflow-x-auto">${tab('online', 'Online')}${tab('all', 'All')}${tab('pending', 'Pending', pending ? `<b class="rounded-full bg-red px-6 text-xs font-bold text-white">${pending}</b>` : '')}<button data-act="friend-tab" data-id="add" class="flex flex-none items-center gap-6 rounded-2xl bg-purple px-12 py-6 text-lg font-medium text-white hover:bg-purple">Add Friend</button></div><div class="toolbar">${btn('people', 'Users', 'Active Now', '', 'members-btn')}</div>`
-  }
-  friendsChatHtml(): string {
-    return `<div class="flex min-h-full flex-col px-20 py-14">
- <input id="friend-search" type="search" autocomplete="off" aria-label="Search friends" placeholder="Search" value="${esc(this.friendSearch)}" class="w-full rounded-2xl border border-border bg-rail px-12 py-9 text-md text-text">
- <div id="friends-body" class="mt-14 flex flex-col gap-8">${this.friendsBodyHtml()}</div>
-</div>`
-  }
-  activeNowHtml(): string {
-    const m = this.m
-    const live = [...m.sessions.values()].filter((s: any) => Math.abs(Date.now() - s.at) < 90000)
-    const byChannel = new Map<string, string[]>()
-    for (const s of live) {
-      const list = byChannel.get(s.c) || []
-      if (!list.includes(s.key)) list.push(s.key)
-      byChannel.set(s.c, list)
-    }
-    const calls = [...byChannel.entries()]
-      .map(([cid, keys]) => {
-        const c = m.space.channels.find((x: any) => x.id === cid)
-        if (!c) return ''
-        return `<div class="rounded-4xl border border-border bg-surface p-12">
- <div class="flex items-center gap-8 text-md font-semibold text-text">${I(cIcon(c.type), 16)}<span class="truncate">${esc(c.name)}</span></div>
- <small class="mt-4 block text-xs text-green">● Voice · ${keys.length} active</small>
- <div class="mt-8 flex flex-col gap-6">${keys.map((k) => `<div class="flex items-center gap-8">${this.avatarBadge(k, 24, 'border-surface')}<span class="truncate text-md text-body">${esc(nick(m, k))}</span></div>`).join('')}</div>
-</div>`
-      })
-      .join('')
-    const online = m.members.filter(
-      (x: any) =>
-        x.verifying_key !== m.self &&
-        !this.local.blocked.includes(x.verifying_key) &&
-        this.isOnline(x.verifying_key) &&
-        !live.some((s: any) => s.key === x.verifying_key),
-    )
-    const roster = online.length
-      ? `<div class="cap">Online · ${online.length}</div>` + online.map((x: any) => this.member(x.verifying_key)).join('')
-      : ''
-    return `<header><h3>Active Now</h3></header><div class="roster flex flex-col gap-8">${calls}${roster}${!calls && !roster ? empty('Activity', 'Quiet for now', 'Online friends and active voice calls show up here.') : ''}</div>`
-  }
-  item(c: any): string {
-    const n = this.unread(c.id)
-    const live = [...this.m.sessions.values()].filter(
-      (s: any) => s.c === c.id && Math.abs(Date.now() - s.at) < 90000,
-    )
-    return `<div class="channel ${this.dest === c.id ? 'active' : ''}"><button data-act="channel" data-id="${esc(c.id)}">${I(cIcon(c.type), 18)}<span>${esc(c.name)}</span>${n ? '<b>' + n + '</b>' : this.local.mute.includes(c.id) ? I('BellOff', 14) : ''}</button>${this.m.admin ? btn('change-channel', 'Settings', 'Edit channel', c.id, '', 15) : ''}</div>${live.map((s: any) => '<small class="live">' + (s.hand ? '✋ ' : '● ') + esc(nick(this.m, s.key)) + '</small>').join('')}`
-  }
-  member(k: string): string {
-    const bio = this.m.statuses.get(k)
-    const active = this.m.presence.some(
-      (x: any) => x.who === k && x.status === 'Online' && Math.abs(Date.now() - Date.parse(x.at)) < 95000,
-    )
-    return `<div class="person">${avatar(this.m, k, 36)}<button class="name" data-act="person" data-id="${esc(k)}"><strong style="color:${hue(this.m, k)}">${esc(nick(this.m, k))}${k === this.m.owner ? I('Crown', 14) : ''}</strong><small>${active ? '● Online · ' : ''}${esc(bio?.bio || bio?.status || this.m.byKey.get(k)?.member_id)}</small></button></div>`
-  }
-  nav(): void {
-    const m = this.m
+  titleState(): void {
     const c = this.current()
-    const dm = this.mode === 'dm' || this.mode === 'friends' || this.isDM()
-    const group: string[] = [...new Set<string>(m.space.channels.map((x: any) => x.group as string))]
     const r = this.rooms.find((x: any) => x.owner_key === this.room)
-    const name = m.space.name || r?.name || 'Community'
-    this.railHtml = `<button data-act="dm-list" title="Direct messages" aria-label="Direct messages" class="brand"><img src="/logo.svg" width="42"></button><hr>${this.rooms.map((r, i) => `<button class="server ${this.room === r.owner_key ? 'chosen' : ''}" style="--h:${[265, 160, 24, 212, 339][i % 5]}" title="${esc(r.name)}" aria-label="${esc(r.name)}" data-id="${r.owner_key}" data-act="room">${I(({ 'Orbit Studio': 'Orbit', 'Dev Garden': 'Leaf', 'Night Shift': 'Moon' } as Record<string, string>)[r.name] || ['Orbit', 'Leaf', 'Moon', 'Code2', 'Rocket'][i % 5], 24)}</button>`).join('')}${btn('add-room', 'Plus', 'Add a community', '', 'server add', 23)}<div class="spacer"></div>${btn('about', 'Network', 'Peer details', '', 'peer', 21)}`
-    this.sideHtml = `<div class="brandline"><b>Freecord</b>${btn('inbox', 'Inbox', 'Inbox') + btn('prefs', 'Settings', 'Preferences')}</div>
- <div class="navscroll"><button class="hero" data-act="manage"><span>${esc(name)} ${I('ChevronDown', 18)}</span></button>
- ${this.native ? action('backup', 'Save identity before closing', 'KeyRound', '', 'wide') : ''}
- <div class="shorts">${action('invite', 'Invite people', 'UserRoundPlus') + action('dm-list', dm ? 'Channels' : 'Direct messages', dm ? 'Hash' : 'MessageCircle') + action('events', 'Events', 'CalendarDays')}</div>
- ${
-   dm
-     ? this.dmSidebarHtml()
-     : group
-         .map(
-           (g: any) =>
-             `<div class="cap"><button data-act="fold" data-id="${esc(g)}">${I(this.local.fold?.includes(g) ? 'ChevronRight' : 'ChevronDown', 13)}${esc(g)}</button>${m.admin ? btn('new-channel', 'Plus', 'Add channel', g, '', 16) : ''}</div>${
-               this.local.fold?.includes(g)
-                 ? ''
-                 : m.space.channels
-                     .filter((c: any) => c.group === g)
-                     .map((c: any) => this.item(c))
-                     .join('')
-             }`,
-         )
-         .join('')
- }
- </div>
- <button class="status" data-act="about">${I('Network', 15)}<span id="status">${this.statusText || (this.online ? 'Freenet · ' + esc(this.session?.mode ?? '') : 'Disconnected')}</span>${I(m.config.privacy_mode === 'Private' ? 'Lock' : 'Globe', 13)}</button>
- <div class="me">${avatar(m, m.self, 35)}<button class="name" data-act="profile"><strong>${esc(nick(m, m.self))}</strong><small>${esc(m.statuses.get(m.self)?.status || 'My profile')}</small></button>${btn('profile', 'SlidersHorizontal', 'Edit profile')}</div>`
-    if (this.friendsView) {
-      this.topHtml = this.friendsTopHtml()
-      this.peopleHtml = this.activeNowHtml()
-    } else {
-      this.topHtml = `${btn('mobile', 'Menu', 'Channels', '', 'mobile')}<div class="title">${I(cIcon(c.type), 23)}<h2>${esc(c.name)}</h2></div><span class="topic">${esc(c.topic)}</span><div class="toolbar">
- ${btn('mute', this.local.mute.includes(this.dest) ? 'BellOff' : 'Bell', 'Channel notifications') + btn('pins', 'Pin', 'Pinned messages') + btn('saved', 'Bookmark', 'Saved messages') + btn('people', 'Users', 'Members', '', 'members-btn')}
- <button class="search" data-act="search">${I('Search', 16)}<span>Search</span><kbd>⌘ K</kbd></button>${btn('manage', 'Ellipsis', 'Community menu')}</div>`
-      const nonowners = m.members.filter((x: any) => x.verifying_key !== m.owner)
-      const sections: [string, any[]][] = [
-        ['Owner', m.members.filter((x: any) => x.verifying_key === m.owner)],
-        ...m.space.roles.map((r: any) => [r.name, nonowners.filter((x: any) => role(m, x.verifying_key) === r)]),
-        ['Members', nonowners.filter((x: any) => !role(m, x.verifying_key))],
-      ]
-      this.peopleHtml = `<header><h3>Members <span>${m.members.length}</span></h3>${btn('invite', 'UserPlus', 'Create invite')}</header><div class="roster">${sections
-        .filter(([, xs]) => xs.length)
-        .map(
-          ([n, xs]) =>
-            `<div class="cap">${esc(n)} · ${xs.length}</div>${xs.map((x: any) => this.member(x.verifying_key)).join('')}`,
-        )
-        .join('')}</div>`
-    }
+    const name = this.m.space.name || r?.name || 'Community'
     this.pageTitle = (this.friendsView ? 'Friends' : c.name) + ' · ' + name + ' · Freecord'
-  }
-  bubble(p: any): string {
-    const m = this.m
-    const id = esc(p.id)
-    const name = nick(m, p.key)
-    const ref = p.reply_to
-    const rr = ref && m.byMessage.get(ref.message_id)
-    const count = m.posts.filter((x: any) => x.root === p.id).length
-    const reactions = Object.entries(p.reactions || {})
-      .map(
-        ([e, n]) =>
-          `<button data-act="react" data-id="${id}" data-emoji="${esc(e)}" class="reaction ${p.reactors?.[e]?.includes(m.me.member_id) ? 'mine' : ''}">${esc(e)} <span>${esc(n)}</span></button>`,
-      )
-      .join('')
-    return `<article id="p${id}" class="post ${m.space.pins.includes(p.id) ? 'pinned' : ''}">${ref ? `<button data-act="jump" data-id="${esc(ref.message_id)}" class="quote">${I('Reply', 13)}<b>${esc(rr ? nick(m, rr.key) : ref.author)}</b> ${esc(rr && !this.local.blocked.includes(rr.key) ? rr.text.slice(0, 90) : 'Original unavailable')}</button>` : ''}
- <div class="body">${avatar(m, p.key)}<div class="bodytext">
- <div class="by"><button data-act="person" data-id="${esc(p.key)}" style="color:${hue(m, p.key)}">${esc(name)}</button>${p.key === m.owner ? I('Crown', 14) : ''}<time title="${esc(new Date(p.timestamp).toLocaleString())}">${time(p.timestamp)}</time>${p.edited ? '<small>edited</small>' : ''}${m.space.pins.includes(p.id) ? I('Pin', 13) : ''}${this.local.saved.includes(p.id) ? I('Bookmark', 14) : ''}</div>
- <div class="content">${rich(p.text, m)}</div>${media(p)}${poll({ ...p, self: m.self })}
- ${p.invite ? action('accept-dm', 'Accept invitation', 'UserPlus', id) : ''}
- ${reactions ? '<div class="reactions">' + reactions + btn('react-picker', 'SmilePlus', 'Add reaction', p.id, '', 15) + '</div>' : ''}
- ${!this.thread && (count || this.current().type === 'forum') ? action('thread', count ? count + ' replies' : 'Start discussion', 'MessagesSquare', p.id, 'thread') : ''}
- </div></div>
- <div class="tools">${!p.dm ? btn('react-picker', 'SmilePlus', 'React', p.id) + btn('reply', 'Reply', 'Reply', p.id) + btn('thread', 'MessagesSquare', 'Thread', p.id) : ''}${btn('post-menu', 'Ellipsis', 'Message actions', p.id)}</div></article>`
-  }
-  composeChatHtml(): string {
-    if (this.friendsView) return this.friendsChatHtml()
-    const m = this.m
-    const c = this.current()
-    const call = ['voice', 'stage'].includes(c.type)
-    const list = this.posts().filter(
-      (p: any) =>
-        !p.join &&
-        p.channel === this.dest &&
-        (this.thread ? p.id === this.thread || p.root === this.thread : !p.root),
-    )
-    let last = ''
-    const intro = this.thread
-      ? `<div class="ribbon">${action('back', 'Back to ' + c.name, 'ArrowLeft')} Thread</div>`
-      : call
-        ? `<div class="join">${I(cIcon(c.type), 26)}<h3>${esc(c.name)}</h3>${this.voice?.sid && this.voice.c === this.dest ? action('hangup', 'Disconnect', 'PhoneOff', '', 'danger') : action('voice', c.type === 'stage' && !m.admin && !role(m, m.self)?.speak ? 'Listen' : 'Join voice', 'Headphones', c.id, 'primary')}</div>`
-        : ''
-    return (
-      intro +
-      (list.length
-        ? list
-            .map((p: any) => {
-              const today = day(p.timestamp)
-              const sep =
-                last === today
-                  ? ''
-                  : `<div class="date"><span>${today === day(Date.now()) ? 'Today' : today}</span></div>`
-              last = today
-              return sep + this.bubble(p)
-            })
-            .join('')
-        : empty(cIcon(c.type), 'Welcome to ' + c.name, c.topic))
-    )
   }
   composerState(): void {
     if (this.friendsView) {
-      this.contextHtml = ''
       this.draftDisabled = true
       return
     }
@@ -955,9 +695,6 @@ export class FreecordController {
               : locked
                 ? 'Posting restricted in this channel'
                 : ''
-    this.contextHtml = context
-      ? `<div class="row">${esc(context)} ${locked || outdated ? '' : btn('cancel', 'X', 'Cancel')}</div>`
-      : ''
     this.draftPlaceholder = outdated
       ? 'Update required to send messages'
       : locked
@@ -972,42 +709,6 @@ export class FreecordController {
     this.draftDisabled = locked || outdated
     this.sendIcon = this.sendBusy ? 'Clock' : 'Send'
   }
-  resultsHtmlCompute(): string {
-    const m = this.m
-    const q = this.search.toLowerCase().trim().split(/\s+/)
-    const drawer = this.drawer
-    const a = this.posts().filter((p: any) =>
-      drawer === 'pins'
-        ? m.space.pins.includes(p.id)
-        : drawer === 'saved'
-          ? this.local.saved.includes(p.id)
-          : drawer === 'events'
-            ? p.event
-            : drawer === 'inbox'
-              ? p.dm || p.text.includes('@' + nick(m, m.self))
-              : q.every((t: any) =>
-                  t.startsWith('in:')
-                    ? m.space.channels.find((c: any) => c.id === p.channel)?.name.toLowerCase() === t.slice(3)
-                    : t.startsWith('from:')
-                      ? nick(m, p.key).toLowerCase().includes(t.slice(5))
-                      : t === 'has:file'
-                        ? p.file || p.art
-                        : p.text.toLowerCase().includes(t),
-                ),
-    )
-    return (
-      (drawer === 'events' ? action('event', 'Schedule an event', 'Calendar', '', 'wide') : '') +
-        a
-          .sort((x, y) =>
-            drawer === 'events' ? x.event - y.event : Date.parse(y.timestamp) - Date.parse(x.timestamp),
-          )
-          .map(
-            (p: any) =>
-              `<button data-act="jump" data-id="${esc(p.id)}"><strong>${esc(nick(m, p.key))}</strong><small>${esc(p.event ? new Date(p.event).toLocaleString() : day(p.timestamp))}</small><span>${esc(p.text.slice(0, 160) || p.file?.name)}</span></button>`,
-          )
-          .join('') || empty('Inbox', 'Nothing here yet')
-    )
-  }
   panelState(): void {
     const label = {
       pins: 'Pinned messages',
@@ -1017,12 +718,10 @@ export class FreecordController {
       inbox: 'Inbox',
     }[this.drawer]
     this.panelTitle = label || ''
-    this.resultsHtml = this.drawer ? this.resultsHtmlCompute() : ''
   }
   compute(): void {
     if (!this.m) return
-    this.nav()
-    this.chatHtml = this.composeChatHtml()
+    this.titleState()
     this.composerState()
     this.panelState()
   }
@@ -1054,40 +753,18 @@ export class FreecordController {
     }
     this.dialog(
       existing ? 'Edit channel' : 'Create channel',
-      fieldInput('Name', 'name', c.name, 32) +
-        fieldInput('Category', 'group', c.group, 30) +
-        fieldInput('Topic', 'topic', c.topic, 150, 'text', false) +
-        (c.id === 'general'
-          ? ''
-          : fieldSelect(
-              'Channel type',
-              'type',
-              ['text', 'forum', 'voice', 'stage', 'announcement'].map((t: any) => [t, t]),
-              c.type,
-            )) +
-        fieldSelect(
-          'Slow mode in Freecord',
-          'slow',
-          [
-            ['0', 'Off'],
-            ['5', '5 seconds'],
-            ['30', '30 seconds'],
-            ['300', '5 minutes'],
-          ],
-          c.slow,
-        ) +
-        fieldSelect(
-          'Who can post in Freecord',
-          'write',
-          [['', 'All eligible members'], ...m.space.roles.map((r: any) => [r.id, r.name])],
-          c.write,
-        ) +
-        (c.id === 'general'
-          ? ''
-          : fieldSelect('Who can decrypt new messages', 'read', [['', 'Community'], ...m.space.roles.map((r: any) => [r.id, r.name])], c.read)) +
-        '<small>Restricted channels use a separate key. Changes apply to future messages. Channel names and roles are visible within the community.</small>' +
-        (existing ? action('page', 'Add a history page', 'Plus', c.id) : '') +
-        (existing && c.id !== 'general' ? action('remove-channel', 'Remove channel', 'Trash2', c.id, 'danger') : ''),
+      channelDialog({
+        existing: !!existing,
+        id: c.id,
+        name: c.name,
+        group: c.group,
+        topic: c.topic,
+        type: c.type,
+        slow: c.slow,
+        write: c.write,
+        read: c.read,
+        roles: m.space.roles,
+      }),
       async (v: any) => {
         await this.manifest('Updated channel ' + v.name, (s: any) => {
           s.channels = s.channels.filter((x: any) => x.id !== c.id)
@@ -1129,7 +806,7 @@ export class FreecordController {
         ['stickers', 'Custom emoji', 'SmilePlus'],
       )
     else cmds.push(['leave', 'Leave community', 'LogOut', '', 'danger'])
-    this.dialog(m.space.name || 'Community', iconList(cmds))
+    this.dialog(m.space.name || 'Community', communityMenuForm(cmds))
   }
   person(id: string): void {
     const m = this.m
@@ -1162,8 +839,13 @@ export class FreecordController {
     if (m.admin && id !== m.owner) list.push(['ban', 'Ban from Freecord room', 'Ban', id, 'danger'])
     this.dialog(
       nick(m, id),
-      `<small>${esc(p.member_id)} · ${esc(m.statuses.get(id)?.status || 'Member')}</small><p>${esc(m.statuses.get(id)?.bio)}</p><code>${esc(id)}</code>` +
-        iconList(list),
+      memberProfileForm({
+        memberId: p.member_id,
+        status: m.statuses.get(id)?.status,
+        bio: m.statuses.get(id)?.bio,
+        memberKey: id,
+        items: list,
+      }),
     )
   }
   profile(): void {
@@ -1171,16 +853,12 @@ export class FreecordController {
     const p = m.statuses.get(m.self)
     this.dialog(
       'My profile',
-      `<div class="faces">${color.map((_, i) => `<label><input type="radio" name="avatar" value="${i}" ${(p?.avatar || 0) === i ? 'checked' : ''}>${face(i)}</label>`).join('')}</div>` +
-        fieldInput('Nickname', 'nick', nick(m, m.self), 30) +
-        fieldInput('About me', 'bio', p?.bio, 100, 'text', false) +
-        fieldSelect(
-          'Status shared with this room',
-          'status',
-          ['Available', 'Away', 'Busy', 'Invisible'].map((t: any) => [t, t]),
-          p?.status,
-        ) +
-        '<small>Saved as a Freecord profile message visible to members. Status is manual.</small>',
+      profileForm({
+        avatar: p?.avatar || 0,
+        nickname: nick(m, m.self),
+        bio: p?.bio,
+        status: p?.status,
+      }),
       async (v: any) => {
         if (v.nick !== nick(m, m.self)) await this.api('nick', { nick: v.nick })
         await this.write('send', {
@@ -1210,14 +888,13 @@ export class FreecordController {
       if (p.key === m.self) cmds.push(['edit', 'Edit', 'Pencil', id], ['delete', 'Delete', 'Trash2', id, 'danger'])
       else if (m.admin) cmds.push(['hide', 'Hide in Freecord', 'EyeOff', id, 'danger'])
     } else if (p.key !== m.self) cmds.push(['purge', 'Purge incoming DM', 'Trash2', id, 'danger'])
-    this.dialog('Message', iconList(cmds))
+    this.dialog('Message', messageMenuForm(cmds))
   }
   picker(id: string): void {
     const m = this.m
     this.dialog(
       id ? 'Add a reaction' : 'Emoji',
-      `<div class="emoji">${emoji.map((x: any) => `<button data-act="${id ? 'react' : 'insert'}" data-id="${esc(id)}" data-emoji="${x}">${x}</button>`).join('')}</div>` +
-        (id ? '' : m.space.emotes.map((e: any) => action('emote', ':' + e.name + ':', 'Smile', e.name)).join('')),
+      emojiPickerForm({ id, emotes: m.space.emotes }),
     )
   }
   insert(s: string): void {
@@ -1246,7 +923,7 @@ export class FreecordController {
       await navigator.clipboard.writeText(t)
       this.notice('Copied')
     } catch {
-      this.dialog('Copy manually', fieldArea('Select and copy', 'manual', t, 20000))
+      this.dialog('Copy manually', copyManuallyForm(t))
       this.selectModalText = true
       this.emit()
     }
@@ -1472,22 +1149,18 @@ export class FreecordController {
       ['room', 'channel', 'edit', 'send', 'upload', 'reply', 'add-room', 'dm', 'leave', 'new', 'join'].includes(op)
     )
       return
-    if (this.modal && !['reveal', 'copy-key', 'secret-toggle'].includes(op)) this.closeModal()
+    if (this.modal && !['reveal', 'copy-key'].includes(op)) this.closeModal()
     if (op === 'close') return
     if (op === 'unlock' && this.native) {
       if (this.native.vaultToken && !this.native.vaultSalt)
         return this.native.openAutoVault(this.native.vaultToken).then(() => this.boot())
-      return this.dialog(
-        'Identity needs restore',
-        '<p>This link uses an older vault format that cannot be opened automatically. Use <b>Open identity file</b> with your backup file.</p>',
-      )
+      return this.dialog('Identity needs restore', identityNeedsRestore())
     }
     if (op === 'backup' && this.native) return this.showBackup()
     if (op === 'recover' && this.native)
       return this.dialog(
         'Restore from recovery phrase',
-        secretField('Recovery phrase · 24 words', 'phrase') +
-          '<small>Your identity is restored from your encrypted vault on Freenet. Never share these words.</small>',
+        recoverForm(),
         async (v: any) => {
           this.modalProgress({ done: null, text: 'Deriving your keys…' }, 'Restoring…')
           const { vaultToken } = await deriveRecovery(v.phrase)
@@ -1502,9 +1175,7 @@ export class FreecordController {
     if (op === 'restore' && this.native)
       return this.dialog(
         'Open identity file',
-        '<input name="vault" type="file">' +
-          secretField('Recovery phrase · 24 words (for v4 backups)', 'phrase', { required: false }) +
-          '<small>Choose a backup file, or leave it empty and enter only your recovery phrase to restore from Freenet. Version 3 backups migrate automatically; new v4 backups also need their recovery phrase.</small>',
+        restoreForm(),
         async (v: any) => {
           if (!v.vault?.size) {
             if (!String(v.phrase || '').trim()) throw Error('Choose a backup file or enter your recovery phrase.')
@@ -1549,7 +1220,7 @@ export class FreecordController {
     if (op === 'claim')
       return this.dialog(
         'Check application',
-        fieldArea('Private receipt', 'receipt', '', 2048),
+        claimForm(),
         async (v: any) => {
           const out = await this.api('claim', { receipt: v.receipt })
           const created = this.native && !this.native.vaultCtx
@@ -1563,24 +1234,16 @@ export class FreecordController {
     if (op === 'directory')
       return this.dialog(
         'Find community',
-        fieldInput('Community owner key', 'owner', '', 48),
+        findCommunityForm(),
         async (v: any) => {
           const result = await this.api('lookup', { owner: v.owner })
-          if (!result.open)
-            return this.dialog(result.name, '<p>' + esc(result.description) + '</p><small>Applications closed.</small>')
+          if (!result.open) return this.dialog(result.name, communityClosedNotice(result.description))
           this.dialog(
             result.name,
-            '<p>' + esc(result.description) + '</p>' +
-              fieldInput('Your nickname', 'nick') +
-              fieldArea('Why do you want to join? Sent privately to the owner.', 'note', '', 320),
+            applyCommunityForm(result.description),
             async (x: any) => {
               const { receipt } = await this.api('apply', { owner: v.owner, ...x })
-              this.dialog(
-                'Save your private receipt',
-                fieldArea('Anyone holding this can claim your membership', 'code', receipt, 2048) +
-                  '<small>Keep this secret. Use Check application with this receipt after approval.</small>' +
-                  action('copy-key', 'Copy receipt', 'Copy', receipt),
-              )
+              this.dialog('Save your private receipt', receiptForm(receipt))
             },
             'Apply',
           )
@@ -1589,24 +1252,15 @@ export class FreecordController {
       )
     if (op === 'reload') return this.boot()
     if (op === 'add-room')
-      return this.dialog(
-        'Add community',
-        iconList([
-          ['new', 'Create a community', 'Plus'],
-          ['join', 'Join with invite code', 'UserPlus'],
-        ]),
-      )
+      return this.dialog('Add community', addCommunityForm())
     if (op === 'new' || op === 'join') {
       const invite = op === 'join' ? this.pendingInvite : ''
       this.pendingInvite = ''
       return this.dialog(
         op === 'new' ? 'Create community' : 'Join community',
-        fieldInput('Your nickname', 'nick', m ? nick(m, m.self) : '', 25) +
-          (op === 'new'
-            ? fieldInput('Community name', 'name') +
-              fieldCheck('Public room · anyone with the key may read', 'public') +
-              '<small>Encrypted by default. Each community is a Freecord room.</small>'
-            : fieldArea('Portable Freecord invite code', 'code', invite, 20000)),
+        op === 'new'
+          ? createCommunityForm(m ? nick(m, m.self) : '')
+          : joinCommunityForm(m ? nick(m, m.self) : '', invite),
         async (v: any) => {
           const step = (done: any, total: any) => {
             if (!this.modal) return
@@ -1646,75 +1300,39 @@ export class FreecordController {
     }
     if (!m) return
     if (op === 'contracts')
-      return this.dialog(
-        'Native Freenet contracts',
-        m.topics
-          .map(
-            (t: any) =>
-              '<small>' +
-              esc(t.kind) +
-              ' / ' +
-              esc(t.slot) +
-              ' · ' +
-              t.rows +
-              ' records · policy ' +
-              t.version +
-              '</small><code>' +
-              esc(t.key) +
-              '</code>',
-          )
-          .join(''),
-      )
+      return this.dialog('Native Freenet contracts', contractsForm(m.topics))
     if (op === 'report')
       return this.dialog(
         'Report a message',
-        fieldArea('Reason · encrypted for the owner', 'note', '', 800),
+        reportForm(),
         (v: any) => this.write('report', { id, note: v.note }),
         'Send report',
       )
     if (op === 'reports')
       return this.dialog(
         'Member reports',
-        m.reports
-          .map((r: any) => '<p><b>' + esc(nick(m, r.who)) + '</b> · ' + esc(r.note) + '</p>' + action('jump', 'View reported message', 'MessageCircle', r.message))
-          .join('') || '<p>No reports.</p>',
+        memberReportsForm(m.reports.map((r: any) => ({ who: nick(m, r.who), note: r.note, message: r.message }))),
       )
     if (op === 'moderation')
       return this.dialog(
         'Deputy actions',
-        m.moderation
-          .map(
-            (r: any) =>
-              '<p>' +
-              esc(nick(m, r.who)) +
-              ' · ' +
-              esc(new Date(r.at).toLocaleString()) +
-              '</p><code>' +
-              esc(r.message) +
-              '</code>' +
-              (r.who === m.self ? action('mod-show', 'Undo hiding', 'Eye', r.message) : ''),
-          )
-          .join('') || '<p>No hidden posts.</p>',
+        deputyActionsForm(
+          m.moderation.map((r: any) => ({
+            who: nick(m, r.who),
+            at: new Date(r.at).toLocaleString(),
+            message: r.message,
+            mine: r.who === m.self,
+          })),
+        ),
       )
     if (op === 'mod-hide' || op === 'mod-show') return this.write('moderate', { id, hidden: op === 'mod-hide' })
     if (op === 'approve' || op === 'decline') return this.write('decide', { target: id, allow: op === 'approve' })
     if (op === 'requests')
       return this.dialog(
         'Applications',
-        m.requests
-          .map(
-            (v: any) =>
-              '<div><b>' +
-              esc(v.name) +
-              '</b><p>' +
-              esc(v.note) +
-              '</p>' +
-              (v.decision === 'pending'
-                ? action('approve', 'Approve', 'UserPlus', v.who) + action('decline', 'Decline', 'UserMinus', v.who)
-                : esc(v.decision)) +
-              '</div>',
-          )
-          .join('') || '<p>No applications yet. Enable applications in community settings.</p>',
+        applicationsForm(
+          m.requests.map((v: any) => ({ name: v.name, note: v.note, who: v.who, decision: v.decision })),
+        ),
       )
     if (op === 'game') {
       if (this.isDM()) throw Error('Open a channel to play.')
@@ -1724,11 +1342,13 @@ export class FreecordController {
         !mine ? '' : mine.move === other ? 'Draw' : ({ rock: 'scissors', scissors: 'paper', paper: 'rock' } as Record<string, string>)[mine.move] === other ? 'You win' : 'You lose'
       return this.dialog(
         'Rock, paper, scissors',
-        '<small>Open moves in this channel. Play again to change your move.</small>' +
-          iconList(['rock', 'paper', 'scissors'].map((x: any) => ['move', x, 'Gamepad2', x])) +
-          moves
-            .map((x: any) => '<p>' + esc(nick(m, x.who)) + ' · ' + esc(x.move) + ' ' + (x.who === m.self ? '' : verdict(x.move)) + '</p>')
-            .join(''),
+        rpsGameForm({
+          moves: moves.map((x: any) => ({
+            name: nick(m, x.who),
+            move: x.move,
+            result: x.who === m.self ? '' : verdict(x.move),
+          })),
+        }),
       )
     }
     if (op === 'move') {
@@ -1736,11 +1356,7 @@ export class FreecordController {
       return this.handle('game')
     }
     if (op === 'soundboard')
-      return this.dialog(
-        'Soundboard',
-        '<small>Plays into the call, including when your microphone is muted.</small>' +
-          iconList(['bell', 'drop', 'jingle', 'ping'].map((x: any) => ['tone', x, 'CirclePlay', x])),
-      )
+      return this.dialog('Soundboard', soundboardForm())
     if (op === 'tone') return this.voice?.tone(id)
     if (['ptt', 'hand', 'mic', 'deaf', 'share', 'camera', 'hangup'].includes(op)) return this.voice?.control(op)
     if (['search', 'saved', 'events', 'pins', 'inbox', 'close-drawer'].includes(op)) {
@@ -1796,7 +1412,7 @@ export class FreecordController {
     if (op === 'remove-channel')
       return this.dialog(
         'Remove channel',
-        '<p>' + esc('Messages remain in Freecord history.') + '</p>',
+        removeChannelForm(),
         async () => {
           await this.manifest('Removed a channel', (s: any) => (s.channels = s.channels.filter((x: any) => x.id !== id)))
           this.selectDest('general')
@@ -1804,23 +1420,16 @@ export class FreecordController {
         'Remove',
       )
     if (op === 'invite' && !m.admin)
-      return this.dialog('Community access', '<p>Ask the owner to generate a signed invitation.</p>' + action('copy-key', 'Copy community key', 'Copy', this.room))
+      return this.dialog('Community access', communityAccessForm(this.room))
     if (op === 'invite') {
       const { code } = await this.api('invite')
       const link = this.inviteLink(code)
-      return this.dialog(
-        'Invite people',
-        fieldArea('Freecord invite · reusable until revoked', 'code', code, 20000) +
-          `<label>Invite link<input type="text" name="link" value="${esc(link)}" readonly></label>` +
-          '<small>Share privately. The link opens Freecord with this invitation prefilled. Every recipient who joins creates their own member identity.</small>' +
-          action('copy-invite-link', 'Copy invite link', 'Link', link, 'primary') +
-          action('copy-invite', 'Copy code', 'Copy', code),
-      )
+      return this.dialog('Invite people', invitePeopleForm({ code, link }))
     }
     if (op === 'leave')
       return this.dialog(
         'Leave community',
-        '<p>' + esc('This removes the local membership. Back up your identity first.') + '</p>',
+        leaveCommunityForm(),
         async () => {
           await this.api('leave')
           await this.boot()
@@ -1828,17 +1437,18 @@ export class FreecordController {
         'Leave',
       )
     if (op === 'rules')
-      return this.dialog('Community rules', `<p class="content">${esc(m.space.rules || 'No rules set.')}</p>`)
+      return this.dialog('Community rules', communityRulesForm(m.space.rules || 'No rules set.'))
     if (op === 'settings')
       return this.dialog(
         'Community settings',
-        fieldInput('Name', 'name', m.space.name || this.rooms.find((x: any) => x.owner_key === this.room).name) +
-          fieldArea('Rules', 'rules', m.space.rules, 1500, false) +
-          fieldCheck('Allow key lookup of this community', 'listed', m.space.listed) +
-          fieldCheck('Allow public applications', 'requests', m.space.openRequests) +
-          fieldInput('Public description', 'description', m.space.description || '', 180, 'text', false) +
-          fieldInput('Message bytes · 1000–64000', 'size', m.config.max_message_size, 5, 'number') +
-          '<small>Listings are public. Applications are encrypted for the owner. The message size setting applies to this client.</small>',
+        communitySettingsForm({
+          name: m.space.name || this.rooms.find((x: any) => x.owner_key === this.room).name,
+          rules: m.space.rules || '',
+          listed: m.space.listed,
+          openRequests: m.space.openRequests,
+          description: m.space.description || '',
+          size: m.config.max_message_size,
+        }),
         async (v: any) => {
           if (+v.size < 1000 || +v.size > 64000) throw Error('Use 1,000 to 64,000 bytes')
           await this.manifest('Changed community settings', (s: any) => {
@@ -1856,19 +1466,12 @@ export class FreecordController {
     if (op === 'roles')
       return this.dialog(
         'Roles & moderation',
-        '<small>Contracts enforce signed membership, bans and channel posting access. Slow mode, filters and timeouts are client rules.</small>' +
-          iconList([
-            ['role', 'New role', 'Plus'],
-            ...m.space.roles.map((r: any) => ['role', r.name, 'Shield', r.id]),
-            ['filter', 'Word filter', 'ShieldAlert'],
-            ['bans', 'Freecord bans', 'Ban'],
-          ]) +
-          '<small>Deputies can hide posts and publish announcements. Only the owner can ban members.</small>',
+        rolesModerationForm(m.space.roles.map((r: any) => ({ id: r.id, name: r.name }))),
       )
     if (op === 'filter')
       return this.dialog(
         'Filtered words',
-        fieldArea('One phrase per line', 'words', m.space.words.join('\n'), 512, false),
+        filteredWordsForm(m.space.words),
         (v: any) =>
           this.manifest('Changed word filter', (s: any) => {
             s.words = v.words
@@ -1881,11 +1484,7 @@ export class FreecordController {
       const r = m.space.roles.find((v: any) => v.id === id)
       return this.dialog(
         'Role',
-        fieldInput('Name', 'name', r?.name, 25) +
-          fieldInput('Display color', 'color', r?.color || '#ab91ff', 8, 'color') +
-          fieldCheck('Publish announcements', 'announce', r?.announce) +
-          fieldCheck('Speak on stage after joining', 'speak', r?.speak) +
-          (r ? action('drop-role', 'Delete role', 'Trash2', id, 'danger') : ''),
+        roleForm({ id, role: r ? { name: r.name, color: r.color, announce: r.announce, speak: r.speak } : null }),
         (v: any) =>
           this.manifest('Updated ' + v.name, (s: any) => {
             s.roles = [
@@ -1905,32 +1504,23 @@ export class FreecordController {
     if (op === 'assign')
       return this.dialog(
         'Assign role',
-        fieldSelect(
-          'Role',
-          'role',
-          [['', 'Member'], ...m.space.roles.map((r: any) => [r.id, r.name])],
-          m.space.assign[id],
-        ),
+        assignRoleForm({
+          roles: m.space.roles.map((r: any) => ({ id: r.id, name: r.name })),
+          value: m.space.assign[id],
+        }),
         (v: any) => this.manifest('Changed role for ' + nick(m, id), (s: any) => (s.assign[id] = v.role)),
       )
     if (op === 'page')
       return this.dialog(
         'Add a history page',
-        '<p>' +
-          esc('Create four new contracts for future posts, polls, votes and attachments. The current history stays visible.') +
-          '</p>',
+        historyPageForm(),
         () => this.write('page', { c: id }),
         'Add storage',
       )
     if (op === 'timeout')
       return this.dialog(
         'Freecord timeout',
-        fieldSelect('Duration', 'mins', [
-          ['0', 'Clear'],
-          ['5', '5 minutes'],
-          ['60', 'One hour'],
-          ['1440', 'One day'],
-        ]) + '<small>Applies in this client. It cannot block a custom client.</small>',
+        timeoutForm(),
         (v: any) =>
           this.manifest('Timeout changed for ' + nick(m, id), (s: any) => {
             s.timeouts[id] = {
@@ -1940,63 +1530,47 @@ export class FreecordController {
           }),
       )
     if (['ban', 'deputize', 'revoke-deputy'].includes(op))
-      return this.dialog(
-        op + ' · ' + nick(m, id),
-        '<p>' +
-          esc('Freecord will apply this moderation action to the full key ' + id + '. Banning also revokes the shared invitation credential.') +
-          '</p>',
-        () => this.write(op, { target: id }),
-      )
+      return this.dialog(op + ' · ' + nick(m, id), memberActionForm(id), () => this.write(op, { target: id }))
     if (op === 'unban')
       return this.dialog(
         'Restore member',
-        '<p>' +
-          esc('Restore this signer and their invitation credential. Anyone who kept the same invitation can use its membership rights again.') +
-          '</p>',
+        restoreMemberForm(),
         () => this.write('unban', { target: id }),
         'Restore',
       )
     if (op === 'bans')
       return this.dialog(
         'Freecord bans',
-        (await this.api('bans'))
-          .map((b: any) => '<p>' + esc(b.time) + '</p><code>' + esc(b.key) + '</code>' + action('unban', 'Restore access', 'UserPlus', b.key))
-          .join('') || '<p>No bans.</p>',
+        bansForm((await this.api('bans')).map((b: any) => ({ time: b.time, key: b.key }))),
       )
     if (op === 'audit')
       return this.dialog(
         'Community changes',
-        '<small>Owner updates still in Freecord history</small>' +
+        communityChangesForm(
           m.logs
             .slice()
             .reverse()
-            .map((l: any) => `<div>${esc(l.what)} <small>${esc(new Date(l.at).toLocaleString())}</small></div>`)
-            .join(''),
+            .map((l: any) => ({ what: l.what, at: new Date(l.at).toLocaleString() })),
+        ),
       )
     if (op === 'about')
       return this.dialog(
         'Freenet peer',
-        `<p>${esc(this.session?.mode ?? '')} · ${esc(m.config.privacy_mode)} room</p><label>Room owner key<code>${this.room}</code></label><label>My verifying key<code>${esc(m.self)}</code></label><p>${m.messages.length} visible records · ${m.config.max_message_size} bytes each</p><small>Last sync ${time(this.lastSnapshot)}. ${esc(m.warning || '')} Restricted channels have separate keys.</small>` +
-          action('reload', 'Refresh peer', 'RefreshCw'),
+        peerForm({
+          mode: this.session?.mode ?? '',
+          privacy: m.config.privacy_mode,
+          room: this.room,
+          selfKey: m.self,
+          messageCount: m.messages.length,
+          maxSize: m.config.max_message_size,
+          lastSync: time(this.lastSnapshot),
+          warning: m.warning || '',
+        }),
       )
     if (op === 'prefs')
       return this.dialog(
         'Preferences',
-        fieldSelect(
-          'Color theme',
-          'theme',
-          [
-            ['dark', 'Midnight'],
-            ['light', 'Daylight'],
-            ['ink', 'Black'],
-          ],
-          this.pref.theme,
-        ) +
-          fieldCheck('Compact messages', 'density', this.pref.density) +
-          fieldCheck('Share online status in the active community', 'presence', this.pref.presence) +
-          fieldCheck('Desktop alerts while in background', 'alerts', this.pref.alerts) +
-          fieldCheck('Hide notification previews', 'private', this.pref.private) +
-          action('help', 'Keyboard & commands', 'Keyboard'),
+        preferencesForm(this.pref),
         async (v: any) => {
           if (v.alerts && (!window.Notification || (await Notification.requestPermission()) !== 'granted'))
             throw Error('Allow notifications in the browser first.')
@@ -2013,10 +1587,7 @@ export class FreecordController {
         },
       )
     if (op === 'help')
-      return this.dialog(
-        'Shortcuts & commands',
-        '<p>Ctrl / ⌘ + K · Search<br>Enter · Send<br>Shift + Enter · New line<br>Esc · Cancel or close panel<br>↑ · Edit last post</p><code>/poll /invite /event /roll /me /nick /search</code><p>**bold** · *italic* · ~~deleted~~ · ||spoiler|| · `code`</p>',
-      )
+      return this.dialog('Shortcuts & commands', shortcutsForm())
     if (op === 'read-all') {
       for (const p of this.posts()) this.local.read[p.channel] = Date.now()
       this.save()
@@ -2046,9 +1617,9 @@ export class FreecordController {
       if (!candidates.length) throw Error('Invite a member first.')
       return this.dialog(
         'New encrypted group',
-        fieldInput('Group name', 'title') +
-          '<small>Creates a new private Freecord room and sends individual invitations in this community.</small>' +
-          candidates.map((x: any) => fieldCheck(nick(m, x.verifying_key), 'to-' + x.verifying_key)).join(''),
+        newGroupForm({
+          members: candidates.map((x: any) => ({ key: x.verifying_key, name: nick(m, x.verifying_key) })),
+        }),
         async (v: any) => {
           const targets = candidates.filter((x: any) => v['to-' + x.verifying_key])
           if (!targets.length) throw Error('Select a recipient.')
@@ -2094,21 +1665,16 @@ export class FreecordController {
       )
       return this.dialog(
         'Start a conversation',
-        (candidates.length
-          ? iconList(candidates.map((x: any) => ['dm', nick(m, x.verifying_key), 'MessageCircle', x.verifying_key]))
-          : '<p>Invite a member first.</p>') +
-          '<div class="mt-10 border-t border-border pt-10">' +
-          action('group', 'New private group', 'UserPlus') +
-          '</div>',
+        newDmForm(candidates.map((x: any) => ({ key: x.verifying_key, name: nick(m, x.verifying_key) }))),
       )
     }
     if (op === 'share-room')
       return this.dialog(
         'Send invitation',
-        fieldSelect(
-          'Community',
-          'other',
-          this.rooms.filter((r: any) => r.owner_key !== this.room).map((r: any) => [r.owner_key, r.name]),
+        sendInvitationForm(
+          this.rooms
+            .filter((r: any) => r.owner_key !== this.room)
+            .map((r: any): [string, string] => [r.owner_key, r.name]),
         ),
         (v: any) => this.write('dm-invite', { other: v.other, target: id }),
         'Send',
@@ -2118,7 +1684,7 @@ export class FreecordController {
       const other = invite.text.match(/room ([A-Za-z0-9_-]{8})/)?.[1]
       return this.dialog(
         'Join invited community',
-        fieldInput('Nickname', 'nick', nick(m, m.self)),
+        joinInvitedCommunityForm(nick(m, m.self)),
         async (v: any) => {
           const r = await this.api('dm-accept', { nick: v.nick, target: invite.key, other })
           await this.boot(r.room_owner_key)
@@ -2129,17 +1695,6 @@ export class FreecordController {
     if (op === 'copy-invite' || op === 'copy-invite-link' || op === 'copy-key') return this.copy(id)
     if (op === 'copy') return this.copy(this.recordOf(id).text)
     if (op === 'link') return this.copy(location.origin + '/' + this.link(this.recordOf(id)))
-    if (op === 'secret-toggle') {
-      const box = el?.closest('.secret')
-      if (!box) return
-      const shown = box.classList.toggle('shown')
-      box.querySelector('input[data-secret]')?.setAttribute('type', shown ? 'text' : 'password')
-      el.setAttribute('aria-pressed', String(shown))
-      el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/^(Show|Hide)/, shown ? 'Hide' : 'Show'))
-      el.title = shown ? 'Hide' : 'Show'
-      el.innerHTML = I(shown ? 'EyeOff' : 'Eye', 17)
-      return
-    }
     if (op === 'reveal') {
       el?.classList.toggle('revealed')
       return
@@ -2151,19 +1706,14 @@ export class FreecordController {
     if (op === 'delete' || op === 'purge')
       return this.dialog(
         'Remove message',
-        '<p>' +
-          esc('This operation updates Freecord. Others may retain copies. Uploaded chunks can remain in their file contract.') +
-          '</p>',
+        removeMessageForm(),
         () => this.write(op, { id }),
         'Remove',
       )
     if (op === 'preview') {
       const p = this.recordOf(id)
       const url = p.art ? '/field.svg' : p.file.url
-      return this.dialog(
-        p.file?.name || 'Twilight',
-        `<img class="full" alt="Preview" src="${url}"><a href="${url}" download="${esc(p.file?.name || 'Twilight.svg')}">Save image</a>`,
-      )
+      return this.dialog(p.file?.name || 'Twilight', previewForm({ url, name: p.file?.name || 'Twilight.svg' }))
     }
     if (op === 'reply' || op === 'edit') {
       if (this.record) throw Error('Finish recording first.')
@@ -2205,7 +1755,7 @@ export class FreecordController {
     if (op === 'add')
       return this.dialog(
         'Add to message',
-        iconList([
+        addToMessageForm([
           ['upload', this.isDM() ? 'Attach file · up to 8,000 bytes' : 'Attach file · up to 512 KiB', 'Paperclip'],
           ['record', 'Voice note', 'Mic'],
           ...(!this.isDM()
@@ -2229,9 +1779,7 @@ export class FreecordController {
     if (op === 'stickers')
       return this.dialog(
         'Custom emoji',
-        fieldInput('Short name', 'name', '', 16) +
-          '<input type="file" name="icon" accept="image/*" required>' +
-          m.space.emotes.map((e: any) => action('drop-emote', 'Remove :' + e.name + ':', 'Trash2', e.name)).join(''),
+        customEmojiForm({ emotes: m.space.emotes }),
         async (v: any) => {
           const f = await this.encodeFile(v.icon, 3200)
           if (!/^[a-z0-9_-]+$/i.test(v.name) || !f.url.startsWith('data:image/'))
@@ -2254,17 +1802,7 @@ export class FreecordController {
       if (this.edit || this.reply) throw Error('Finish editing or replying first')
       return this.dialog(
         op === 'poll' ? 'Create a poll' : 'Schedule an event',
-        fieldInput(op === 'poll' ? 'Question' : 'Event name', 'text', '', 160) +
-          (op === 'poll'
-            ? fieldArea('Options · one per line', 'choices', '', 600) +
-              fieldSelect('Close after', 'hours', [
-                ['0', 'No deadline'],
-                ['1', '1 hour'],
-                ['24', '1 day'],
-                ['168', '1 week'],
-              ])
-            : fieldInput('Local date & time', 'date', '', 30, 'datetime-local')) +
-          '<small>Votes are visible to room members.</small>',
+        pollEventForm({ poll: op === 'poll' }),
         async (v: any) => {
           const options = v.choices
             ? v.choices
@@ -2291,9 +1829,7 @@ export class FreecordController {
     if (op === 'voice')
       return this.dialog(
         'Join ' + this.current().name,
-        '<p>' +
-          esc('Direct WebRTC calls may reveal your IP to participants. Voice sessions are announced in this room. Signaling travels in Freecord DMs.') +
-          '</p>',
+        joinVoiceNotice(),
         () => this.voice?.join(m, this.current()),
         'Join',
       )
@@ -2387,27 +1923,14 @@ export class FreecordController {
       (force: any) => this.refresh(force),
       this.session!.ice,
     )
-    this.voice!.el = document.querySelector('#call') as HTMLElement
 
     // Bind DOM listeners once.
     this.onClick = (e: MouseEvent) => {
       const el = (e.target as Element | null)?.closest('[data-act]') as HTMLElement | null
-      if (!el || (el as HTMLButtonElement).disabled) return
+      // data-react: owned by a React onClick handler; keep data-act only as a stable test/a11y hook.
+      if (!el || el.hasAttribute('data-react') || (el as HTMLButtonElement).disabled) return
       e.preventDefault()
       this.handle(el.dataset.act ?? '', el.dataset.id, el).catch((err: any) => this.error(err))
-    }
-    this.onInput = (e: Event) => {
-      const el = e.target as HTMLInputElement | null
-      if (!this.m || !el?.id) return
-      if (el.id === 'dm-search') {
-        this.dmQuery = el.value
-        const list = document.querySelector('#dm-list-items')
-        if (list) list.innerHTML = this.dmListHtml()
-      } else if (el.id === 'friend-search') {
-        this.friendSearch = el.value
-        const body = document.querySelector('#friends-body')
-        if (body) body.innerHTML = this.friendsBodyHtml()
-      }
     }
     this.onKeyUp = (e: KeyboardEvent) => this.keyup(e)
     this.onBlur = () => this.blur()
@@ -2419,7 +1942,6 @@ export class FreecordController {
       this.follow().catch((err: any) => this.error(err))
     }
     document.addEventListener('click', this.onClick)
-    document.addEventListener('input', this.onInput)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('blur', this.onBlur)
     document.addEventListener('keydown', this.onKeyDown)
