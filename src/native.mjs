@@ -14,6 +14,7 @@ const direct=new Set(['signals','social','dm','reports','requests','admissions']
 const paged=['chat','files','events','votes']
 const pageChannel=(space,slot)=>space.channels.find(c=>c.id===slot||c.pages?.includes(slot))
 export const allScopes=(room,space)=>[...mainKinds.map(k=>scope(room,k)),...space.channels.flatMap(c=>[...channelKinds(c).map(k=>scope(room,k,c.id)),...(c.pages||[]).flatMap(page=>paged.map(k=>scope(room,k,page)))])]
+const CREATE_CONCURRENCY=4,CREATE_ATTEMPTS=3
 const VAULT_SALT=b64(new TextEncoder().encode('freecord-vault-1'))
 const newId=()=>b64(crypto.getRandomValues(new Uint8Array(15)))
 const sorted=a=>[...new Set(a)].sort()
@@ -198,18 +199,47 @@ export class Native {
    const d={p,rows}
    const id=await this.net.create(s,d);this.cache.set(id,{doc:d,time:now()})
  }
+ // A community is ~24 contracts; flooding the peer with all PUTs at once makes the
+ // last ones exceed the stdlib's 30s request timeout. Send a few at a time, retry
+ // transient failures, and keep finished scopes so a manual Retry only does the rest.
+ retryDelay=1000
+ async retrying(fn){
+   for(let attempt=1;;attempt++){
+     try{return await fn()}
+     catch(e){
+       if(attempt>=CREATE_ATTEMPTS||!/timeout|disconnect/i.test(e?.message||''))throw e
+       await new Promise(r=>setTimeout(r,this.retryDelay*attempt))
+     }
+   }
+ }
  async create(p){
-   const name=str(p.name,72),nick=validNick(p.nick),seed=secret(),room=pub(seed)
-   const u={seed,nick,name,public:!!p.public,keys:{1:secret()},past:{},epoch:1}
-   const layout={...defaults(),name,v:1,public:u.public,blockedKeys:[],deputies:[],history:500,size:64000}
-   const scopes=allScopes(room,layout)
-   let done=0
-   await Promise.all(scopes.map(async s=>{
-     await this.init(u,s,layout,[room])
-     if(typeof p.progress==='function')p.progress(++done,scopes.length)
+   const name=str(p.name,72),nick=validNick(p.nick),key=JSON.stringify([name,nick,!!p.public])
+   let d=this.draft
+   if(d?.key!==key){
+     const seed=secret(),room=pub(seed)
+     const u={seed,nick,name,public:!!p.public,keys:{1:secret()},past:{},epoch:1}
+     const layout={...defaults(),name,v:1,public:u.public,blockedKeys:[],deputies:[],history:500,size:64000}
+     d=this.draft={key,room,u,layout,scopes:allScopes(room,layout),done:new Set()}
+   }
+   const total=d.scopes.length,report=()=>{if(typeof p.progress==='function')p.progress(d.done.size,total)}
+   const queue=d.scopes.filter(s=>!d.done.has(s.join('/')));let failure
+   report()
+   await Promise.all(Array.from({length:Math.min(CREATE_CONCURRENCY,queue.length)},async()=>{
+     while(!failure&&queue.length){
+       const s=queue.shift()
+       try{await this.retrying(()=>this.init(d.u,s,d.layout,[d.room]));d.done.add(s.join('/'));report()}
+       catch(e){failure??=e}
+     }
    }))
-   this.users[room]=u;this.persist()
-   return {room}
+   if(failure){
+     const slow=/timeout|disconnect/i.test(failure.message||'')
+     const err=Error(`${slow?'Freenet is slow to answer':failure.message||'Could not create the community'}. ${d.done.size} of ${total} parts are saved, so nothing is lost. Press Retry to continue.`)
+     err.done=d.done.size;err.total=total;err.cause=failure
+     throw err
+   }
+   this.draft=null
+   this.users[d.room]=d.u;this.persist()
+   return {room:d.room}
  }
  async layout(room,u){
    const s=scope(room,'guild'),d=await this.read(s),me=pub(u.seed)

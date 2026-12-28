@@ -7,6 +7,7 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 ## Ownership
 
 - `model.test.mjs`: unit test `node:test` cho `app/model.mjs` (layout owner key, vote, attachment parts, canPost, DM giả public).
+- `native-create.test.mjs`: unit test `node:test` cho `Native.create` với transport giả (giới hạn song song, retry timeout, resume, đổi biểu mẫu).
 - `contract.mjs`: ACL/chữ ký/mã hóa/apply/receipt qua peer cục bộ và `Client`.
 - `integration.mjs`: HTTP server/token/origin, bot, webhook, peer local.
 - `network.mjs`: hai peer `freenet local` cô lập nối nhau qua loopback, kiểm tạo phòng/mời/tin.
