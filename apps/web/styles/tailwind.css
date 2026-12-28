@@ -7,6 +7,8 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import '@freecord/design-tokens/tailwind';
+@import '@freecord/ui/theme.css';
+@import '../../../packages/ui/src/components/arc/foundation.css';
 
 @source '../src/**/*.{jsx,ts,tsx}';
 @source '../../../packages/ui/src/freecord/**/*.{ts,tsx}';

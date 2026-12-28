@@ -42,9 +42,9 @@ await spec('global home friends and dm', async (lab) => {
   await click(mira, 'room', '#rail');
   await mira.locator('#chat .picture img').first().waitFor();
   await mira.locator('#people [data-act=person]').filter({ hasText: 'Kai' }).first().click();
-  await mira.locator('dialog [data-act=g-open]').waitFor();
-  await mira.locator('dialog [data-act=g-add-friend]').waitFor();
-  await mira.locator('dialog [data-act=g-open]').click();
+  await mira.locator('[role="dialog"] [data-act=g-open]').waitFor();
+  await mira.locator('[role="dialog"] [data-act=g-add-friend]').waitFor();
+  await mira.locator('[role="dialog"] [data-act=g-open]').click();
   await mira.locator('#g-draft').waitFor();
   await mira.locator('#g-conversation').getByText('No messages yet').waitFor();
   await mira.locator('#top [data-act=g-friends]').click();

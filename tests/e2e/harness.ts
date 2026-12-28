@@ -26,7 +26,7 @@ export const channel = (p, id) =>
     .locator('[data-act=channel][data-id="' + id + '"]')
     .first()
     .click();
-export const submit = (p) => p.locator('dialog [type=submit]').click();
+export const submit = (p) => p.locator('[role="dialog"] [type=submit]').click();
 export async function send(p, text) {
   await p.locator('#draft').fill(text);
   await p.locator('#draft').press('Enter');

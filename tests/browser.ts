@@ -28,7 +28,8 @@ const channel = (p, id) =>
     .locator('[data-act=channel][data-id="' + id + '"]')
     .first()
     .click();
-const submit = (p) => p.locator('dialog [type=submit]').click();
+const submit = (p) => p.locator('[role="dialog"] [type=submit]').click();
+const closeDialog = (p) => p.locator('[role="dialog"] button[aria-label="Close dialog"]').click();
 async function send(p, text) {
   await p.locator('#draft').fill(text);
   await p.locator('#draft').press('Enter');
@@ -79,17 +80,17 @@ try {
   await a.locator('.results [data-act=jump]').first().click();
   await a.locator('#chat .flash').waitFor();
   await click(a, 'invite', '#side');
-  await a.locator('dialog textarea').waitFor();
-  assert.ok((await a.locator('dialog textarea').inputValue()).length > 50);
-  await click(a, 'close', 'dialog');
+  await a.locator('[role="dialog"] textarea').waitFor();
+  assert.ok((await a.locator('[role="dialog"] textarea').inputValue()).length > 50);
+  await closeDialog(a);
   await click(a, 'new-channel', '#side');
-  await a.fill('dialog [name=name]', 'release-notes');
+  await a.fill('[role="dialog"] [name=name]', 'release-notes');
   await submit(a);
   await a.locator('#top h2').getByText('release-notes').waitFor();
   await b.bringToFront();
   await b.locator('#side').getByText('release-notes').waitFor();
   await b.locator('#people [data-act=person]').filter({ hasText: 'Kai' }).first().click();
-  await b.locator('dialog [data-act=g-open]').click();
+  await b.locator('[role="dialog"] [data-act=g-open]').click();
   await b.locator('#g-draft').fill('Private hello');
   await b.locator('#g-draft').press('Enter');
   await b.getByText('Private hello').waitFor();
@@ -135,7 +136,7 @@ try {
   await click(b, 'camera');
   await a.waitForFunction(() => document.querySelectorAll('video')[1]?.videoWidth > 0);
   await click(b, 'soundboard');
-  await click(b, 'tone', 'dialog');
+  await click(b, 'tone', '[role="dialog"]');
   await click(b, 'ptt');
   await b.keyboard.down('v');
   await b.locator('.speaking').waitFor();
@@ -188,13 +189,13 @@ try {
   await owner.fill('[name=name]', 'First room');
   await submit(owner);
   await click(owner, 'invite', '#side');
-  const code = await owner.locator('dialog textarea').inputValue();
-  const link = await owner.locator('dialog [name=link]').inputValue();
+  const code = await owner.locator('[role="dialog"] textarea').inputValue();
+  const link = await owner.locator('[role="dialog"] [name=link]').inputValue();
   assert.equal(link, origins[0] + '/?invitation=' + encodeURIComponent(code));
-  await click(owner, 'close', 'dialog');
+  await closeDialog(owner);
   await guest.goto(origins[1] + new URL(link).search);
-  await guest.locator('dialog textarea').waitFor();
-  assert.equal(await guest.locator('dialog textarea').inputValue(), code);
+  await guest.locator('[role="dialog"] textarea').waitFor();
+  assert.equal(await guest.locator('[role="dialog"] textarea').inputValue(), code);
   assert.equal(await guest.evaluate(() => location.search), '');
   await guest.fill('[name=nick]', 'Guest');
   await submit(guest);

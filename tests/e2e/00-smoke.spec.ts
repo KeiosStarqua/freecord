@@ -25,10 +25,10 @@ await spec('smoke', async (lab) => {
 
   // Modal submit buttons show the same loading state while saving.
   await click(page, 'new-channel', '#side');
-  await page.locator('dialog input[name=name]').fill('loading-check');
-  await page.locator('dialog [type=submit]').click();
-  await page.locator('dialog [type=submit][data-loading]').waitFor();
-  await page.locator('dialog').waitFor({ state: 'hidden' });
+  await page.locator('[role="dialog"] input[name=name]').fill('loading-check');
+  await page.locator('[role="dialog"] [type=submit]').click();
+  await page.locator('[role="dialog"] [type=submit][data-loading]').waitFor();
+  await page.locator('[role="dialog"]').waitFor({ state: 'hidden' });
   delayApi = false;
   lab.step('buttons and modal submits show loading while async actions are pending');
 });
