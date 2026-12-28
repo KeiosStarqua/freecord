@@ -121,6 +121,7 @@ pnpm run build                   # build website (turbo) — KHÔNG build wasm
 pnpm run build:contract          # build wasm tường minh (đổi contract key nếu source đổi)
 pnpm run check:freeze            # kiểm wasm khớp contracts.json current + schema v2
 pnpm run release:contract        # thế hệ contract mới (cần FREECORD_NEW_GENERATION=1)
+just release                     # ký pointer + publish registry + website (justfile; `just` liệt kê: sign/publish-registry/publish-web/test)
 pnpm run release:publish         # đẩy pointer đã ký lên release registry contract (sau sign-pointer)
 pnpm run test:release            # registry contract trên peer cục bộ
 pnpm run release:web             # publish website container (key freecord)
