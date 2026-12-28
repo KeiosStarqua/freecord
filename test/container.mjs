@@ -86,6 +86,8 @@ try{
  await g.locator('dialog input[name=pass]').fill(pass)
  await submit(g)
  await g.getByText('Across the web container',{exact:true}).first().waitFor()
+ await g.locator('dialog input[name=pass][readonly]').waitFor()
+ await click(g,'close','dialog')
  await click(g,'invite','#side')
  assert.ok((await g.locator('dialog textarea').inputValue()).startsWith('FC2.'))
  console.log('✓ Encrypted vault downloaded and restored in a fresh page with owner access')

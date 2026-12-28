@@ -996,9 +996,11 @@ async function handle(op, id = '', el = null) {
    if(!entries.length||!entries.every(([k,u])=>/^[A-Za-z0-9_-]{43}$/.test(k)&&typeof u.seed==='string'))throw Error('Invalid identity file')
    if(native&&!native.vaultCtx&&native.vaultToken)await native.openAutoVault(native.vaultToken)
    for(const [k,u] of entries)native.users[k]=u
-   if(native&&!native.vaultCtx)await native.createAutoVault()
+   const created=native&&!native.vaultCtx
+   if(created)await native.createAutoVault()
    else native.persist()
    await boot()
+   if(created)await showBackup()
  },'Open')
  if(op==='claim')return dialog('Check application',area('Private receipt','receipt','',2048),async v=>{
    const out=await api('claim',{receipt:v.receipt})
@@ -1716,16 +1718,17 @@ async function follow() {
   }
 }
 window.onhashchange = () => follow().catch(error);
-let vaultError=''
+let vaultError='', migratedVault=false
 if(native&&!native.vaultCtx){
   try{
     if(native.vaultToken)await native.openAutoVault(native.vaultToken)
-    else if(Object.keys(native.users).length)await native.createAutoVault()
+    else if(Object.keys(native.users).length){await native.createAutoVault();migratedVault=true}
   }catch(e){vaultError=e.message}
 }
 pendingInvite = readInviteUrl();
 await boot();
 if(vaultError)error(vaultError);
+else if(migratedVault)await showBackup();
 if (m) {
   if (isDM()) {
     mode = 'dm';
