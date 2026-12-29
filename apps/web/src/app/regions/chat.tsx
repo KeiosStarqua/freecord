@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ReactNode, RefObject } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
+  AttachmentCard,
   ChatBubble,
   ChatDate,
   ChatEmpty,
@@ -383,11 +384,11 @@ export function ContextRegion({ controller }: { controller: FreecordController }
     return <ContextBar icon="Pencil" text="Editing message" cancel cancelLabel="Cancel edit" />
   if (file)
     return (
-      <ContextBar
-        icon="FileText"
-        text={file.name}
-        meta={formatFileSize(file.size)}
-        cancel
+      <AttachmentCard
+        name={file.name}
+        sizeLabel={formatFileSize(file.size)}
+        previewUrl={file.previewUrl}
+        progress={controller.sendBusy ? (controller.sendProgress ?? 0) : null}
         cancelLabel="Remove attachment"
       />
     )

@@ -78,8 +78,15 @@ export function Media({
     ) : null
   if (file.image && file.url)
     return (
-      <button {...bind('preview', id)} className="picture">
-        <img src={file.url} alt={file.name} />
+      <button
+        {...bind('preview', id)}
+        className="picture group my-10 block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-5xl border border-border bg-surface transition-colors hover:border-purple"
+      >
+        <img
+          src={file.url}
+          alt={file.name}
+          className="block h-auto max-h-[min(420px,70vh)] w-auto max-w-[min(560px,100%)] object-contain"
+        />
       </button>
     )
   if (file.url.startsWith('data:image/'))
@@ -316,6 +323,80 @@ export function ChatJoin({
 
 export function ChatEmpty({ icon, name, topic }: { icon: string; name: string; topic: string }) {
   return <Empty icon={icon} head={`Welcome to ${name}`} info={topic} />
+}
+
+/** Pending attachment card shown above the draft box, with thumbnail and upload progress. */
+export function AttachmentCard({
+  name,
+  sizeLabel,
+  previewUrl,
+  progress,
+  cancelLabel = 'Remove attachment',
+}: {
+  name: string
+  sizeLabel?: string
+  previewUrl?: string
+  progress?: number | null
+  cancelLabel?: string
+}) {
+  const bind = useAct()
+  const sending = progress != null
+  const pct = Math.max(0, Math.min(100, progress ?? 0))
+  const action = bind('cancel')
+  return (
+    <div className="mb-8 w-fit max-w-full min-w-[260px] rounded-2xl border border-border bg-surface p-10 pr-8 max-mobile:min-w-0">
+      <div className="flex items-center gap-10">
+        {previewUrl ? (
+          <img src={previewUrl} alt="" className="h-48 w-48 flex-none rounded-xl object-cover" />
+        ) : (
+          <span
+            className="grid h-48 w-48 flex-none place-items-center rounded-xl bg-field text-highlight"
+            aria-hidden="true"
+          >
+            <Icon name="FileText" size={20} />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-md font-medium leading-content text-text" title={name}>
+            {name}
+          </div>
+          <div className="mt-2 flex items-center gap-4 text-sm tabular-nums text-sub" role="status">
+            {sizeLabel ? <span>{sizeLabel}</span> : null}
+            {sending ? (
+              <span>
+                · Uploading{pct > 0 ? ' ' + pct + '%' : '\u2026'}
+              </span>
+            ) : null}
+          </div>
+          {sending ? (
+            <div
+              className="mt-6 h-4 w-full overflow-hidden rounded-full bg-field"
+              role="progressbar"
+              aria-label="Upload progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct > 0 ? pct : undefined}
+            >
+              <div
+                className={`h-full rounded-full bg-purple transition-[width] duration-200 ${pct > 0 ? '' : 'w-1/3 animate-pulse'}`}
+                style={pct > 0 ? { width: pct + '%' } : undefined}
+              />
+            </div>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          {...action}
+          aria-label={cancelLabel}
+          title={cancelLabel}
+          disabled={!!action['data-loading']}
+          className="grid h-28 w-28 flex-none place-items-center rounded-xl text-sub hover:bg-field hover:text-text"
+        >
+          <Icon name="X" size={16} />
+        </button>
+      </div>
+    </div>
+  )
 }
 
 /** Composer context row above the draft box (reply/edit/attachment states). */

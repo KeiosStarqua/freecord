@@ -190,6 +190,7 @@ export class FreecordController {
   panelTitle = ''
   pageTitle = 'Freecord'
   sendBusy = false
+  sendProgress: number | null = null
   sendIcon = 'Send'
   draftEl: HTMLTextAreaElement | null = null
   voice: Voice | null = null
@@ -602,7 +603,7 @@ export class FreecordController {
       p.mediaHydrated = true
       p.mediaError = info.manifest ? '' : info.error || 'MANIFEST_UNAVAILABLE'
       p.mediaName = info.manifest?.name || 'Attachment'
-      if (info.manifest)
+      if (info.manifest) {
         p.file = {
           url,
           name: info.manifest.name,
@@ -611,6 +612,10 @@ export class FreecordController {
           mime: info.manifest.mime,
           sizeLabel: formatFileSize(info.manifest.originalSize),
         }
+        // The 32 KiB thumbnail is a quick placeholder; swap in the full image for a sharp preview.
+        if (image && /^image\/(png|jpeg|webp)$/.test(info.manifest.mime))
+          this.loadFullImagePreview(p, fm, ctx, desc, url).catch(() => {})
+      }
     } catch (e: any) {
       p.mediaHydrated = true
       p.mediaError = e?.code || 'UNAVAILABLE'
@@ -619,6 +624,16 @@ export class FreecordController {
       this.mediaHydrating.delete(key)
       this.emit()
     }
+  }
+  async loadFullImagePreview(p: any, fm: any, ctx: any, desc: any, thumbUrl: string): Promise<void> {
+    const out = await fm.download(desc, { ...ctx, requireContext: true })
+    if (!thumbUrl || !this.mediaUrls.has(thumbUrl) || p.file?.url !== thumbUrl) return
+    const url = URL.createObjectURL(new Blob([out.bytes], { type: out.manifest.mime }))
+    this.mediaUrls.add(url)
+    this.mediaUrls.delete(thumbUrl)
+    URL.revokeObjectURL(thumbUrl)
+    p.file = { ...p.file, url }
+    this.emit()
   }
   async previewMedia(p: any): Promise<void> {
     this.notice('Loading ' + (p.file?.name || 'attachment') + '\u2026')
@@ -711,7 +726,7 @@ export class FreecordController {
   reset(): void {
     this.edit = ''
     this.reply = ''
-    this.file = null
+    this.releaseFile()
     this.thread = ''
     this.drawer = ''
     this.search = ''
@@ -1656,6 +1671,8 @@ export class FreecordController {
     }
     if (!mediaSource) return deliver(obj)
     if (this.room !== startedRoom || this.dest !== startedDest) throw Error('Channel changed. Reselect the file to retry.')
+    this.sendProgress = 0
+    this.emit()
     const fm = this.mediaClient()
     const ctx = this.mediaSendContext()
     const prepared = await this.prepareBrowserMedia(mediaSource)
@@ -1668,8 +1685,13 @@ export class FreecordController {
         if (this.room !== startedRoom || this.dest !== startedDest) throw Error('Community changed. Upload stopped.')
       },
       onProgress: (e: any) => {
-        if (e?.phase === 'SHARDS_PUT' && e.totalBytes)
-          this.notice(label + ' · ' + Math.min(100, Math.round((e.doneBytes / e.totalBytes) * 100)) + '%')
+        if (e?.phase === 'SHARDS_PUT' && e.totalBytes) {
+          const pct = Math.min(100, Math.round((e.doneBytes / e.totalBytes) * 100))
+          if (this.sendProgress !== pct) {
+            this.sendProgress = pct
+            this.emit()
+          }
+        }
       },
       commit: async (reference: any) => {
         if (this.room !== startedRoom || this.dest !== startedDest) throw Error('Community changed. Upload stopped.')
@@ -1702,7 +1724,7 @@ export class FreecordController {
       if (d === this.draftKey()) {
         if (before === this.draftValue) this.setDraft('')
         this.edit = this.reply = ''
-        this.file = null
+        this.releaseFile()
         this.scroll = true
         this.composerState()
         this.emit()
@@ -1711,6 +1733,7 @@ export class FreecordController {
     } finally {
       this.working = false
       this.sendBusy = false
+      this.sendProgress = null
       if (this.m) {
         this.composerState()
         this.emit()
@@ -1754,6 +1777,16 @@ export class FreecordController {
       }
     )
   }
+  releaseFile(): void {
+    const preview = this.file?.previewUrl
+    if (preview) {
+      this.mediaUrls.delete(preview)
+      try {
+        URL.revokeObjectURL(preview)
+      } catch {}
+    }
+    this.file = null
+  }
   async attach(f: any): Promise<void> {
     if (!f) return
     const name = String(f.name || 'Attachment')
@@ -1762,7 +1795,10 @@ export class FreecordController {
     if (Number(f.size || 0) > max)
       throw Error('File too large. Maximum ' + Math.floor(max / 1024 / 1024) + ' MiB' + (isImage ? '.' : ' for files.'))
     const key = this.draftKey()
-    this.file = { name, size: Number(f.size || 0), mediaSource: f }
+    this.releaseFile()
+    const previewUrl = isImage ? URL.createObjectURL(f) : ''
+    if (previewUrl) this.mediaUrls.add(previewUrl)
+    this.file = { name, size: Number(f.size || 0), previewUrl, mediaSource: f }
     if (key !== this.draftKey()) return
     this.composerState()
     this.emit()
@@ -2481,7 +2517,7 @@ export class FreecordController {
     }
     if (op === 'reply' || op === 'edit') {
       if (this.record) throw Error('Finish recording first.')
-      this.file = null
+      this.releaseFile()
       this.edit = this.reply = ''
       if (op === 'reply') this.reply = id
       else {
@@ -2501,7 +2537,7 @@ export class FreecordController {
         this.record.stop()
       }
       this.reply = this.edit = ''
-      this.file = null
+      this.releaseFile()
       this.composerState()
       this.emit()
       return

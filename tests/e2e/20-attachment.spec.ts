@@ -17,6 +17,19 @@ await spec('attachment review shows size and removes cleanly', async (lab) => {
   lab.step('pending attachment shows name and size, remove clears the review row');
 
   await page.locator('#upload').setInputFiles({
+    name: 'preview.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await context.locator('img').waitFor();
+  await context.locator('[data-act=cancel][aria-label="Remove attachment"]').click();
+  await context.locator('img').waitFor({ state: 'hidden' });
+  lab.step('image attachment shows a thumbnail preview and removes cleanly');
+
+  await page.locator('#upload').setInputFiles({
     name: 'Manta_Rigged.blend',
     mimeType: 'application/octet-stream',
     buffer: Buffer.alloc(1536 * 1024, 7),
@@ -37,4 +50,38 @@ await spec('attachment review shows size and removes cleanly', async (lab) => {
   await save.waitFor({ timeout: 40000 });
   await page.locator('[role="dialog"] button[aria-label="Close dialog"]').click();
   lab.step('uploaded file card shows size and type, opens the download preview');
+
+  const png = Buffer.from(
+    await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 512;
+      const x = c.getContext('2d');
+      const g = x.createLinearGradient(0, 0, 1024, 512);
+      g.addColorStop(0, '#1f6feb');
+      g.addColorStop(1, '#f97316');
+      x.fillStyle = g;
+      x.fillRect(0, 0, 1024, 512);
+      for (let i = 0; i < 64; i++) {
+        x.fillStyle = i % 2 ? '#0f172a' : '#f8fafc';
+        x.fillRect(i * 16, (i % 8) * 64, 16, 64);
+      }
+      return c.toDataURL('image/png').split(',')[1];
+    }),
+    'base64',
+  );
+  await page.locator('#upload').setInputFiles({ name: 'scene.png', mimeType: 'image/png', buffer: png });
+  await context.getByText('scene.png').waitFor();
+  await page.locator('#draft').fill('Sharp image preview');
+  await page.locator('#draft').press('Enter');
+  const preview = page.locator('.post').filter({ hasText: 'Sharp image preview' }).locator('.picture img');
+  await preview.waitFor({ timeout: 40000 });
+  await page.waitForFunction((img) => img.complete && img.naturalWidth > 512, await preview.elementHandle(), {
+    timeout: 40000,
+  });
+  const size = await preview.evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight }));
+  assert.deepEqual(size, { w: 1024, h: 512 });
+  const box = await preview.boundingBox();
+  assert.ok(box && box.width > 480 && box.width <= 560 && box.height <= 421, JSON.stringify(box));
+  lab.step('image preview swaps the 512 px thumbnail for the full-resolution image');
 });
