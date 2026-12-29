@@ -71,6 +71,8 @@ const toggle = (list: string[], k: string): void => {
 }
 const idOf = (): string => crypto.randomUUID().slice(0, 12)
 const nativeGlobal = (): any => (globalThis as any).freecordClient
+const DISCOVER_CATEGORIES = ['gaming', 'music', 'entertainment', 'tech', 'education', 'student', 'art', 'social', 'sports', 'other']
+const DISCOVER_OWNER_RE = /^[A-Za-z0-9_-]{43}$/
 
 type ModalCallback = (fields: any) => any
 interface ModalProgress { done: number | null; total?: number; text: string }
@@ -110,7 +112,7 @@ type KeyLike = {
   preventDefault(): void
 }
 type PasteLike = { clipboardData?: { files?: FileList | null } | null; preventDefault(): void }
-export type AppRoute = { home: boolean; peer: string }
+export type AppRoute = { home: boolean; peer: string; discover: boolean }
 
 export class FreecordController {
   version = 0
@@ -139,7 +141,16 @@ export class FreecordController {
   friendSearch = ''
   dmQuery = ''
   home = false
-  route: AppRoute = { home: false, peer: '' }
+  discover = false
+  discoverEntries: any[] = []
+  discoverLoading = false
+  discoverLoaded = false
+  discoverError = ''
+  discoverCategory = 'home'
+  discoverQuery = ''
+  discoverJoining: Record<string, boolean> = {}
+  discoverRefreshing: Promise<void> | null = null
+  route: AppRoute = { home: false, peer: '', discover: false }
   navigateTo: ((route: AppRoute) => void) | null = null
   g: HomeView | null = null
   gEtag = ''
@@ -730,13 +741,28 @@ export class FreecordController {
         this.room = ''
         this.m = null
         this.etag = ''
+        if (this.route.discover) {
+          this.home = false
+          this.discover = true
+          this.gPeer = ''
+          this.draftValue = ''
+          this.screen = null
+          this.splash = false
+          this.showSide = false
+          this.goRoute({ home: false, peer: '', discover: true })
+          this.titleState()
+          this.emit()
+          await this.refreshDiscover(true)
+          return
+        }
         this.home = true
+        this.discover = false
         if (!this.route.home) this.gPeer = ''
         this.draftValue = ''
         this.screen = null
         this.splash = false
         this.showSide = false
-        this.goRoute({ home: true, peer: this.gPeer })
+        this.goRoute({ home: true, peer: this.gPeer, discover: false })
         this.titleState()
         this.emit()
         await this.refreshGlobal(true)
@@ -744,6 +770,7 @@ export class FreecordController {
       }
       if (keepHome) {
         this.home = true
+        this.discover = false
         this.splash = false
         this.screen = null
         this.showSide = false
@@ -760,8 +787,9 @@ export class FreecordController {
       if (target !== this.room || !this.m) {
         if (this.voice?.sid) await this.voice.leave(this.rooms.some((r: any) => r.owner_key === this.room))
         this.home = false
+        this.discover = false
         this.gPeer = ''
-        this.goRoute({ home: false, peer: '' })
+        this.goRoute({ home: false, peer: '', discover: false })
         this.room = target
         this.etag = ''
         this.set('last', this.room)
@@ -774,8 +802,9 @@ export class FreecordController {
         await this.refresh(true)
       } else {
         this.home = false
+        this.discover = false
         this.gPeer = ''
-        this.goRoute({ home: false, peer: '' })
+        this.goRoute({ home: false, peer: '', discover: false })
         await this.refresh(true)
       }
     } catch (e: any) {
@@ -892,24 +921,37 @@ export class FreecordController {
     await this.gRefreshing
   }
   private goRoute(target: AppRoute): void {
-    const same = this.route.home === target.home && this.route.peer === target.peer
+    const same =
+      this.route.home === target.home &&
+      this.route.peer === target.peer &&
+      this.route.discover === target.discover
     this.route = target
     if (!same) this.navigateTo?.(target)
   }
   applyRoute(target: AppRoute): void {
-    if (target.home === this.route.home && target.peer === this.route.peer) return
+    if (
+      target.home === this.route.home &&
+      target.peer === this.route.peer &&
+      target.discover === this.route.discover
+    )
+      return
     this.route = target
     if (!this.initialized) {
       this.home = target.home
+      this.discover = target.discover
       this.gPeer = target.peer
       return
     }
-    const wasHome = this.home
+    if (target.discover) {
+      this.openDiscover(false)
+      return
+    }
     if (target.home) {
       this.openHome(target.peer, false)
       return
     }
-    if (wasHome) {
+    if (this.discover || this.home) {
+      this.discover = false
       this.home = false
       this.gPeer = ''
       this.showSide = false
@@ -927,10 +969,11 @@ export class FreecordController {
     }
     this.reset()
     this.home = true
+    this.discover = false
     this.showSide = false
     this.showPeople = false
     this.gPeer = peer
-    if (sync) this.goRoute({ home: true, peer })
+    if (sync) this.goRoute({ home: true, peer, discover: false })
     this.gActionError = ''
     this.gDraft = peer && this.gDrafts[peer] ? this.gDrafts[peer] : ''
     if (peer && !document.hidden) this.markRead(peer)
@@ -938,6 +981,98 @@ export class FreecordController {
     this.emit()
     if (!this.g && !this.gLoading) this.refreshGlobal(true).catch(() => {})
     if (peer) requestAnimationFrame(() => document.getElementById('g-draft')?.focus())
+  }
+  openDiscover(sync = true): void {
+    if (this.record) {
+      this.record.cancelled = true
+      this.record.stop()
+    }
+    this.reset()
+    this.home = false
+    this.discover = true
+    this.gPeer = ''
+    this.showSide = false
+    this.showPeople = false
+    if (sync) this.goRoute({ home: false, peer: '', discover: true })
+    this.titleState()
+    this.emit()
+    if (!this.discoverLoaded) this.refreshDiscover(true).catch(() => {})
+  }
+  async refreshDiscover(force = false): Promise<void> {
+    if (this.discoverRefreshing) {
+      if (!force) return this.discoverRefreshing
+      await this.discoverRefreshing.catch(() => {})
+      return this.refreshDiscover(true)
+    }
+    this.discoverLoading = true
+    this.emit()
+    this.discoverRefreshing = (async () => {
+      try {
+        const raw = await this.api('discover-list', {})
+        const clean = (s: unknown, n: number): string => (typeof s === 'string' ? s.slice(0, n) : '')
+        this.discoverEntries = Array.isArray(raw?.entries)
+          ? raw.entries
+              .filter((e: any) => e && typeof e === 'object' && DISCOVER_OWNER_RE.test(e.owner))
+              .map((e: any) => ({
+                ...e,
+                owner: String(e.owner),
+                name: clean(e.name, 72),
+                description: clean(e.description, 280),
+                category: clean(e.category, 24),
+                language: clean(e.language, 8),
+                invite: clean(e.invite, 2048),
+                tags: Array.isArray(e.tags)
+                  ? e.tags
+                      .filter((t: unknown) => typeof t === 'string')
+                      .map((t: string) => t.slice(0, 32))
+                      .slice(0, 10)
+                  : [],
+              }))
+          : []
+        this.discoverLoaded = true
+        this.discoverError = ''
+        this.emit()
+      } catch (e: any) {
+        this.discoverError = e?.message || String(e)
+        this.emit()
+      } finally {
+        this.discoverLoading = false
+        this.discoverRefreshing = null
+        this.emit()
+      }
+    })()
+    await this.discoverRefreshing
+  }
+  setDiscoverCategory(category: string): void {
+    this.discoverCategory = category
+    this.emit()
+  }
+  setDiscoverQuery(value: string): void {
+    this.discoverQuery = value
+    this.emit()
+  }
+  isJoined(owner: string): boolean {
+    return this.rooms.some((r: any) => r.owner_key === owner)
+  }
+  async joinPublic(owner: string): Promise<void> {
+    if (!owner || this.discoverJoining[owner]) return
+    this.discoverJoining = { ...this.discoverJoining, [owner]: true }
+    this.emit()
+    try {
+      const out = await this.api('join-public', { owner, nick: this.g?.displayName || '' })
+      const created = this.native && !this.native.vaultCtx
+      const phrase = created ? await this.newRecoveryIdentity() : ''
+      if (created) await this.api('g-init', {}).catch(() => {})
+      await this.boot(out.room)
+      if (created) await this.showBackup(phrase)
+      else if (this.native) this.notice('Identity encrypted in your contract vault.')
+    } catch (e: any) {
+      this.error(e)
+    } finally {
+      delete this.discoverJoining[owner]
+      this.discoverJoining = { ...this.discoverJoining }
+      this.emit()
+    }
   }
   markRead(peer: string): void {
     if (!peer) return
@@ -1132,7 +1267,14 @@ export class FreecordController {
     s.log = log
     const text = pack(s)
     this.fits(text)
-    await this.write('send', { text })
+    try {
+      await this.write('send', { text })
+    } catch (e) {
+      // The layout may have been saved before a later step (e.g. Discover sync)
+      // failed; refresh so Save/Retry sends a fresh version instead of stale v.
+      await this.refresh(true).catch(() => {})
+      throw e
+    }
   }
   fits(s: string): void {
     const bytes = new TextEncoder().encode(s).length
@@ -1181,6 +1323,10 @@ export class FreecordController {
     )
   }
   titleState(): void {
+    if (this.discover) {
+      this.pageTitle = 'Discover · Freecord'
+      return
+    }
     if (this.home) {
       this.pageTitle =
         (this.gPeer ? peerName(this.g, this.gPeer) + ' · Direct message' : 'Friends') + ' · Freecord'
@@ -1308,6 +1454,7 @@ export class FreecordController {
       ...(this.native ? [['backup', 'Save encrypted identity file', 'KeyRound']] : []),
       ...(m.admin ? [['reports', 'Member reports', 'ShieldCheck']] : []),
       ...(m.admin || m.space.deputies?.includes(m.self) ? [['moderation', 'Moderation queue', 'EyeOff']] : []),
+      ['discover', 'Discover communities', 'Globe2'],
       ['directory', 'Find community by key', 'Compass'],
       ['claim', 'Check application', 'KeyRound'],
       ['game', 'Play rock, paper, scissors', 'Gamepad2'],
@@ -1707,6 +1854,16 @@ export class FreecordController {
       return
     if (this.modal && !['reveal', 'copy-key'].includes(op)) this.closeModal()
     if (op === 'close') return
+    if (op === 'discover') return this.openDiscover()
+    if (op === 'discover-category') return this.setDiscoverCategory(id)
+    if (op === 'discover-refresh') return this.refreshDiscover(true)
+    if (op === 'discover-clear') {
+      this.discoverQuery = ''
+      this.discoverCategory = 'home'
+      this.emit()
+      return
+    }
+    if (op === 'discover-join') return this.joinPublic(id)
     if (op === 'unlock' && this.native) {
       if (this.native.vaultToken && !this.native.vaultSalt)
         return this.native.openAutoVault(this.native.vaultToken).then(() => this.boot())
@@ -1871,8 +2028,9 @@ export class FreecordController {
     if (op === 'room') {
       this.showSide = false
       this.home = false
+      this.discover = false
       this.gPeer = ''
-      this.goRoute({ home: false, peer: '' })
+      this.goRoute({ home: false, peer: '', discover: false })
       if (id === this.room && this.m) return this.selectDest('general')
       return this.boot(id)
     }
@@ -2055,18 +2213,37 @@ export class FreecordController {
           openRequests: m.space.openRequests,
           description: m.space.description || '',
           size: m.config.max_message_size,
+          openJoin: !!m.space.openJoin,
+          category: m.space.discoverCategory || 'other',
+          tags: (m.space.discoverTags || []).join(', '),
+          language: m.space.discoverLanguage || '',
         }),
         async (v: any) => {
           if (+v.size < 1000 || +v.size > 64000) throw Error('Use 1,000 to 64,000 bytes')
+          const tags = String(v.tags || '')
+            .split(',')
+            .map((t: string) => t.trim().toLowerCase().replace(/\s+/g, '-'))
+            .filter((t: string) => /^[a-z0-9-]+$/.test(t))
+            .filter((t: string, i: number, a: string[]) => a.indexOf(t) === i)
+            .slice(0, 10)
+          const language = String(v.language || '').trim().toLowerCase()
+          if (language && !/^[a-z]{2,8}$/.test(language))
+            throw Error('Language code must be 2–8 lowercase letters (e.g. en, vi).')
+          const category = DISCOVER_CATEGORIES.includes(v.category) ? v.category : 'other'
           await this.manifest('Changed community settings', (s: any) => {
             s.listed = !!v.listed
             s.openRequests = !!v.requests
-            s.description = v.description
+            s.description = String(v.description || '')
             s.size = +v.size
             s.rules = v.rules
             s.name = v.name
+            s.openJoin = !!v.openJoin
+            s.discoverCategory = category
+            s.discoverTags = tags
+            s.discoverLanguage = language
           })
           this.rooms = await this.api('rooms')
+          if (this.discover) await this.refreshDiscover(true)
           this.update()
         },
       )
@@ -2501,6 +2678,7 @@ export class FreecordController {
     this.onVisibility = () => {
       if (document.hidden) return
       if (this.home) this.refreshGlobal(true).catch(() => {})
+      if (this.discover) this.refreshDiscover(true).catch(() => {})
       if (this.m) this.refresh(true).catch((err: any) => this.error(err))
     }
     this.onHashChange = () => {
@@ -2551,7 +2729,8 @@ export class FreecordController {
       }
     }
     this.pendingInvite = this.readInviteUrl()
-    await this.boot(undefined, false, this.route.home)
+    const startOnDiscover = this.route.discover
+    await this.boot(undefined, false, this.route.home || this.route.discover)
     // Ensure this user's global mailbox/identity exists even if Home is never opened (others may DM them).
     // Native clients without an identity yet must not create one before the vault exists.
     if (!this.native || this.native.vaultCtx) this.api('g-init', {}).catch(() => {})
@@ -2575,12 +2754,15 @@ export class FreecordController {
     )
       this.handle('unlock').catch((err: any) => this.error(err))
 
+    if (startOnDiscover && !this.screen) this.openDiscover(false)
+
     let pendingPush: ReturnType<typeof setTimeout> | undefined
     const wake = () => {
       clearTimeout(pendingPush)
       pendingPush = setTimeout(async () => {
         if (this.refreshing) await this.refreshing.catch(() => {})
         if (this.home) await this.refreshGlobal().catch(() => {})
+        if (this.discover) await this.refreshDiscover().catch(() => {})
         if (this.m) this.refresh().catch((err: any) => this.error(err))
       }, 125)
     }
@@ -2599,6 +2781,10 @@ export class FreecordController {
       if (!this.home || document.hidden || this.gRefreshing) return
       this.refreshGlobal().catch(() => {})
     }, 1800)
+    setInterval(() => {
+      if (!this.discover || document.hidden || this.discoverRefreshing) return
+      this.refreshDiscover().catch(() => {})
+    }, 5000)
     setInterval(() => {
       if (this.m) this.refresh().catch(() => {})
     }, 60000)

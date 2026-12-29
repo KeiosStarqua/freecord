@@ -149,6 +149,11 @@ export const colors = {
   brand: {
     logoGradient: ['#c7b5ff', '#8c6fff'],
   },
+  discover: {
+    heroFrom: '#2f49cf',
+    heroVia: '#3a349f',
+    heroTo: '#1b1a3b',
+  },
   app: {
     manifestBackground: '#17171f',
     manifestTheme: '#17171f',
@@ -170,6 +175,7 @@ export const typography = {
     xl: '16px',
     '2xl': '18px',
     '3xl': '20px',
+    display: '32px',
     emoji: '23px',
   },
   fontWeights: {
@@ -184,6 +190,7 @@ export const typography = {
     base: 1.5,
     content: 1.55,
     code: 1.55,
+    display: 1.05,
   },
   letterSpacing: {
     tight: '-0.35px',

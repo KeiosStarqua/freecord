@@ -21,9 +21,9 @@ export function RailRegion({ controller }: { controller: FreecordController }) {
     name: r.name,
     icon: ROOM_ICONS[r.name] || FALLBACK_ICONS[i % 5],
     hue: HUES[i % 5],
-    chosen: !controller.home && controller.room === r.owner_key,
+    chosen: !controller.home && !controller.discover && controller.room === r.owner_key,
   }))
-  return <RailView rooms={rooms} />
+  return <RailView rooms={rooms} discover={!!controller.discover} />
 }
 
 function channelItem(c: FreecordController, ch: any): ChannelItemProps {

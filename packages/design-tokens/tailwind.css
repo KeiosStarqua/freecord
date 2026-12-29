@@ -10,6 +10,7 @@
   --text-xl: 16px;
   --text-2xl: 18px;
   --text-3xl: 20px;
+  --text-display: 32px;
   --text-emoji: 23px;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
@@ -20,6 +21,7 @@
   --leading-base: 1.5;
   --leading-content: 1.55;
   --leading-code: 1.55;
+  --leading-display: 1.05;
   --tracking-tight: -0.35px;
   --tracking-brand: -0.75px;
   --tracking-caps: 1px;
@@ -94,6 +96,9 @@
   --color-logo-to: #8c6fff;
   --color-server-from: #b79bff;
   --color-server-to: #7b60fa;
+  --color-discover-from: #2f49cf;
+  --color-discover-via: #3a349f;
+  --color-discover-to: #1b1a3b;
 }
 @custom-variant theme-light (&:where(body[data-theme='light'], body[data-theme='light'] *));
 @custom-variant theme-ink (&:where(body[data-theme='ink'], body[data-theme='ink'] *));

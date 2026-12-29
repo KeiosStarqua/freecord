@@ -103,6 +103,17 @@ export function HomeSide() {
             </b>
           ) : null}
         </button>
+        <button
+          type="button"
+          {...bind('discover')}
+          className="flex w-full items-center gap-10 rounded-3xl px-10 py-7 text-left text-lg font-medium text-sub transition-colors hover:bg-surface hover:text-text"
+        >
+          <Icon name="Compass" size={18} />
+          <span className="min-w-0 flex-1">
+            <span className="block">Discover</span>
+            <small className="block truncate text-sm">Public communities</small>
+          </span>
+        </button>
         <div className="mt-8 flex items-center justify-between pl-10 pr-2">
           <span className="text-xs font-bold uppercase tracking-caps text-sub">Direct Messages</span>
           <button
@@ -146,16 +157,24 @@ export function HomeSide() {
           <div className="mt-8 flex flex-col gap-8 rounded-3xl border border-border p-12">
             <div>
               <p className="text-md font-semibold text-text">No communities yet</p>
-              <p className="mt-2 text-sm text-sub">Find a public community, join with a code, or create your own.</p>
+              <p className="mt-2 text-sm text-sub">Browse public communities, join with a code, or create your own.</p>
             </div>
             <div className="mt-2 flex flex-col gap-6">
               <button
                 type="button"
-                {...bind('directory')}
+                {...bind('discover')}
                 className="flex w-full items-center justify-center gap-6 rounded-xl bg-purple px-12 py-8 text-md font-medium text-white hover:bg-accent hover:text-bg"
               >
                 <Icon name="Compass" size={15} />
-                Find community
+                Discover communities
+              </button>
+              <button
+                type="button"
+                {...bind('directory')}
+                className="flex w-full items-center justify-center gap-6 rounded-xl border border-border px-12 py-8 text-md font-medium text-sub hover:bg-field hover:text-text"
+              >
+                <Icon name="Search" size={15} />
+                Find by key
               </button>
               <button
                 type="button"

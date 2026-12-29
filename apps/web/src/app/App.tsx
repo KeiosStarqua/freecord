@@ -8,9 +8,10 @@ import { RailRegion, SideRegion, TopRegion, PeopleRegion } from './regions/shell
 import { ChatRegion, ContextRegion, DraftInput, ResultsRegion } from './regions/chat.tsx'
 import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
+import { DiscoverSide, DiscoverTop, DiscoverMain } from '../features/discover/index.ts'
 import { ActionProvider, useAct } from '@freecord/ui/freecord/primitives'
 import { compatBanner } from '../compat.ts'
-import { FreecordController } from './controller.ts'
+import { FreecordController, type AppRoute } from './controller.ts'
 
 declare const __FREECORD_VERSION__: string
 
@@ -55,14 +56,15 @@ function ActButton({
   )
 }
 
-function parseRoute(pathname: string): { home: boolean; peer: string } {
+function parseRoute(pathname: string): AppRoute {
+  if (pathname === '/discover' || pathname === '/discover/') return { home: false, peer: '', discover: true }
   const match = pathname.match(/^\/dm(?:\/([^/]+))?\/?$/)
-  if (!match) return { home: false, peer: '' }
+  if (!match) return { home: false, peer: '', discover: false }
   let peer = match[1] || ''
   try {
     peer = decodeURIComponent(peer)
   } catch {}
-  return { home: true, peer }
+  return { home: true, peer, discover: false }
 }
 
 export function FreecordApp() {
@@ -71,7 +73,8 @@ export function FreecordApp() {
   const route = parseRoute(pathname)
   const [controller] = useState(() => new FreecordController())
   controller.navigateTo = (target) => {
-    if (!target.home) navigate({ to: '/' })
+    if (target.discover) navigate({ to: '/discover' })
+    else if (!target.home) navigate({ to: '/' })
     else if (target.peer) navigate({ to: '/dm/$peer', params: { peer: target.peer } })
     else navigate({ to: '/dm' })
   }
@@ -85,7 +88,7 @@ export function FreecordApp() {
 
   useEffect(() => {
     controller.applyRoute(route)
-  }, [controller, route.home, route.peer])
+  }, [controller, route.home, route.peer, route.discover])
 
   useEffect(() => {
     controller.init().catch((e) => controller.error(e))
@@ -121,7 +124,7 @@ export function FreecordApp() {
     c.splash ? 'splash' : '',
     c.showSide ? 'show-side' : '',
     c.showPeople ? 'show-people' : '',
-    c.home || c.hidePeople ? 'hide-people' : '',
+    c.home || c.discover || c.hidePeople ? 'hide-people' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -149,11 +152,11 @@ export function FreecordApp() {
           <RailRegion controller={c} />
         </nav>
         <aside id="side">
-          {c.home ? <HomeSide /> : <SideRegion controller={c} />}
+          {c.discover ? <DiscoverSide /> : c.home ? <HomeSide /> : <SideRegion controller={c} />}
         </aside>
         <main>
           <header id="top">
-            {c.home ? <HomeTop /> : <TopRegion controller={c} />}
+            {c.discover ? <DiscoverTop /> : c.home ? <HomeTop /> : <TopRegion controller={c} />}
           </header>
           <div id="call">
             <VoiceRegion controller={c} />
@@ -163,7 +166,7 @@ export function FreecordApp() {
               id="chat"
               aria-label="Conversation"
               ref={chatRef}
-              className={c.home ? 'overflow-hidden p-0' : ''}
+              className={c.home || c.discover ? 'overflow-hidden p-0' : ''}
               onScroll={() => {
                 const el = chatRef.current
                 if (el)
@@ -174,7 +177,7 @@ export function FreecordApp() {
                   }
               }}
             >
-              {c.home ? <HomeMain /> : <ChatRegion controller={c} />}
+              {c.discover ? <DiscoverMain /> : c.home ? <HomeMain /> : <ChatRegion controller={c} />}
             </section>
             {c.drawer ? (
               <aside id="panel">
@@ -198,7 +201,7 @@ export function FreecordApp() {
               </aside>
             ) : null}
           </div>
-          {c.home ? null : (
+          {c.home || c.discover ? null : (
           <div id="composer">
             <div id="context">
               <ContextRegion controller={c} />
@@ -238,7 +241,7 @@ export function FreecordApp() {
           )}
         </main>
         <aside id="people">
-          {c.home ? null : <PeopleRegion controller={c} />}
+          {c.home || c.discover ? null : <PeopleRegion controller={c} />}
         </aside>
         </div>
       </div>

@@ -7,7 +7,7 @@ UI Home toàn cục giống Discord ở route `/dm` (Friends) và `/dm/$peer` (h
 ## Ownership
 
 - `model.ts`: chuẩn hóa `g-snapshot` không tin cậy (validate khóa, bỏ dòng hỏng, không ném lỗi), `bytesLength`, `MAX_DM_BYTES`, helper hiển thị/tên/số chưa đọc.
-- `HomeSide.tsx`: rail phụ Home (`#dm-search`, Friends + badge pending, `#dm-list-items`, User ID/profile footer). Khi chưa có cộng đồng, thẻ "No communities yet" có primary **Find community** (`data-act="directory"`), rồi Join with code (`join`) và Create community (`new`) — danh tính mới tạo có thể khám phá/tham gia cộng đồng mà không phải tạo cộng đồng trước.
+- `HomeSide.tsx`: rail phụ Home (`#dm-search`, Friends + badge pending, `#dm-list-items`, mục Discover `data-act="discover"` mở trang Discover, User ID/profile footer). Khi chưa có cộng đồng, thẻ "No communities yet" có primary **Discover communities** (`data-act="discover"`), rồi Find by key (`data-act="directory"`), Join with code (`join`) và Create community (`new`) — danh tính mới tạo có thể khám phá/tham gia cộng đồng mà không phải tạo cộng đồng trước.
 - `HomeTop.tsx`: tiêu đề Friends + tab `friend-tab` hoặc tiêu đề hội thoại với nút quay lại (`g-friends`).
 - `FriendsHome.tsx`: các trạng thái rỗng/lỗi và tab Online/All/Pending/Add Friend (`#g-your-id`, `#g-friend-id`, `g-lookup`).
 - `Conversation.tsx`: `#g-conversation`, composer `#g-draft`, gửi text-only tối đa 2.000 byte, trạng thái blocked/disabled/too-long.
@@ -20,7 +20,7 @@ UI Home toàn cục giống Discord ở route `/dm` (Friends) và `/dm/$peer` (h
 - `g-lookup` trả profile lồng trong `profile`; controller chuẩn hóa `display_name`/`bio` lên `result` và coi `profile` thiếu/rỗng là không tìm thấy. Add friend từ popup thành viên gửi `g-contact` rồi làm mới `g-snapshot` (popup hiện "Cancel friend request" khi mở lại).
 - Mọi dữ liệu là không tin cậy: render qua React (không `dangerouslySetInnerHTML`), cắt chuỗi hiển thị, khóa phải khớp `^[A-Za-z0-9_-]{16,128}$`.
 - DM toàn cục chỉ văn bản, tối đa 2.000 byte, không đính kèm; hiện dòng nhắc trong composer.
-- Giữ hook e2e: `data-act` `home`, `g-friends`, `g-add`, `g-open`, `g-accept`, `g-decline`, `g-cancel`, `g-add-friend`, `g-lookup`, `g-copy-id`, `g-profile`, `g-send`, `friend-tab`, cùng `directory`/`join`/`new` trong thẻ chưa có cộng đồng; id `#dm-search`, `#dm-list-items`, `#g-draft`, `#g-conversation`, `#g-your-id`, `#g-friend-id`.
+- Giữ hook e2e: `data-act` `home`, `g-friends`, `g-add`, `g-open`, `g-accept`, `g-decline`, `g-cancel`, `g-add-friend`, `g-lookup`, `g-copy-id`, `g-profile`, `g-send`, `friend-tab`, cùng `discover`/`directory`/`join`/`new` trong sidebar và thẻ chưa có cộng đồng; id `#dm-search`, `#dm-list-items`, `#g-draft`, `#g-conversation`, `#g-your-id`, `#g-friend-id`.
 - Tailwind utility từ design tokens; không thêm dependency/icon mới (dùng lại icon nhúng hiện có).
 
 ## Work Guidance

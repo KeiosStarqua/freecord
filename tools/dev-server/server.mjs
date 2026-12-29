@@ -59,6 +59,7 @@ async function ensureBuild() {
       join(webDir, 'vite.config.ts'),
       join(root, 'packages', 'transport', 'src'),
       join(root, 'packages', 'contract-artifacts', 'dist', 'freecord.wasm'),
+      join(root, 'packages', 'contract-artifacts', 'dist', 'freecord-discover.wasm'),
     ];
     let outputTime = 0;
     for (const path of artifacts) {

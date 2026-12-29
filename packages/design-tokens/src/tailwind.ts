@@ -61,6 +61,9 @@ export function renderTailwindCss(): string {
     line('color-logo-to', colors.brand.logoGradient[1]),
     line('color-server-from', colors.server.chosenGradient[0]),
     line('color-server-to', colors.server.chosenGradient[1]),
+    line('color-discover-from', colors.discover.heroFrom),
+    line('color-discover-via', colors.discover.heroVia),
+    line('color-discover-to', colors.discover.heroTo),
   ];
 
   const theme: string[] = [

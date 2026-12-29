@@ -5,7 +5,7 @@
 | Nhóm | Trạng thái | Freecord 0.1 |
 | --- | --- | --- |
 | Danh tính | Một phần | Danh tính toàn cục tạo trước khi có cộng đồng (website container: vault contract + recovery phrase BIP-39 24 từ + backup v4; loopback: seed toàn cục), hồ sơ toàn cục (tên hiển thị, bio), nickname theo phòng, 8 avatar dựng sẵn, trạng thái thủ công. Không có MFA, QR, quản lý phiên hoặc khôi phục qua email |
-| Cộng đồng | Có | Tạo phòng mã hóa hoặc công khai, chuyển phòng, cấu hình tên, luật và giới hạn lịch sử, rời phòng cho thành viên |
+| Cộng đồng | Có | Tạo phòng mã hóa hoặc công khai, chuyển phòng, cấu hình tên, luật và giới hạn lịch sử, bật **Public community** (`openJoin`: hiện trên Discover, ai cũng tham gia ngay; tắt sẽ xoay epoch), rời phòng cho thành viên |
 | Mời thành viên | Một phần | Mã mời River và liên kết Freenet `http://freenet.localhost/v1/contract/web/<contract-key>/#join=...` và `https://freenet.org/open#<contract-key>/?join=...` điền sẵn mã (vẫn đọc `?invitation=`/`#invite=` cũ), mỗi lần tham gia tạo danh tính riêng, lời mời qua DM. Chưa có URL tùy chỉnh, giới hạn lượt dùng theo chính sách hoặc thống kê người mời |
 | Kênh | Một phần | Danh mục, thu gọn, tạo, sửa, xóa khỏi bố cục, text, forum, announcement, voice và stage. Chưa có quyền đọc từng kênh, sắp xếp kéo thả hay follow announcement liên server |
 | Nhắn tin | Có | Đăng tin, trả lời, sửa, xóa tin của mình, phản ứng, bỏ phản ứng, ghim bởi chủ phòng, lưu cục bộ, sao chép, liên kết trên máy |
@@ -28,13 +28,15 @@
 | Cài đặt | Một phần | 3 theme, mật độ tin, phím tắt, bố cục nhỏ, giao diện tiếng Anh, xuất JSON tin phòng. Thiếu bản địa hóa đa ngôn ngữ và kiểm định accessibility |
 | Khả năng lưu trữ | Một phần | Hợp đồng River và localStorage; website container mã hóa danh tính trong contract Freenet riêng, fragment chỉ giữ token vault dẫn xuất (fragment cũ tự động di chuyển). Danh tính mới có recovery phrase BIP-39 24 từ và backup v4 Argon2id/AES-GCM không chứa khóa; khôi phục bằng phrase hoặc file, migrate v3→v4. Hết cửa sổ lịch sử có thể làm mất cả bố cục khi chủ phòng vắng lâu. Chưa có đồng bộ nhiều thiết bị tự động, key rotation hay phục hồi toàn bộ lịch sử |
 | Hiện diện | Một phần | Thông báo cuộc gọi có hạn và trạng thái tự đặt. Thiếu typing indicator toàn mạng, hiện diện chính xác và Rich Presence |
-| Discovery và onboarding | Một phần | Onboarding danh tính-first: tạo danh tính trước, vào Home không cần cộng đồng, tìm cộng đồng đã liệt kê bằng owner key (`lookup`/`apply`/receipt) hoặc tham gia bằng mã mời. Chưa có thư mục công cộng toàn mạng, danh sách khám phá, đề xuất server, mẫu đăng ký, câu hỏi onboarding, Server Guide và Server Insights |
+| Discovery và onboarding | Một phần | Onboarding danh tính-first: tạo danh tính trước, vào Home không cần cộng đồng; trang **Discover** ở `/discover` (tab Home/Gaming/Music/Entertainment/Science & Tech/Education/Student Hubs/Art/Social/Sports/Other, tìm kiếm, thẻ cộng đồng, trạng thái loading/empty/error) đọc contract thư mục chung `freecord-discover` (chủ phòng ký, tối đa 512 mục); chủ phòng bật **Public community** trong Community settings để liệt kê kèm mô tả/danh mục/tag/ngôn ngữ, người khác bấm **Join community** để vào ngay; tắt Public ẩn mục và xoay epoch. Vẫn còn tìm cộng đồng đã liệt kê bằng owner key (`lookup`/`apply`/receipt) hoặc tham gia bằng mã mời. Thiếu: lọc spam/kiểm duyệt thư mục, đề xuất server, mẫu đăng ký, câu hỏi onboarding, Server Guide và Server Insights |
 | Game và ứng dụng chung | Chưa có | Activities, overlay trò chơi, xem chung, nghe chung, tích hợp console, Spotify, Twitch, YouTube và liên kết tài khoản |
 | Client native | Chưa có | Ứng dụng Windows/macOS/Linux đóng gói, iOS, Android, tự cập nhật ứng dụng, phím tắt toàn hệ thống và đồng bộ push |
 | Sản phẩm thương mại | Chưa có | Nitro, Basic, Boost, Shop, quà tặng, trang trí hồ sơ thương mại, Orbs, Quests, quảng cáo, subscription, payout, hóa đơn, thuế và hoàn tiền |
 | Vận hành công cộng | Chưa có | Dịch vụ danh tính, xử lý khiếu nại lạm dụng, SLA, kiểm toán bảo mật, phân phối đa vùng, thử tải, tương thích API Discord và quy trình khôi phục sự cố |
 
 ## Kind contract mới (v0.3, mức contract)
+
+Thư mục Discover dùng một contract riêng đã đóng băng là `contracts/discover` (`freecord-discover.wasm`, hash ghi ở `discover.hash` trong `packages/contract-artifacts/contracts.json`), không phải kind mới của `freecord.wasm`. Contract này gộp mục theo owner (mới nhất theo `updated`, chữ ký owner bắt buộc), giữ tối đa 512 mục và giữ tombstone `open:false` để mục cũ không hồi sinh. Chưa có chống spam/duyệt nội dung; đây là giới hạn đã biết trước khi mở thư mục cho mạng công cộng.
 
 Contract WASM đã có thêm 32 kind kiểm tra dữ liệu và quyền ghi, nhưng **chưa có client/UI/SDK nối vào**; chỉ có unit test hook trong `contracts/freecord/src/kinds/`. Chưa kiểm e2e qua peer. Hook chỉ thấy một entry nên các ràng buộc xuyên nhiều dòng (ai là guardian/thành viên thật, role không trùng vị trí, `uses` chỉ tăng, người dùng có sở hữu vật phẩm khi `equip`, quyền sửa sự kiện của tác giả khác, tham chiếu case/role tồn tại) vẫn phải do lớp model phía client kiểm.
 

@@ -11,7 +11,7 @@
     "./release": "./src/release.mjs"
   },
   "scripts": {
-    "test": "node --test ../../tests/native-create.test.ts ../../tests/contracts-registry.test.ts"
+    "test": "node --test ../../tests/native-create.test.ts ../../tests/contracts-registry.test.ts ../../tests/discover.test.ts"
   },
   "dependencies": {
     "@freenetorg/freenet-stdlib": "0.4.0",

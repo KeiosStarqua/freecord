@@ -5,6 +5,7 @@ import {VaultDelegate} from './delegate.mjs'
 import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,row} from '@freecord/crypto'
 import {defaults,pack,unpack,validId,canPost,memberUid} from '@freecord/web/model'
 import {FreenetMediaTransport,openFreenetWs,WASM_CODE_HASH,b64uEncode,b64uDecode,validateRefShape} from '@freecord/media'
+import {DISCOVER_SCOPE,DISCOVER_CATEGORIES,makeDiscoverEntry,validDiscoverEntry,openDiscoverEntries} from './discover.mjs'
 export const check=(ok,why='Invalid request')=>{if(!ok)throw Error(why)}
 const str=(s,max=96)=>{check(typeof s==='string'&&s.trim()&&s.length<=max,'Invalid or missing text');return s.trim()}
 const isKey=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s)
@@ -46,8 +47,8 @@ function cleanSpace(x){
  return x
 }
 export class Native {
- constructor({wasm,url,store,legacy=[],registry=null,releaseWasm=null,delegateWasm=null,mediaWasm=null,opts=null}){
-   this.url=url;this.releaseWasm=releaseWasm;this.delegateWasm=delegateWasm;this.mediaWasm=mediaWasm;this.mediaTransport=null
+ constructor({wasm,url,store,legacy=[],registry=null,releaseWasm=null,delegateWasm=null,mediaWasm=null,discoverWasm=null,opts=null}){
+   this.url=url;this.releaseWasm=releaseWasm;this.delegateWasm=delegateWasm;this.mediaWasm=mediaWasm;this.discoverWasm=discoverWasm;this.mediaTransport=null;this.discoverNet=null
    this.registry=registry?Registry(registry):null
    const hashes=this.registry?this.registry.legacy.map(x=>x.hash):legacy
    const loaded=store?.load?.()
@@ -90,7 +91,7 @@ export class Native {
    return this.compat()
  }
  changed(fn){this.listeners.add(fn);return ()=>this.listeners.delete(fn)}
- close(){this.net.close()}
+ close(){this.net.close();this.discoverNet?.close()}
  call(op,p={}){
    const task=this.tail.then(()=>this.dispatch(op,p));this.tail=task.catch(()=>{});return task
  }
@@ -307,8 +308,13 @@ export class Native {
    const prior=await this.layout(room,u)
    check(space.v>prior.v,'Outdated layout. Refresh first.')
    cleanSpace(space)
+   // Only communities that are (or were) Public ever touch the shared directory;
+   // a never-public private community must not pay a directory read per save.
+   const shouldSync=!!(prior.openJoin||space.openJoin||prior.discoverPublished||space.discoverPublished)
+   if(space.openJoin)space.discoverPublished=true
    const roster=await this.read(scope(room,'members'),true)
    const keys=roster.rows.filter(x=>!space.blockedKeys?.includes(x.who)&&!space.blockedKeys?.includes(x.auth[0])).map(r=>r.who)
+   if(prior.openJoin&&!space.openJoin)rotate=true
    if(rotate){u.epoch++;u.keys[u.epoch]=secret();this.persist()}
    const old=new Map(allScopes(room,prior).map(s=>[s.join('/'),s]))
    const active=allScopes(room,space),seen=new Set(active.map(s=>s.join('/')))
@@ -332,6 +338,7 @@ export class Native {
    await this.update(s,{p:gp,rows:[r]})
    await this.putEntry(u,scope(room,'audit'),'audit',{log:space.log||'Updated community',v:space.v})
    if(space.listed!==prior.listed||space.listed&&(space.name!==prior.name||space.description!==prior.description||space.openRequests!==prior.openRequests))await this.putEntry(u,scope(room,'listing'),'listing',{listed:!!space.listed,open:!!space.openRequests,name:space.listed?space.name:'',description:space.listed?space.description||'':''},'listing')
+   if(shouldSync)await this.syncDiscover(room,u,space)
    return {version:space.v}
  }
  invite(room,u){
@@ -678,7 +685,67 @@ export class Native {
    const out=await this.mediaClient().get(ref)
    return {state:b64uEncode(out.state),params:b64uEncode(out.params)}
  }
+ // Shared Discover directory: a separate frozen contract (`freecord-discover.wasm`)
+ // holding owner-signed public community listings. Uses its own Transport so the
+ // main community net's migration/reconcile never touches it.
+ discoverTransport(){
+   if(!this.discoverWasm)throw Error('Discover contract artifact is missing')
+   return this.discoverNet||(this.discoverNet=new Transport(this.url,this.discoverWasm,()=>{},[],{}))
+ }
+ async discoverReadDoc(fresh=true){
+   if(!this.discoverWasm)throw Error('Discover contract artifact is missing')
+   try{return dec(await this.discoverTransport().fetch(DISCOVER_SCOPE))}
+   catch(e){if(!NOT_FOUND.test(e?.message||''))throw e;return {entries:[]}}
+ }
+ async discoverWriteEntries(wrap){
+   const net=this.discoverTransport()
+   let exists=true
+   try{await net.fetch(DISCOVER_SCOPE)}catch(e){if(!NOT_FOUND.test(e?.message||''))throw e;exists=false}
+   if(exists){await net.update(DISCOVER_SCOPE,wrap);return}
+   try{await net.put(DISCOVER_SCOPE,enc(wrap))}
+   catch(e){if(!/exists|missing/i.test(e?.message||''))throw e;await net.update(DISCOVER_SCOPE,wrap)}
+ }
+ // Publish (or close) this community's directory entry after a layout save. Runs
+ // last so a failure here never undoes the saved settings; the caller surfaces a
+ // clear "settings saved, Discover failed" error and a retry is safe.
+ async syncDiscover(room,u,space){
+   const open=!!space.openJoin
+   const roster=await this.read(scope(room,'members'),true)
+   const members=Math.max(1,roster.rows.filter(x=>!space.blockedKeys?.includes(x.who)&&!space.blockedKeys?.includes(x.auth?.[0])).length)
+   const doc=await this.discoverReadDoc(true)
+   const existing=doc?.entries?.find(e=>e.owner===room)
+   if(!open&&(!existing||existing.open===false))return
+   const updated=Math.max(now(),(existing?.updated??0)+1)
+   const entry=makeDiscoverEntry(u.seed,{owner:room,updated,name:space.name,description:space.description||'',category:DISCOVER_CATEGORIES.includes(space.discoverCategory)?space.discoverCategory:'other',tags:Array.isArray(space.discoverTags)?space.discoverTags:[],language:space.discoverLanguage||'',members,open,invite:open?this.invite(room,u).code:''})
+   try{await this.discoverWriteEntries({entries:[entry]})}
+   catch(e){throw Error('Community settings were saved, but Discover could not be updated: '+(e?.message||e))}
+ }
+ async discoverList(){
+   if(!this.discoverWasm)return {entries:[]}
+   return {entries:openDiscoverEntries(await this.discoverReadDoc(true))}
+ }
+ async joinPublic(p){
+   check(this.discoverWasm,'Discover contract artifact is missing')
+   check(isKey(p.owner),'Invalid community')
+   check(!Object.hasOwn(this.users,p.owner),'You already joined this community')
+   const doc=await this.discoverReadDoc(true)
+   const entry=(doc?.entries||[]).find(e=>e.owner===p.owner&&validDiscoverEntry(e)&&e.open===true)
+   check(entry,'This community is not public or is no longer listed.')
+   const nick=(p.nick&&String(p.nick).trim())?validNick(p.nick):await this.joinNick()
+   await this.accept({code:entry.invite,nick})
+   return {room:p.owner,name:entry.name}
+ }
+ async joinNick(){
+   try{
+     const owner=pub(this.globalKey()),d=await this.readAbsent(scope(owner,'identity'))
+     const r=d?.rows.filter(x=>x.who===owner&&x.id==='identity').sort((a,b)=>b.rev-a.rev||b.sig.localeCompare(a.sig))[0]
+     if(r){const o=JSON.parse(r.data);if(typeof o.display_name==='string'&&o.display_name.trim())return validNick(o.display_name)}
+   }catch{}
+   return 'Member'
+ }
  async dispatch(op,p){
+   if(op==='discover-list')return this.discoverList()
+   if(op==='join-public')return this.joinPublic(p)
    if(op==='rooms')return this.rooms()
    if(op==='g-init')return this.gInit(p)
    if(op==='g-snapshot')return this.gSnapshot()

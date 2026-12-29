@@ -129,6 +129,7 @@ export function addCommunityForm() {
   return (
     <IconList
       items={[
+        ['discover', 'Discover communities', 'Globe2'],
         ['new', 'Create a community', 'Plus'],
         ['join', 'Join with invite code', 'UserPlus'],
         ['directory', 'Find a community', 'Compass'],

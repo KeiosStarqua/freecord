@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as ApiRouteImport } from './routes/api'
 import { Route as ChangesRouteImport } from './routes/changes'
+import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as DmRouteImport } from './routes/dm'
 import { Route as SessionRouteImport } from './routes/session'
 import { Route as DmPeerRouteImport } from './routes/dm.$peer'
@@ -37,6 +38,11 @@ const ChangesRoute = ChangesRouteImport.update({
   path: '/changes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DiscoverRoute = DiscoverRouteImport.update({
+  id: '/discover',
+  path: '/discover',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DmRoute = DmRouteImport.update({
   id: '/dm',
   path: '/dm',
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/api': typeof ApiRoute
   '/changes': typeof ChangesRoute
+  '/discover': typeof DiscoverRoute
   '/dm': typeof DmRouteWithChildren
   '/session': typeof SessionRoute
   '/dm/$peer': typeof DmPeerRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/api': typeof ApiRoute
   '/changes': typeof ChangesRoute
+  '/discover': typeof DiscoverRoute
   '/dm': typeof DmRouteWithChildren
   '/session': typeof SessionRoute
   '/dm/$peer': typeof DmPeerRoute
@@ -77,21 +85,39 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/api': typeof ApiRoute
   '/changes': typeof ChangesRoute
+  '/discover': typeof DiscoverRoute
   '/dm': typeof DmRouteWithChildren
   '/session': typeof SessionRoute
   '/dm/$peer': typeof DmPeerRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/$' | '/api' | '/changes' | '/dm' | '/session' | '/dm/$peer'
+  fullPaths:
+    | '/'
+    | '/$'
+    | '/api'
+    | '/changes'
+    | '/discover'
+    | '/dm'
+    | '/session'
+    | '/dm/$peer'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$' | '/api' | '/changes' | '/dm' | '/session' | '/dm/$peer'
+  to:
+    | '/'
+    | '/$'
+    | '/api'
+    | '/changes'
+    | '/discover'
+    | '/dm'
+    | '/session'
+    | '/dm/$peer'
   id:
     | '__root__'
     | '/'
     | '/$'
     | '/api'
     | '/changes'
+    | '/discover'
     | '/dm'
     | '/session'
     | '/dm/$peer'
@@ -102,6 +128,7 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   ApiRoute: typeof ApiRoute
   ChangesRoute: typeof ChangesRoute
+  DiscoverRoute: typeof DiscoverRoute
   DmRoute: typeof DmRouteWithChildren
   SessionRoute: typeof SessionRoute
 }
@@ -134,6 +161,13 @@ declare module '@tanstack/react-router' {
       path: '/changes'
       fullPath: '/changes'
       preLoaderRoute: typeof ChangesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/discover': {
+      id: '/discover'
+      path: '/discover'
+      fullPath: '/discover'
+      preLoaderRoute: typeof DiscoverRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dm': {
@@ -175,6 +209,7 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   ApiRoute: ApiRoute,
   ChangesRoute: ChangesRoute,
+  DiscoverRoute: DiscoverRoute,
   DmRoute: DmRouteWithChildren,
   SessionRoute: SessionRoute,
 }

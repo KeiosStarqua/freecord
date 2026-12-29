@@ -6,7 +6,7 @@
 
 ## Ownership
 
-- `src/client.mjs`: `tool(name)` tìm binary trong env biến in hoa hoặc `.bin` (ở root repo) rồi PATH; class `Client extends Native`, lưu hồ sơ `identity-v2.json` mode 0600 trong thư mục 0700; đọc wasm room/media từ `packages/contract-artifacts/dist/` (`freecord.wasm`, `freecord-media-object.wasm`) và truyền nguyên `contracts.json` qua `registry` (để có `client.compat()`). Export `.` → client.
+- `src/client.mjs`: `tool(name)` tìm binary trong env biến in hoa hoặc `.bin` (ở root repo) rồi PATH; class `Client extends Native`, lưu hồ sơ `identity-v2.json` mode 0600 trong thư mục 0700; đọc wasm room/media/discover từ `packages/contract-artifacts/dist/` (`freecord.wasm`, `freecord-media-object.wasm`, `freecord-discover.wasm`) và truyền nguyên `contracts.json` qua `registry` (để có `client.compat()`). Export `.` → client.
 - `src/integrations.mjs`: class `Bot` (poll tuần tự, bỏ qua lịch sử/edit/echo) và `webhook({bot, channel, token, port})`. Export `./integrations`.
 - `package.json`: dependency `@freecord/transport`, `@freecord/web`, `@freecord/contract-artifacts`.
 

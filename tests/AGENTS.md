@@ -12,13 +12,15 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 - `native-create.test.ts`: unit test `node:test` cho `Native.create` với transport giả (giới hạn song song, retry timeout, resume, đổi biểu mẫu).
 - `vault.test.ts`: unit test `node:test` cho BIP-39 24 từ, dẫn xuất khóa nhất quán giữa thiết bị, backup v4 Argon2id/AES-GCM không lộ khóa, sai phrase/ciphertext bị sửa phải fail, và migrate v3→v4 giữ nguyên public key.
 - `format.test.ts`: unit test `node:test` cho `apps/web/src/format.ts` (`formatFileSize` B/KiB/MiB, giá trị thiếu/âm).
-- `contracts-registry.test.ts`: unit test `node:test` cho `packages/contract-artifacts/contracts.json` schema v2 — `current` khớp blake3 wasm, `protocol`/`minProtocol`/`schema` là số nguyên, `legacy` hợp lệ (có thể rỗng), `publisher`/`pointer` null hoặc hợp lệ và chữ ký pointer khớp khóa publisher.
+- `contracts-registry.test.ts`: unit test `node:test` cho `packages/contract-artifacts/contracts.json` schema v2 — `current` khớp blake3 wasm, `protocol`/`minProtocol`/`schema` là số nguyên, `legacy` hợp lệ (có thể rỗng), `publisher`/`pointer` null hoặc hợp lệ và chữ ký pointer khớp khóa publisher; `discover.hash` khớp blake3 `freecord-discover.wasm`.
+- `discover.test.ts`: unit test `node:test` cho wire helpers Discover (`packages/transport/src/discover.mjs`): ký/verify, từ chối sửa nội dung/chữ ký, giới hạn trường và lọc tombstone.
+- `discover.ts`: peer cục bộ cho Public community + thư mục Discover (`discover-list`, `join-public`, cập nhật metadata, tắt Public xoay epoch/mã mời cũ vô hiệu, publish lại, nhiều cộng đồng).
 - `release.ts`: release registry contract trên peer cục bộ (khóa publisher tạm): bản ghi ký bằng JS được WASM chấp nhận, `issued` mới nhất thắng và bản cũ không rollback, bản giả bị từ chối, client cũ với pointer bundle lỗi thời thấy `upgrade-available` qua contract. Unit `adopt`/`release.hash` nằm trong `transport-resolver.test.ts`.
 - `contract.ts`: ACL/chữ ký/mã hóa/apply/receipt qua peer cục bộ và `Client`.
 - `integration.ts`: HTTP server/token/origin, bot, webhook, peer local; CLI qua `apps/cli/src/index.mjs`; danh tính toàn cục giữa hai client ở hai cộng đồng khác nhau (kết bạn, nhắn tin toàn cục, chặn, link `member.uid` hợp lệ).
 - `network.ts`: hai peer `freenet local` cô lập nối nhau qua loopback, kiểm tạo phòng/mời/tin.
 - `browser.ts`: Playwright + Chromium + peer cục bộ + STUN loopback cho luồng UI, file, voice.
-- `e2e/`: E2E UI theo tính năng (00-smoke chặn `/api` có chủ đích để kiểm `data-loading` trên nút gửi và submit hộp thoại; 20-attachment kiểm hàng review tệp hiện tên + dung lượng, nút `Remove attachment`, rồi gửi kèm tin; 40-mentions gõ `@` gợi ý thành viên kèm vai trò, chọn bằng `Enter`, gửi và thấy mention được tô). `harness.ts` (`spec(name, fn)`: peer cô lập + lab seed Orbit Studio + STUN loopback + Chromium; `lab.open(i)` trang cho profile seed i, `lab.fresh()` profile trống, `lab.step()`, helper `click/channel/submit/send`, lỗi `pageerror` làm spec fail), `run.ts` (chạy tuần tự mọi `*.spec.ts`, mỗi file một process/cổng riêng, lọc theo đối số), và các `NN-<domain>.spec.ts`. Chạy `pnpm run test:e2e [filter]`. `browser.ts` cũ giữ nguyên.
+- `e2e/`: E2E UI theo tính năng (00-smoke chặn `/api` có chủ đích để kiểm `data-loading` trên nút gửi và submit hộp thoại; 10-dm Home/Friends/DM; 20-attachment kiểm hàng review tệp hiện tên + dung lượng, nút `Remove attachment`, rồi gửi kèm tin; 30-discover bật Public trong Community settings, fresh identity mở Discover, lọc/tìm, Join ngay, rồi tắt Public ẩn khỏi Discover; 40-mentions gõ `@` gợi ý thành viên kèm vai trò, chọn bằng `Enter`, gửi và thấy mention được tô). `harness.ts` (`spec(name, fn)`: peer cô lập + lab seed Orbit Studio + STUN loopback + Chromium; `lab.open(i)` trang cho profile seed i, `lab.fresh()` profile trống, `lab.step()`, helper `click/channel/submit/send`, lỗi `pageerror` làm spec fail), `run.ts` (chạy tuần tự mọi `*.spec.ts`, mỗi file một process/cổng riêng, lọc theo đối số), và các `NN-<domain>.spec.ts`. Chạy `pnpm run test:e2e [filter]`. `browser.ts` cũ giữ nguyên.
 - `container.ts`: kiểm `apps/web/dist-website/index.html` đã publish trên Freenet website bằng Chromium hai trang, gồm tạo danh tính trước khi có cộng đồng (mở Home với `#dm-search`, thẻ Find community/Join/Create rồi mới tạo cộng đồng), vault danh tính trong contract tự mở lại sau reload (`#vault=k.<token>`), backup tự động BIP-39 24 từ + file v4 không chứa phrase/pass, khôi phục từ file v4 + phrase, khôi phục chỉ bằng recovery phrase, di chuyển fragment danh tính cũ sang contract vault, và khôi phục vault ở trang mới.
 
 ## Local Contracts
@@ -37,7 +39,7 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 
 ## Verification
 
-- `pnpm test`, `pnpm run test:contracts`, `pnpm run test:integration`, `pnpm run test:network`, `pnpm run test:browser`, `pnpm run test:e2e`, `pnpm run test:container` (hoặc `pnpm run verify`).
+- `pnpm test`, `pnpm run test:contracts`, `pnpm run test:discover`, `pnpm run test:integration`, `pnpm run test:network`, `pnpm run test:browser`, `pnpm run test:e2e`, `pnpm run test:container` (hoặc `pnpm run verify`).
 
 ## Child DOX Index
 

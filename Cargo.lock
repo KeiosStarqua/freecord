@@ -326,6 +326,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "freecord-discover"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "ed25519-compact",
+ "freenet-stdlib",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "freecord-media-object"
 version = "0.1.0"
 dependencies = [

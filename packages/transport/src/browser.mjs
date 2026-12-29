@@ -6,6 +6,7 @@ import wasm from '../../contract-artifacts/dist/freecord.wasm'
 import releaseWasm from '../../contract-artifacts/dist/freecord-registry.wasm'
 import delegateWasm from '../../contract-artifacts/dist/freecord-vault-delegate.wasm'
 import mediaWasm from '../../contract-artifacts/dist/freecord-media-object.wasm'
+import discoverWasm from '../../contract-artifacts/dist/freecord-discover.wasm'
 import contracts from '../../contract-artifacts/contracts.json'
 import {Native} from './native.mjs'
 const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/v1/contract/command'
@@ -23,7 +24,7 @@ if(location.hash.startsWith('#vault=')&&!auto&&!salt){
     if(out&&typeof out==='object'&&!Array.isArray(out))data=out
   }catch{}
 }
-const client=new Native({wasm,releaseWasm,delegateWasm,mediaWasm,url,registry:contracts,store:{load:()=>data,save:v=>{data=v}}})
+const client=new Native({wasm,releaseWasm,delegateWasm,mediaWasm,discoverWasm,url,registry:contracts,store:{load:()=>data,save:v=>{data=v}}})
 if(auto)client.vaultToken=auto[1]
 else if(salt)client.vaultSalt=salt[1]
 client.onVaultToken=token=>{

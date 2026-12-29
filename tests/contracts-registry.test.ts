@@ -15,6 +15,12 @@ test('contracts.json current matches the shipped freecord.wasm', () => {
   assert.equal(registry.current, bytesToHex(blake3(read('dist/freecord.wasm'))));
 });
 
+test('discover directory hash matches the shipped freecord-discover.wasm', () => {
+  assert.ok(registry.discover && typeof registry.discover === 'object');
+  assert.match(registry.discover.hash, /^[0-9a-f]{64}$/);
+  assert.equal(registry.discover.hash, bytesToHex(blake3(read('dist/freecord-discover.wasm'))));
+});
+
 // Schema v2: the version axes are integers and minProtocol never exceeds protocol.
 test('protocol, minProtocol and schema are integers with minProtocol <= protocol', () => {
   assert.ok(Number.isInteger(registry.protocol));

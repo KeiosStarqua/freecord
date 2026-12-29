@@ -15,6 +15,7 @@ const wasmPath = join(root, 'packages/contract-artifacts/dist/freecord.wasm');
 const registryPath = join(root, 'packages/contract-artifacts/contracts.json');
 
 const errors = [];
+const fail = (msg) => errors.push(msg);
 // FreeMedia immutable object contract: artifact must match the allowlisted code hash in the client.
 try {
   const mediaWasm = readFileSync(join(root, 'packages/contract-artifacts/dist/freecord-media-object.wasm'));
@@ -28,7 +29,6 @@ try {
 } catch (e) {
   fail('media object artifact check failed: ' + e.message);
 }
-const fail = (msg) => errors.push(msg);
 const isInt = (n) => typeof n === 'number' && Number.isInteger(n);
 const isHex64 = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
 const isB64u = (s, len) => typeof s === 'string' && new RegExp(`^[A-Za-z0-9_-]{${len}}$`).test(s);
@@ -39,6 +39,20 @@ try {
 } catch (e) {
   console.error('check-freeze: contracts.json is not valid JSON: ' + e.message);
   process.exit(1);
+}
+
+// Discover directory contract: independent frozen artifact pinned in contracts.json.
+try {
+  const discoverWasm = readFileSync(join(root, 'packages/contract-artifacts/dist/freecord-discover.wasm'));
+  if (!registry.discover || typeof registry.discover !== 'object' || !/^[0-9a-f]{64}$/.test(registry.discover.hash || ''))
+    fail('contracts.json discover.hash must be a 64-char hex hash');
+  else {
+    const h = bytesToHex(blake3(discoverWasm));
+    if (h !== registry.discover.hash)
+      fail(`freecord-discover.wasm blake3 ${h} != contracts.json discover.hash ${registry.discover.hash}`);
+  }
+} catch (e) {
+  fail('discover directory artifact check failed: ' + e.message);
 }
 
 // (1) committed WASM must match the published "current" hash.

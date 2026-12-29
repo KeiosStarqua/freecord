@@ -110,7 +110,6 @@ export const invitePeopleForm = ({
                 id={l.url}
                 className="shrink-0"
                 aria-label={'Copy ' + l.label}
-                title={'Copy ' + l.label}
               />
             </div>
           </div>
@@ -140,6 +139,10 @@ export const communitySettingsForm = ({
   openRequests,
   description,
   size,
+  openJoin,
+  category,
+  tags,
+  language,
 }: {
   name: string
   rules: string
@@ -147,13 +150,40 @@ export const communitySettingsForm = ({
   openRequests: boolean
   description: string
   size: number
+  openJoin: boolean
+  category: string
+  tags: string
+  language: string
 }): ReactNode => (
   <>
     <TextField label="Name" name="name" value={name} />
     <AreaField label="Rules" name="rules" value={rules} max={1500} required={false} />
-    <CheckField label="Allow key lookup of this community" name="listed" checked={listed} />
-    <CheckField label="Allow public applications" name="requests" checked={openRequests} />
-    <TextField label="Public description" name="description" value={description} max={180} type="text" required={false} />
+    <TextField label="Public description" name="description" value={description} max={280} type="text" required={false} />
+    <CheckField label="Public community · listed on Discover, anyone can join" name="openJoin" checked={openJoin} />
+    <small>
+      Turning this off hides the community from Discover and rotates access so old join links stop working.
+    </small>
+    <SelectField
+      label="Discover category"
+      name="category"
+      value={category}
+      options={[
+        ['gaming', 'Gaming'],
+        ['music', 'Music'],
+        ['entertainment', 'Entertainment'],
+        ['tech', 'Science & Tech'],
+        ['education', 'Education'],
+        ['student', 'Student Hubs'],
+        ['art', 'Art'],
+        ['social', 'Social'],
+        ['sports', 'Sports'],
+        ['other', 'Other'],
+      ]}
+    />
+    <TextField label="Discover tags · comma separated" name="tags" value={tags} max={240} required={false} />
+    <TextField label="Language code · e.g. en, vi" name="language" value={language} max={8} required={false} />
+    <CheckField label="Private listing · allow key lookup" name="listed" checked={listed} />
+    <CheckField label="Private listing · accept applications" name="requests" checked={openRequests} />
     <TextField label="Message bytes · 1000–64000" name="size" value={size} max={5} type="number" />
     <small>
       Listings are public. Applications are encrypted for the owner. The message size setting applies to this client.

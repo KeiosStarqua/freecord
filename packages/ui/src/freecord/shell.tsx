@@ -39,7 +39,7 @@ export interface RailRoom {
   chosen: boolean
 }
 
-export function RailView({ rooms }: { rooms: RailRoom[] }) {
+export function RailView({ rooms, discover = false }: { rooms: RailRoom[]; discover?: boolean }) {
   const bind = useAct()
   return (
     <>
@@ -60,6 +60,14 @@ export function RailView({ rooms }: { rooms: RailRoom[] }) {
         </button>
       ))}
       <IconButton act="add-room" icon="Plus" label="Add a community" className="server add" size={23} />
+      <IconButton
+        act="discover"
+        icon="Compass"
+        label="Discover communities"
+        className={`server discover${discover ? ' chosen' : ''}`}
+        style={{ '--h': '212' } as CSSProperties}
+        size={22}
+      />
       <div className="spacer" />
       <IconButton act="about" icon="Network" label="Peer details" className="peer" size={21} />
     </>

@@ -17,6 +17,7 @@ Cầu nối giữa UI/Node client và contract Freenet WASM (`@freecord/transpor
 ## Local Contracts
 
 - `src/native.mjs` cung cấp `mediaPut/mediaGet` (dùng `@freecord/media` `FreenetMediaTransport` + `openFreenetWs` tới websocket của peer, wasm `freecord-media-object.wasm` truyền qua constructor `mediaWasm`); snapshot thêm `config.epoch`, giữ `media` trong post/DM row; `src/browser.mjs` truyền `mediaWasm`, `@freecord/sdk` `Client` đọc artifact này.
+- Discover/Public: `discover-list`/`join-public` dùng `discoverWasm` (artifact riêng `@freecord/contract-artifacts/freecord-discover.wasm`); `saveLayout` tự publish/đóng mục Discover khi cộng đồng bật/từng bật Public (`space.openJoin`/`discoverPublished`), tắt Public tự xoay epoch; metadata nằm ở `space.discoverCategory`/`discoverTags`/`discoverLanguage` + `description`. `src/discover.mjs` giữ wire format ký khớp `contracts/discover` (scope `["freecord.discover.v1","main"]`, `{entries:[...]}`, mục `open:false` là tombstone). `join-public` đọc thư mục mới, lấy mã mời công khai rồi gọi `accept`; `tests/discover.ts` kiểm qua peer, `tests/discover.test.ts` kiểm helper thuần.
 
 - Scope contract dùng danh sách chính/channel như `packages/crypto/AGENTS.md`; hash wasm lấy từ artifact contract.
 - `Native.call` không chạy song song trên cùng client; lỗi một call không làm kẹt hàng đợi.
