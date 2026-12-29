@@ -1,5 +1,5 @@
 import { attachment } from './model.ts';
-import { resolveFreenetUrl } from './freenet-links.ts';
+import { beautifyFreenetLabel, resolveFreenetUrl } from './freenet-links.ts';
 export const esc = (s: unknown): string =>
   String(s ?? '').replace(
     /[&<>"']/g,
@@ -84,7 +84,8 @@ export function rich(s: unknown, m: any): string {
       if (i % 2 === 0) return x;
       if (t.startsWith('http') || /^freenet:/i.test(t)) {
         const href = resolveFreenetUrl(t) ?? t;
-        return '<a rel="noopener noreferrer nofollow" target="_blank" href="' + esc(href) + '">' + x + '</a>';
+        const label = beautifyFreenetLabel(t) ?? t;
+        return '<a rel="noopener noreferrer nofollow" target="_blank" href="' + esc(href) + '">' + esc(label) + '</a>';
       }
       if (t[0] === '@') return '<span class="mention">' + x + '</span>';
       if (t[0] === '#') {

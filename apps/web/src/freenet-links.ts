@@ -64,7 +64,7 @@ function parseShareLink(token: string): string | null {
   return null;
 }
 
-function parseWebContractUrl(url: string): string | null {
+function parseWebContractUrl(url: string): { path: string; id: string; suffix: string } | null {
   const scheme = /^(https?):\/\//i.exec(url);
   if (!scheme) return null;
   const after = url.slice(scheme[0].length);
@@ -81,7 +81,7 @@ function parseWebContractUrl(url: string): string | null {
   const suffix = afterMarker.slice(id.length);
   if (suffix && !/^[/?#]/.test(suffix)) return null;
   if (suffix.includes('\\') || hasDotSegment(suffix)) return null;
-  return path;
+  return { path, id, suffix };
 }
 
 /** Same-origin path for a Freenet web-contract or share link, or null. */
@@ -89,5 +89,21 @@ export function resolveFreenetUrl(token: string): string | null {
   const share = parseShareLink(token);
   if (share) return share;
   const url = token.startsWith('//') ? 'http:' + token : token;
-  return parseWebContractUrl(url);
+  return parseWebContractUrl(url)?.path ?? null;
+}
+
+// Short link text for a pasted gateway URL, like River's `beautify_freenet_label`:
+// `freenet:<first 8 of id>[suffix]`, with only-slash suffix dropped.
+export function beautifyFreenetLabel(token: string): string | null {
+  const parsed = parseWebContractUrl(token);
+  if (!parsed) return null;
+  const id = parsed.id.slice(0, 8);
+  const room = /^\/\?room=([1-9A-HJ-NP-Za-km-z]+)$/.exec(parsed.suffix);
+  if (room && isContractId(room[1])) return 'freenet:' + id + '/?room=' + room[1].slice(0, 12);
+  const seen = parsed.suffix.toLowerCase();
+  if (seen.includes('freenet') || seen.includes('contract/web')) return null;
+  const tokens = parsed.suffix.replace(/%[0-9a-f]{2}/gi, ' ').split(/[^1-9A-HJ-NP-Za-km-z]+/);
+  if (tokens.some(isContractId)) return null;
+  const suffix = parsed.suffix === '/' ? '' : parsed.suffix;
+  return 'freenet:' + id + suffix;
 }

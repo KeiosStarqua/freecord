@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveFreenetUrl } from '../apps/web/src/freenet-links.ts'
+import { beautifyFreenetLabel, resolveFreenetUrl } from '../apps/web/src/freenet-links.ts'
 
 const ID = '8CxZ1CvAiktBLzFFj3Qv14pxgkMcGfE1kGoGHTwodX68'
 const OTHER = 'raAqMhMG7KUpXBU2SxgCQ3Vh4PYjttxdSWd9ftV7RLv'
@@ -23,6 +23,16 @@ test('Freenet share links resolve to the reader node', () => {
   assert.equal(resolveFreenetUrl(`HTTPS://FREENET.ORG/open/#${ID}`), `/v1/contract/web/${ID}`)
   assert.equal(resolveFreenetUrl(`freenet:${ID}/x`), `/v1/contract/web/${ID}/x`)
   assert.equal(resolveFreenetUrl(`Freenet://${ID}/x`), `/v1/contract/web/${ID}/x`)
+})
+
+test('Pasted gateway URLs get a short freenet label', () => {
+  assert.equal(beautifyFreenetLabel(`http://freenet.localhost/v1/contract/web/${ID}`), 'freenet:8CxZ1CvA')
+  assert.equal(beautifyFreenetLabel(`http://freenet.localhost/v1/contract/web/${ID}/`), 'freenet:8CxZ1CvA')
+  assert.equal(beautifyFreenetLabel(`http://freenet.localhost/v1/contract/web/${ID}/#join=FC2.abc`), 'freenet:8CxZ1CvA/#join=FC2.abc')
+  assert.equal(beautifyFreenetLabel(`https://gw.example/v2/contract/web/${ID}/x?y=1`), 'freenet:8CxZ1CvA/x?y=1')
+  assert.equal(beautifyFreenetLabel(`https://freenet.org/open#${ID}/`), null)
+  assert.equal(beautifyFreenetLabel(`freenet:${ID}/`), null)
+  assert.equal(beautifyFreenetLabel(`http://freenet.localhost/v1/contract/web/${ID}/${OTHER}`), null)
 })
 
 test('unsafe or non-Freenet URLs are left alone', () => {
