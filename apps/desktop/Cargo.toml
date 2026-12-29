@@ -1,0 +1,46 @@
+[workspace]
+
+[package]
+name = "freecord-desktop"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "Freecord native desktop client on Rune, talking to the local Freenet node"
+publish = false
+
+[[bin]]
+name = "freecord-desktop"
+path = "src/main.rs"
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "59107d99d40c59ebcaa5159d7ff6b11b59f6dcff" }
+freecord-design-tokens = { path = "../../crates/freecord-design-tokens" }
+freenet-stdlib = { version = "=0.12.2", features = ["contract"] }
+tungstenite = "0.27"
+bincode = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+bs58 = "0.5"
+hex = "0.4"
+blake3 = "1"
+sha2 = "0.10"
+hkdf = "0.12"
+aes-gcm = "0.10"
+ed25519-dalek = "2"
+curve25519-dalek = "4"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+rand = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[patch.crates-io]
+wgpu = { git = "https://github.com/anomalyco/rune", rev = "59107d99d40c59ebcaa5159d7ff6b11b59f6dcff" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "59107d99d40c59ebcaa5159d7ff6b11b59f6dcff" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "59107d99d40c59ebcaa5159d7ff6b11b59f6dcff" }
+
+[profile.dev]
+debug = 1
+
+[profile.release]
+opt-level = 3
+lto = "thin"

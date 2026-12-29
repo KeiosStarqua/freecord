@@ -8,6 +8,8 @@
 
 Executed on Linux x86-64 using Node 24.22.2, pnpm 12.30.1 (migrated from npm 11.19.1), Turborepo 2.11.17, Cargo 1.100.1 (Rust host target plus `wasm32-unknown-unknown`), freenet-core 1.0.0 and fdev 1.0.0. Rust builds used the shared pueue `rust` group; browser tests used Playwright 1.62.1 with the locally installed Chromium 157. The environment had loopback networking for application processes. Binaries are not redistributed in the source tree.
 
+- **Desktop Rune MVP (2026-12-29)**: Passed — `cargo test` qua pueue nhóm `rust` (9 test: vector crypto khớp `@freecord/crypto`, chữ ký/x25519/AES-GCM, view/state headless, live snapshot + gửi tin tới node Freenet cục bộ 1.0.0), `FREECORD_LIVE_TEST=1 cargo test -- --nocapture` (đọc guild/members/chat từ node 7509, gửi row `post` được contract nhận và hiện lại trong snapshot), `cargo clippy --all-targets -- -D warnings` sạch, `cargo run -- --snap ... --scene chat|welcome` render PNG đã kiểm bằng mắt. Chưa có: ghi qua trang/journal v3, DM/media/onboarding/Discover, đọc legacy `contracts.json` `legacy[]`, test peer mạng thật/network.
+
 ## Monorepo migration checks
 
 | Check | Result | Evidence exercised |

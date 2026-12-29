@@ -7,7 +7,7 @@
 Freecord là hybrid monorepo: **pnpm Workspaces + Turborepo** cho JavaScript/TypeScript và **Cargo Workspace** cho Rust/Freenet contracts. Hai hệ build độc lập nhưng chung repository; Turborepo nối contract WASM với frontend qua `@freecord/contract-artifacts`.
 
 ```text
-apps/       web (UI loopback TanStack Start/React), website (container tĩnh), cli, bot
+apps/       web (UI loopback TanStack Start/React), website (container tĩnh), cli, bot, desktop (Rune native)
 packages/   sdk, transport, crypto, contract-artifacts, config, design-tokens
 contracts/  freecord (Rust/WASM), discover (thư mục công cộng toàn mạng), registry, media-object, vault-delegate
 crates/     freecord-design-tokens (Rust crate sinh tự động từ DTCG cho native client)
@@ -17,6 +17,8 @@ docs/       ENGINEERING, COVERAGE, VERIFICATION, giấy phép
 ```
 
 Quan hệ package chính: `@freecord/crypto` (keys/codec) → `@freecord/transport` (native/transport/browser) → `@freecord/sdk` (client/integrations) → `@freecord/cli`, `@freecord/bot`; `apps/web` export model qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm`, `dist/freecord-discover.wasm` (và các artifact phụ) mà transport và website dùng. `@freecord/design-tokens` lưu design system dưới dạng JSON DTCG trong `packages/design-tokens/tokens/*.json` và sinh code tự động bằng `pnpm --filter @freecord/design-tokens build`: `src/tokens.ts`, `tokens.css` (biến theme/layout), `tailwind.css` (theme Tailwind v4, variant, utility) mà `apps/web` import trực tiếp, và crate Rust `crates/freecord-design-tokens` cho client native.
+
+`apps/desktop/` là client desktop native viết bằng Rust trên Rune (Cargo workspace riêng, không đụng workspace contracts): nói chuyện trực tiếp với node Freenet qua WebSocket API native và đọc chung hồ sơ `~/.freecord/v2/identity-v2.json`; MVP xem/gửi tin cơ bản, chưa có DM/media/onboarding. Xem `apps/desktop/README.md`.
 
 ## Chạy thử trên Ubuntu x86-64
 
