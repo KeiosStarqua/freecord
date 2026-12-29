@@ -80,12 +80,12 @@ export function Media({
     return (
       <button
         {...bind('preview', id)}
-        className="picture group my-10 block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-5xl border border-border bg-surface transition-colors hover:border-purple"
+        className="picture group my-10 block w-fit max-w-[min(560px,100%)] cursor-zoom-in overflow-hidden rounded-5xl border border-border bg-surface transition-colors hover:border-purple"
       >
         <img
           src={file.url}
           alt={file.name}
-          className="block h-auto max-h-[min(420px,70vh)] w-auto max-w-[min(560px,100%)] object-contain"
+          className="block h-auto max-h-[min(420px,70vh)] w-auto max-w-full object-contain"
         />
       </button>
     )

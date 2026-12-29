@@ -83,6 +83,8 @@ await spec('attachment review shows size and removes cleanly', async (lab) => {
   assert.deepEqual(size, { w: 1024, h: 512 });
   const box = await preview.boundingBox();
   assert.ok(box && box.width > 480 && box.width <= 560 && box.height <= 421, JSON.stringify(box));
+  const frameBox = await preview.locator('..').boundingBox();
+  assert.ok(frameBox && frameBox.width <= box.width + 2, `preview frame fits image (${frameBox?.width} vs ${box.width})`);
   lab.step('image preview swaps the 512 px thumbnail for the full-resolution image');
 
   await preview.click();
