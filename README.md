@@ -10,12 +10,13 @@ Freecord là hybrid monorepo: **pnpm Workspaces + Turborepo** cho JavaScript/Typ
 apps/       web (UI loopback TanStack Start/React), website (container tĩnh), cli, bot
 packages/   sdk, transport, crypto, contract-artifacts, config, design-tokens
 contracts/  freecord (Rust/WASM), discover (thư mục công cộng toàn mạng), registry, media-object, vault-delegate
+crates/     freecord-design-tokens (Rust crate sinh tự động từ DTCG cho native client)
 tools/      dev-server, lab (peer/seed/STUN/build website), scripts
 tests/      model, contract, integration, network, browser, container
 docs/       ENGINEERING, COVERAGE, VERIFICATION, giấy phép
 ```
 
-Quan hệ package chính: `@freecord/crypto` (keys/codec) → `@freecord/transport` (native/transport/browser) → `@freecord/sdk` (client/integrations) → `@freecord/cli`, `@freecord/bot`; `apps/web` export model qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm`, `dist/freecord-discover.wasm` (và các artifact phụ) mà transport và website dùng. `@freecord/design-tokens` viết hoàn toàn bằng TypeScript, lưu design system hiện tại và sinh `tokens.css` (biến theme/layout) cùng `tailwind.css` (theme Tailwind v4, variant, utility) mà `apps/web` import trực tiếp (`pnpm --filter @freecord/design-tokens build`).
+Quan hệ package chính: `@freecord/crypto` (keys/codec) → `@freecord/transport` (native/transport/browser) → `@freecord/sdk` (client/integrations) → `@freecord/cli`, `@freecord/bot`; `apps/web` export model qua `@freecord/web/model`; `@freecord/contract-artifacts` xuất `dist/freecord.wasm`, `dist/freecord-discover.wasm` (và các artifact phụ) mà transport và website dùng. `@freecord/design-tokens` lưu design system dưới dạng JSON DTCG trong `packages/design-tokens/tokens/*.json` và sinh code tự động bằng `pnpm --filter @freecord/design-tokens build`: `src/tokens.ts`, `tokens.css` (biến theme/layout), `tailwind.css` (theme Tailwind v4, variant, utility) mà `apps/web` import trực tiếp, và crate Rust `crates/freecord-design-tokens` cho client native.
 
 ## Chạy thử trên Ubuntu x86-64
 

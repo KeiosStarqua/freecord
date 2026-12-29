@@ -20,6 +20,7 @@
   "files": [
     "src",
     "scripts",
+    "tokens",
     "tokens.css",
     "tailwind.css"
   ]

@@ -12,8 +12,10 @@
     },
     "@freecord/design-tokens#build": {
       "outputs": [
+        "src/tokens.ts",
         "tokens.css",
-        "tailwind.css"
+        "tailwind.css",
+        "../../crates/freecord-design-tokens/src/generated.rs"
       ]
     },
     "@freecord/web#build": {

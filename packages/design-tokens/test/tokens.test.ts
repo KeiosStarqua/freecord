@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import {
   defaultTheme,
   designTokens,
@@ -10,6 +10,31 @@ import {
   themeNames,
   themeOverrides,
 } from '../src/index.ts';
+import { compileTokenFiles, type TokenFile } from '../src/dtcg.ts';
+import { renderRust } from '../src/rust.ts';
+import { designTokensFromCompiled, renderTokensTs } from '../src/ts.ts';
+
+async function loadCompiled(): Promise<ReturnType<typeof compileTokenFiles>> {
+  const tokensDir = new URL('../tokens/', import.meta.url);
+  const files: TokenFile[] = [];
+  for (const entry of await readdir(tokensDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.json') || entry.name === 'config.json') continue;
+    files.push({
+      name: `tokens/${entry.name}`,
+      data: JSON.parse(await readFile(new URL(entry.name, tokensDir), 'utf8')),
+    });
+  }
+  const themesDir = new URL('themes/', tokensDir);
+  for (const entry of await readdir(themesDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    files.push({
+      name: `tokens/themes/${entry.name}`,
+      data: JSON.parse(await readFile(new URL(entry.name, themesDir), 'utf8')),
+    });
+  }
+  const config = JSON.parse(await readFile(new URL('config.json', tokensDir), 'utf8'));
+  return compileTokenFiles(files, config);
+}
 
 test('default theme is dark and every theme exposes a complete semantic palette', (): void => {
   assert.equal(defaultTheme, 'dark');
@@ -89,4 +114,113 @@ test('theme CSS keeps the web root variables and overrides', (): void => {
   assert.ok(css.includes('--size: 15px;'));
   assert.ok(css.includes('body.dense {'));
   assert.ok(css.includes('--size: 14px;'));
+});
+
+test('compiled DTCG tokens equal the generated TypeScript module', async (): Promise<void> => {
+  const compiled = await loadCompiled();
+  assert.deepEqual(designTokensFromCompiled(compiled), designTokens);
+  assert.equal(
+    await readFile(new URL('../src/tokens.ts', import.meta.url), 'utf8'),
+    renderTokensTs(compiled),
+  );
+});
+
+test('generated Rust crate matches the DTCG sources', async (): Promise<void> => {
+  const compiled = await loadCompiled();
+  assert.equal(
+    await readFile(new URL('../../../crates/freecord-design-tokens/src/generated.rs', import.meta.url), 'utf8'),
+    renderRust(compiled),
+  );
+});
+
+test('DTCG compiler resolves aliases and rejects invalid token graphs', (): void => {
+  const config = {
+    defaultTheme: 'dark',
+    themeNames: ['dark'],
+    themeColorSchemes: { dark: 'dark' },
+  };
+  const theme = { themes: { dark: { bg: { $type: 'color', $value: '#112233' } } } };
+  const compiled = compileTokenFiles(
+    [
+      {
+        name: 'test.json',
+        data: {
+          spacing: {
+            md: { $type: 'dimension', $value: { value: 16, unit: 'px' } },
+            alias: { $type: 'dimension', $value: '{spacing.md}' },
+          },
+          ...theme,
+        },
+      },
+    ],
+    config,
+  );
+  const spacing = compiled.root.children.spacing as { children: Record<string, { value: unknown }> };
+  assert.deepEqual(spacing.children.alias.value, { value: 16, unit: 'px' });
+
+  assert.throws(
+    () =>
+      compileTokenFiles(
+        [
+          {
+            name: 'cycle.json',
+            data: {
+              a: { $type: 'dimension', $value: '{b}' },
+              b: { $type: 'dimension', $value: '{a}' },
+              ...theme,
+            },
+          },
+        ],
+        config,
+      ),
+    /circular alias/,
+  );
+  assert.throws(
+    () =>
+      compileTokenFiles(
+        [{ name: 'bad.json', data: { a: { $type: 'dimension', $value: '{missing}' }, ...theme } }],
+        config,
+      ),
+    /does not exist/,
+  );
+  assert.throws(
+    () =>
+      compileTokenFiles(
+        [{ name: 'bad.json', data: { a: { $type: 'color', $value: '#nope' }, ...theme } }],
+        config,
+      ),
+    /invalid color/,
+  );
+  assert.throws(
+    () =>
+      compileTokenFiles(
+        [
+          { name: 'a.json', data: { a: { $type: 'number', $value: 1 }, ...theme } },
+          { name: 'b.json', data: { a: { $type: 'number', $value: 2 } } },
+        ],
+        config,
+      ),
+    /duplicate token/,
+  );
+  assert.throws(
+    () =>
+      compileTokenFiles(
+        [
+          {
+            name: 'themes.json',
+            data: {
+              themes: {
+                dark: { bg: { $type: 'color', $value: '#112233' } },
+                light: {
+                  bg: { $type: 'color', $value: '#ffffff' },
+                  side: { $type: 'color', $value: '#eeeeee' },
+                },
+              },
+            },
+          },
+        ],
+        { ...config, themeNames: ['dark', 'light'], themeColorSchemes: { dark: 'dark', light: 'light' } },
+      ),
+    /shape does not match/,
+  );
 });

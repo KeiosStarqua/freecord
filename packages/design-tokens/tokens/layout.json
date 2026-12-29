@@ -1,0 +1,445 @@
+{
+  "layout": {
+    "baseFontSize": {
+      "$type": "dimension",
+      "$value": "{typography.fontSizes.base}"
+    },
+    "denseFontSize": {
+      "$type": "dimension",
+      "$value": "{typography.fontSizes.lg}"
+    },
+    "shell": {
+      "height": {
+        "$type": "css",
+        "$value": "100dvh"
+      },
+      "columns": {
+        "base": {
+          "$type": "css",
+          "$value": "76px 242px minmax(0, 1fr) 235px"
+        },
+        "hidePeople": {
+          "$type": "css",
+          "$value": "76px 242px minmax(0, 1fr)"
+        },
+        "wide": {
+          "$type": "css",
+          "$value": "80px 272px minmax(0, 1fr) 265px"
+        },
+        "compact": {
+          "$type": "css",
+          "$value": "68px 228px minmax(0, 1fr)"
+        }
+      }
+    },
+    "rail": {
+      "width": {
+        "base": {
+          "$type": "dimension",
+          "$value": {
+            "value": 76,
+            "unit": "px"
+          }
+        },
+        "wide": {
+          "$type": "dimension",
+          "$value": {
+            "value": 80,
+            "unit": "px"
+          }
+        },
+        "compact": {
+          "$type": "dimension",
+          "$value": {
+            "value": 68,
+            "unit": "px"
+          }
+        },
+        "mobile": {
+          "$type": "dimension",
+          "$value": {
+            "value": 66,
+            "unit": "px"
+          }
+        }
+      },
+      "padding": {
+        "$type": "css",
+        "$value": "12px 0 18px"
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": "{spacing.12}"
+      },
+      "brandSize": {
+        "$type": "dimension",
+        "$value": {
+          "value": 44,
+          "unit": "px"
+        }
+      },
+      "itemSize": {
+        "$type": "dimension",
+        "$value": {
+          "value": 44,
+          "unit": "px"
+        }
+      },
+      "itemRadius": {
+        "$type": "dimension",
+        "$value": "{radii.8xl}"
+      },
+      "chosenRadius": {
+        "$type": "dimension",
+        "$value": "{radii.6xl}"
+      },
+      "dividerWidth": {
+        "$type": "dimension",
+        "$value": {
+          "value": 34,
+          "unit": "px"
+        }
+      },
+      "dividerMargin": {
+        "$type": "dimension",
+        "$value": "{spacing.3}"
+      },
+      "indicator": {
+        "left": {
+          "$type": "dimension",
+          "$value": {
+            "value": -16,
+            "unit": "px"
+          }
+        },
+        "compactLeft": {
+          "$type": "dimension",
+          "$value": {
+            "value": -12,
+            "unit": "px"
+          }
+        },
+        "width": {
+          "$type": "dimension",
+          "$value": {
+            "value": 4,
+            "unit": "px"
+          }
+        },
+        "height": {
+          "$type": "dimension",
+          "$value": {
+            "value": 27,
+            "unit": "px"
+          }
+        },
+        "radius": {
+          "$type": "css",
+          "$value": "0 8px 8px 0"
+        }
+      }
+    },
+    "side": {
+      "width": {
+        "base": {
+          "$type": "dimension",
+          "$value": {
+            "value": 242,
+            "unit": "px"
+          }
+        },
+        "wide": {
+          "$type": "dimension",
+          "$value": {
+            "value": 272,
+            "unit": "px"
+          }
+        },
+        "compact": {
+          "$type": "dimension",
+          "$value": {
+            "value": 228,
+            "unit": "px"
+          }
+        }
+      },
+      "mobileDrawer": {
+        "left": {
+          "$type": "dimension",
+          "$value": {
+            "value": 66,
+            "unit": "px"
+          }
+        },
+        "width": {
+          "$type": "css",
+          "$value": "min(245px, calc(100% - 88px))"
+        }
+      },
+      "borderWidth": {
+        "$type": "dimension",
+        "$value": "{borders.hairline}"
+      }
+    },
+    "people": {
+      "width": {
+        "base": {
+          "$type": "dimension",
+          "$value": {
+            "value": 235,
+            "unit": "px"
+          }
+        },
+        "wide": {
+          "$type": "dimension",
+          "$value": {
+            "value": 265,
+            "unit": "px"
+          }
+        },
+        "compactDrawer": {
+          "$type": "dimension",
+          "$value": {
+            "value": 245,
+            "unit": "px"
+          }
+        }
+      }
+    },
+    "topbar": {
+      "height": {
+        "$type": "dimension",
+        "$value": {
+          "value": 66,
+          "unit": "px"
+        }
+      },
+      "mobileHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 55,
+          "unit": "px"
+        }
+      },
+      "paddingInline": {
+        "$type": "dimension",
+        "$value": "{spacing.21}"
+      },
+      "brandPaddingInline": {
+        "$type": "dimension",
+        "$value": "{spacing.16}"
+      },
+      "mobilePaddingInline": {
+        "$type": "dimension",
+        "$value": "{spacing.9}"
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": "{spacing.10}"
+      },
+      "brandGap": {
+        "$type": "dimension",
+        "$value": "{spacing.2}"
+      },
+      "borderWidth": {
+        "$type": "dimension",
+        "$value": "{borders.hairline}"
+      }
+    },
+    "composer": {
+      "padding": {
+        "$type": "css",
+        "$value": "8px 21px 20px"
+      },
+      "mobilePadding": {
+        "$type": "css",
+        "$value": "6px 9px 12px"
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": "{radii.7xl}"
+      },
+      "textAreaMinHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 26,
+          "unit": "px"
+        }
+      },
+      "textAreaMaxHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 145,
+          "unit": "px"
+        }
+      }
+    },
+    "panel": {
+      "maxWidth": {
+        "$type": "dimension",
+        "$value": {
+          "value": 360,
+          "unit": "px"
+        }
+      },
+      "width": {
+        "$type": "css",
+        "$value": "min(360px, 100%)"
+      },
+      "borderWidth": {
+        "$type": "dimension",
+        "$value": "{borders.hairline}"
+      }
+    },
+    "notice": {
+      "bottom": {
+        "$type": "dimension",
+        "$value": "{spacing.18}"
+      },
+      "padding": {
+        "$type": "css",
+        "$value": "10px 16px"
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": "{radii.3xl}"
+      },
+      "maxMobileWidth": {
+        "$type": "css",
+        "$value": "92vw"
+      }
+    },
+    "dialog": {
+      "width": {
+        "$type": "css",
+        "$value": "min(435px, 94vw)"
+      },
+      "fullWidth": {
+        "$type": "css",
+        "$value": "min(870px, 94vw)"
+      },
+      "maxHeight": {
+        "$type": "css",
+        "$value": "92dvh"
+      },
+      "fullMaxHeight": {
+        "$type": "css",
+        "$value": "70dvh"
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": "{radii.dialog}"
+      },
+      "padding": {
+        "$type": "dimension",
+        "$value": "{spacing.20}"
+      },
+      "footerPadding": {
+        "$type": "css",
+        "$value": "0 20px 20px"
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": "{spacing.15}"
+      }
+    },
+    "welcome": {
+      "maxWidth": {
+        "$type": "dimension",
+        "$value": {
+          "value": 520,
+          "unit": "px"
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": "{radii.dialog}"
+      },
+      "padding": {
+        "$type": "css",
+        "$value": "0 24px 28px"
+      },
+      "hillHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 160,
+          "unit": "px"
+        }
+      },
+      "hillMargin": {
+        "$type": "css",
+        "$value": "0 -24px -28px"
+      }
+    },
+    "media": {
+      "pictureMaxWidth": {
+        "$type": "dimension",
+        "$value": {
+          "value": 480,
+          "unit": "px"
+        }
+      },
+      "pictureWideWidth": {
+        "$type": "dimension",
+        "$value": {
+          "value": 570,
+          "unit": "px"
+        }
+      },
+      "pictureMaxHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 310,
+          "unit": "px"
+        }
+      },
+      "fieldAspectRatio": {
+        "$type": "css",
+        "$value": "1100/470"
+      },
+      "videoWidth": {
+        "$type": "css",
+        "$value": "min(230px, 29vw)"
+      },
+      "videoHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 132,
+          "unit": "px"
+        }
+      },
+      "emoteHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 22,
+          "unit": "px"
+        }
+      },
+      "audioWidth": {
+        "$type": "dimension",
+        "$value": {
+          "value": 100,
+          "unit": "%"
+        }
+      }
+    },
+    "avatars": {
+      "default": {
+        "$type": "number",
+        "$value": 40
+      },
+      "mobilePost": {
+        "$type": "number",
+        "$value": 33
+      },
+      "dense": {
+        "$type": "number",
+        "$value": 30
+      },
+      "railBrand": {
+        "$type": "number",
+        "$value": 44
+      }
+    }
+  }
+}

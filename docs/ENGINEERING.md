@@ -13,7 +13,8 @@
 | `packages/crypto/` | Keys, signatures, encryption, scope/policy/row signing and shared JSON codec |
 | `packages/contract-artifacts/` | Build outputs `dist/freecord.wasm`, `dist/freecord-discover.wasm` (shared Discover directory), plus registry/media/vault artifacts; exported for transport/website builds |
 | `packages/config/` | Shared TypeScript/workspace config surface |
-| `packages/design-tokens/` | TypeScript design system source (`src/tokens.ts`), CSS generator (`src/css.ts`) and generated `tokens.css` and Tailwind theme `tailwind.css` (`src/tailwind.ts`), both consumed by `apps/web` through package exports |
+| `packages/design-tokens/` | DTCG JSON source of truth (`tokens/*.json`), validator/alias resolver (`src/dtcg.ts`) and code generators for TypeScript (`src/tokens.ts`), CSS (`tokens.css`), Tailwind theme (`tailwind.css`) and the Rust crate (`src/rust.ts`); web consumes CSS/Tailwind through package exports |
+| `crates/freecord-design-tokens/` | Dependency-free Rust crate with generated design tokens (`src/generated.rs`), `Color`/`ThemeColors`/`ThemeMode` types and `get_theme`; built by `pnpm --filter @freecord/design-tokens build` from the DTCG JSON |
 | `contracts/freecord/` | Rust contract WASM source and unit tests (Cargo workspace member) |
 | `contracts/discover/` | Independent frozen Rust contract for the shared owner-signed Discover directory (Cargo workspace member) |
 | `tools/dev-server/` | HTTP loopback server that serves the built SPA shell/assets and forwards `/api`, `/session` and `/changes` to the Start server entry with per-server request context, session token, origin/host checks and conditional snapshots |

@@ -1,0 +1,9 @@
+[package]
+name = "freecord-design-tokens"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "Generated Freecord design tokens for native Rust clients"
+publish = false
+
+[dependencies]

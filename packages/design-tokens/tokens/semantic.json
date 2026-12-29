@@ -1,0 +1,437 @@
+{
+  "colors": {
+    "white": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "alpha": 1,
+        "hex": "#fff"
+      }
+    },
+    "black": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "hex": "#000"
+      }
+    },
+    "avatars": {
+      "palette": {
+        "$type": "colorList",
+        "$value": [
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.709804,
+              0.627451,
+              0.988235
+            ],
+            "alpha": 1,
+            "hex": "#b5a0fc"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              0.65098,
+              0.741176
+            ],
+            "alpha": 1,
+            "hex": "#ffa6bd"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.431373,
+              0.862745,
+              0.8
+            ],
+            "alpha": 1,
+            "hex": "#6edccc"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              0.733333,
+              0.454902
+            ],
+            "alpha": 1,
+            "hex": "#ffbb74"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.568627,
+              0.709804,
+              1
+            ],
+            "alpha": 1,
+            "hex": "#91b5ff"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.870588,
+              0.623529,
+              0.964706
+            ],
+            "alpha": 1,
+            "hex": "#de9ff6"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.964706,
+              0.576471,
+              0.513725
+            ],
+            "alpha": 1,
+            "hex": "#f69383"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.584314,
+              0.811765,
+              0.54902
+            ],
+            "alpha": 1,
+            "hex": "#95cf8c"
+          }
+        ]
+      },
+      "background": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.160784,
+            0.137255,
+            0.219608
+          ],
+          "alpha": 1,
+          "hex": "#292338"
+        }
+      },
+      "defaultRole": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.670588,
+            0.568627,
+            1
+          ],
+          "alpha": 1,
+          "hex": "#ab91ff"
+        }
+      }
+    },
+    "highlight": {
+      "crown": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.937255,
+            0.780392,
+            0.419608
+          ],
+          "alpha": 1,
+          "hex": "#efc76b"
+        }
+      },
+      "pinnedBackground": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.976471,
+            0.796078,
+            0.317647
+          ],
+          "alpha": 0.062745,
+          "hex": "#f9cb5110"
+        }
+      },
+      "pinnedBorder": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.847059,
+            0.72549,
+            0.423529
+          ],
+          "alpha": 1,
+          "hex": "#d8b96c"
+        }
+      }
+    },
+    "state": {
+      "dangerStrong": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.6,
+            0.215686,
+            0.301961
+          ],
+          "alpha": 1,
+          "hex": "#99374d"
+        }
+      }
+    },
+    "server": {
+      "hueCycle": {
+        "$type": "numberList",
+        "$value": [
+          265,
+          160,
+          24,
+          212,
+          339
+        ]
+      },
+      "text": {
+        "$type": "css",
+        "$value": "hsl(var(--h) 82% 77%)"
+      },
+      "surfaceStart": {
+        "$type": "css",
+        "$value": "hsl(var(--h) 35% 25%)"
+      },
+      "surfaceEnd": {
+        "$type": "css",
+        "$value": "hsl(var(--h) 28% 17%)"
+      },
+      "chosenGradient": {
+        "$type": "colorList",
+        "$value": [
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.717647,
+              0.607843,
+              1
+            ],
+            "alpha": 1,
+            "hex": "#b79bff"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.482353,
+              0.376471,
+              0.980392
+            ],
+            "alpha": 1,
+            "hex": "#7b60fa"
+          }
+        ]
+      }
+    },
+    "overlays": {
+      "heroShade": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.086275,
+            0.07451,
+            0.192157
+          ],
+          "alpha": 0.960784,
+          "hex": "#161331f5"
+        }
+      },
+      "heroShadeHover": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.086275,
+            0.07451,
+            0.192157
+          ],
+          "alpha": 0.870588,
+          "hex": "#161331de"
+        }
+      },
+      "stageCaption": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.078431,
+            0.07451,
+            0.105882
+          ],
+          "alpha": 0.658824,
+          "hex": "#14131ba8"
+        }
+      },
+      "dialogBackdrop": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.023529,
+            0.027451,
+            0.078431
+          ],
+          "alpha": 0.658824,
+          "hex": "#060714a8"
+        }
+      },
+      "scrim": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0,
+            0,
+            0
+          ],
+          "alpha": 0.4,
+          "hex": "#0006"
+        }
+      },
+      "scrimStrong": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0,
+            0,
+            0
+          ],
+          "alpha": 0.533333,
+          "hex": "#0008"
+        }
+      }
+    },
+    "brand": {
+      "logoGradient": {
+        "$type": "colorList",
+        "$value": [
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.780392,
+              0.709804,
+              1
+            ],
+            "alpha": 1,
+            "hex": "#c7b5ff"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.54902,
+              0.435294,
+              1
+            ],
+            "alpha": 1,
+            "hex": "#8c6fff"
+          }
+        ]
+      }
+    },
+    "discover": {
+      "heroFrom": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.184314,
+            0.286275,
+            0.811765
+          ],
+          "alpha": 1,
+          "hex": "#2f49cf"
+        }
+      },
+      "heroVia": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.227451,
+            0.203922,
+            0.623529
+          ],
+          "alpha": 1,
+          "hex": "#3a349f"
+        }
+      },
+      "heroTo": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.105882,
+            0.101961,
+            0.231373
+          ],
+          "alpha": 1,
+          "hex": "#1b1a3b"
+        }
+      }
+    },
+    "app": {
+      "manifestBackground": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.090196,
+            0.090196,
+            0.121569
+          ],
+          "alpha": 1,
+          "hex": "#17171f"
+        }
+      },
+      "manifestTheme": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.090196,
+            0.090196,
+            0.121569
+          ],
+          "alpha": 1,
+          "hex": "#17171f"
+        }
+      },
+      "metaThemeColor": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.078431,
+            0.078431,
+            0.109804
+          ],
+          "alpha": 1,
+          "hex": "#14141c"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "defaultTheme": "dark",
+  "themeNames": [
+    "dark",
+    "light",
+    "ink"
+  ],
+  "themeColorSchemes": {
+    "dark": "dark",
+    "light": "light",
+    "ink": "dark"
+  }
+}
