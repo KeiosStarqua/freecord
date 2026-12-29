@@ -30,7 +30,7 @@ function FriendAct({ a }: { a: FriendAction }) {
 export function FriendRow({ row }: { row: FriendRowData }) {
   return (
     <div className="flex items-center gap-12 rounded-4xl border border-border bg-surface px-12 py-10">
-      <AvatarBadge index={row.avatarIndex} online={row.online} size={36} edge="border-surface" />
+      <AvatarBadge index={row.avatarIndex} seed={row.id} online={row.online} size={36} edge="border-surface" />
       <div className="min-w-0 flex-1">
         <strong className="block truncate text-base font-semibold" style={{ color: row.hue }}>
           {row.name}

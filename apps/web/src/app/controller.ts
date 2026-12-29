@@ -4,7 +4,7 @@ import { build, pack, canPost, attachment } from '../model.ts'
 import { FreeMedia, MemoryStore, decodeReference, checkDescriptorContext } from '@freecord/media'
 import { WebMediaTransport } from '../features/media/media-transport.ts'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
-import { esc, cIcon, time, day, emoji, color, face, avatarIndex, nick, role, hue, rich } from '../view.ts'
+import { esc, cIcon, time, day, emoji, color, avatarIndex, nick, role, hue, rich } from '../view.ts'
 import { Voice } from '../voice.ts'
 import type { ReactNode } from 'react'
 import {
@@ -1367,6 +1367,7 @@ export class FreecordController {
         nickname: nick(m, m.self),
         bio: p?.bio,
         status: p?.status,
+        seed: m.self,
       }),
       async (v: any) => {
         if (v.nick !== nick(m, m.self)) await this.api('nick', { nick: v.nick })

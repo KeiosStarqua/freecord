@@ -1,7 +1,7 @@
 import { color, face } from './avatar-art'
 import { useAct } from './primitives'
 
-/** Profile avatar: one of eight illustrations. `index` is resolved by the app (status avatar or hash of the key). */
+/** Auto-generated profile avatar seeded by the person's key; `index` picks a variation. */
 export function Avatar({ id, name, index, size = 40 }: { id: string; name: string; index: number; size?: number }) {
   const bind = useAct()
   return (
@@ -11,7 +11,7 @@ export function Avatar({ id, name, index, size = 40 }: { id: string; name: strin
       style={{ '--size': `${size}px` } as React.CSSProperties}
       aria-label={`View ${name}`}
       {...bind('person', id)}
-      dangerouslySetInnerHTML={{ __html: face(index) }}
+      dangerouslySetInnerHTML={{ __html: face(index, id) }}
     />
   )
 }

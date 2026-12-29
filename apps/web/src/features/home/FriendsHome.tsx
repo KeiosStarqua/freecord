@@ -43,7 +43,7 @@ function Row({
 }) {
   return (
     <div className="flex items-center gap-12 rounded-4xl border border-border bg-surface px-12 py-10">
-      <AvatarBadge index={avatarIndexFor(peer)} online={online} size={36} edge="border-surface" />
+      <AvatarBadge index={avatarIndexFor(peer)} seed={peer} online={online} size={36} edge="border-surface" />
       <div className="min-w-0 flex-1">
         <strong className="block truncate text-base font-semibold">{name}</strong>
         <small className="block truncate">{detail}</small>
@@ -246,7 +246,7 @@ function AddFriend({ g }: { g: HomeView }) {
         {lookup?.result && !lookup.loading ? (
           <div className="rounded-4xl border border-border bg-surface p-14">
             <div className="flex items-center gap-12">
-              <AvatarBadge index={avatarIndexFor(key)} online={false} size={40} edge="border-surface" />
+              <AvatarBadge index={avatarIndexFor(key)} seed={key} online={false} size={40} edge="border-surface" />
               <div className="min-w-0 flex-1">
                 <strong className="block truncate text-base font-semibold">
                   {display || shortKey(lookup.result.key || key)}

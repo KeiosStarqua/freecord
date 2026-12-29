@@ -7,11 +7,13 @@ import { face } from './avatar-art'
 /** Avatar circle with face art and optional online dot (non-interactive badge). */
 export function AvatarBadge({
   index,
+  seed,
   online,
   size = 32,
   edge = 'border-side',
 }: {
   index: number
+  seed: string
   online: boolean
   size?: number
   edge?: string
@@ -20,7 +22,7 @@ export function AvatarBadge({
     <span className="relative flex-none" style={{ width: `${size}px`, height: `${size}px` }}>
       <span
         className="block h-full w-full overflow-hidden rounded-full"
-        dangerouslySetInnerHTML={{ __html: face(index) }}
+        dangerouslySetInnerHTML={{ __html: face(index, seed) }}
       />
       {online ? (
         <span className={`absolute bottom-0 right-0 h-10 w-10 rounded-full border-2 ${edge} bg-green`} aria-label="Online" />
@@ -147,7 +149,7 @@ export function DmItem({ id, name, avatarIndex, online, unread, active }: DmItem
       className={`flex w-full items-center gap-10 rounded-3xl px-10 py-7 text-left ${active ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'}`}
       {...bind('dm', id)}
     >
-      <AvatarBadge index={avatarIndex} online={online} size={32} />
+      <AvatarBadge index={avatarIndex} seed={id} online={online} size={32} />
       <span className="min-w-0 flex-1 truncate text-lg font-medium">{name}</span>
       {unread ? <b className="rounded-full bg-purple px-6 text-xs font-semibold text-white">{unread}</b> : null}
     </button>
@@ -371,7 +373,7 @@ export function PeopleView(props: PeopleViewProps) {
               <div className="mt-8 flex flex-col gap-6">
                 {c.users.map((u) => (
                   <div key={u.key} className="flex items-center gap-8">
-                    <AvatarBadge index={u.avatarIndex} online={u.online} size={24} edge="border-surface" />
+                    <AvatarBadge index={u.avatarIndex} seed={u.key} online={u.online} size={24} edge="border-surface" />
                     <span className="truncate text-md text-body">{u.name}</span>
                   </div>
                 ))}

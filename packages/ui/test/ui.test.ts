@@ -44,3 +44,13 @@ test('components.json stays on the Radix style used by Arc', () => {
   assert.equal(config.style, 'radix-nova')
   assert.equal(config.registries['@uiarc'], 'https://uiarc.dev/r/{name}.json')
 })
+
+test('avatars are generated deterministically from the person key', async () => {
+  const { face } = await import('../src/freecord/avatar-art.ts')
+  const alice = face(0, 'alice')
+  assert.match(alice, /^<svg /)
+  assert.equal(alice, face(0, 'alice'))
+  assert.notEqual(alice, face(0, 'bob'))
+  assert.notEqual(alice, face(1, 'alice'))
+  assert.doesNotMatch(alice, /<script/i)
+})

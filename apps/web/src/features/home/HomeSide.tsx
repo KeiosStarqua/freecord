@@ -31,7 +31,7 @@ function DmRow({
         active ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'
       }`}
     >
-      <AvatarBadge index={avatarIndex} online={online} size={34} edge="border-side" />
+      <AvatarBadge index={avatarIndex} seed={peer} online={online} size={34} edge="border-side" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-6">
           <strong className="min-w-0 flex-1 truncate text-md font-semibold">{name}</strong>
@@ -178,7 +178,7 @@ export function HomeSide() {
         ) : null}
       </div>
       <div className="flex items-center gap-10 border-t border-border px-14 py-10">
-        <AvatarBadge index={avatarIndexFor(g?.selfKey || '')} online={false} size={32} edge="border-side" />
+        <AvatarBadge index={avatarIndexFor(g?.selfKey || '')} seed={g?.selfKey || ''} online={false} size={32} edge="border-side" />
         <div className="min-w-0 flex-1">
           <strong className="block truncate text-md font-semibold">{g?.displayName || 'Your profile'}</strong>
           <small className="block truncate">{g?.selfShort || shortKey(g?.selfKey || '') || '—'}</small>

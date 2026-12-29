@@ -38,7 +38,7 @@ export function HomeTop() {
         >
           <Icon name="ArrowLeft" size={18} />
         </button>
-        <AvatarBadge index={avatarIndexFor(c.gPeer)} online={!!contact?.online} size={26} edge="border-side" />
+        <AvatarBadge index={avatarIndexFor(c.gPeer)} seed={c.gPeer} online={!!contact?.online} size={26} edge="border-side" />
         <div className="title">
           <h2>{name}</h2>
         </div>

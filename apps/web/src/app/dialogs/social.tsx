@@ -116,11 +116,13 @@ export const profileForm = ({
   nickname,
   bio,
   status,
+  seed,
 }: {
   avatar: number
   nickname: string
   bio?: string
   status?: string
+  seed: string
 }): ReactNode => (
   <>
     <div className="faces">
@@ -128,7 +130,7 @@ export const profileForm = ({
         <label
           key={i}
           dangerouslySetInnerHTML={{
-            __html: `<input type="radio" name="avatar" value="${i}"${avatar === i ? ' checked' : ''}>${face(i)}`,
+            __html: `<input type="radio" name="avatar" value="${i}"${avatar === i ? ' checked' : ''}>${face(i, seed)}`,
           }}
         />
       ))}
@@ -141,7 +143,7 @@ export const profileForm = ({
       options={['Available', 'Away', 'Busy', 'Invisible'].map((t): [string, string] => [t, t])}
       value={status}
     />
-    <small>Saved as a Freecord profile message visible to members. Status is manual.</small>
+    <small>Saved as a Freecord profile message visible to members. Avatars are generated from your identity. Status is manual.</small>
   </>
 )
 
