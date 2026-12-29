@@ -180,6 +180,7 @@ export function ChatBubble({
   thread,
   dm,
   flash,
+  interactive = true,
 }: {
   id: string
   pinned: boolean
@@ -201,23 +202,40 @@ export function ChatBubble({
   thread?: { label: string }
   dm: boolean
   flash?: boolean
+  interactive?: boolean
 }) {
   const bind = useAct()
   return (
     <article id={`p${id}`} className={`post ${pinned ? 'pinned' : ''} ${flash ? 'flash' : ''}`}>
       {quote ? (
-        <button {...bind('jump', quote.id)} className="quote">
-          <Icon name="Reply" size={13} />
-          <b>{quote.author}</b> {quote.text}
-        </button>
+        interactive ? (
+          <button {...bind('jump', quote.id)} className="quote">
+            <Icon name="Reply" size={13} />
+            <b>{quote.author}</b> {quote.text}
+          </button>
+        ) : (
+          <div className="quote">
+            <Icon name="Reply" size={13} />
+            <b>{quote.author}</b> {quote.text}
+          </div>
+        )
       ) : null}
       <div className="body">
-        <Avatar id={authorKey} name={authorName} index={authorIndex} />
+        <Avatar id={authorKey} name={authorName} index={authorIndex} interactive={interactive} />
         <div className="bodytext">
           <div className="by">
-            <button {...bind('person', authorKey)} style={{ color: authorHue }}>
-              {authorName}
-            </button>
+            {interactive ? (
+              <button {...bind('person', authorKey)} style={{ color: authorHue }}>
+                {authorName}
+              </button>
+            ) : (
+              <span
+                className="text-base font-bold [overflow-wrap:anywhere] theme-light:brightness-[0.64]"
+                style={{ color: authorHue }}
+              >
+                {authorName}
+              </span>
+            )}
             {isOwner ? <Icon name="Crown" size={14} /> : null}
             <time title={timestampTitle}>{timestampLabel}</time>
             {edited ? <small>edited</small> : null}
@@ -246,16 +264,18 @@ export function ChatBubble({
           {thread ? <ActionButton act="thread" label={thread.label} icon="MessagesSquare" id={id} className="thread" /> : null}
         </div>
       </div>
-      <div className="tools">
-        {!dm ? (
-          <>
-            <IconButton act="react-picker" icon="SmilePlus" label="React" id={id} />
-            <IconButton act="reply" icon="Reply" label="Reply" id={id} />
-            <IconButton act="thread" icon="MessagesSquare" label="Thread" id={id} />
-          </>
-        ) : null}
-        <IconButton act="post-menu" icon="Ellipsis" label="Message actions" id={id} />
-      </div>
+      {interactive ? (
+        <div className="tools">
+          {!dm ? (
+            <>
+              <IconButton act="react-picker" icon="SmilePlus" label="React" id={id} />
+              <IconButton act="reply" icon="Reply" label="Reply" id={id} />
+              <IconButton act="thread" icon="MessagesSquare" label="Thread" id={id} />
+            </>
+          ) : null}
+          <IconButton act="post-menu" icon="Ellipsis" label="Message actions" id={id} />
+        </div>
+      ) : null}
     </article>
   )
 }
@@ -338,6 +358,101 @@ export function ContextBar({
           className="h-30 w-30 flex-none rounded-xl text-sub hover:bg-field hover:text-text"
         />
       ) : null}
+    </div>
+  )
+}
+
+export type ChatComposerAction = {
+  act: string
+  icon: string
+  label: string
+  size?: number
+  disabled?: boolean
+}
+
+function ComposerIconButton({ act, icon, label, size = 19, disabled }: ChatComposerAction) {
+  const bind = useAct()
+  const action = bind(act)
+  return (
+    <button
+      type="button"
+      {...action}
+      aria-label={label}
+      title={label}
+      disabled={disabled || !!action['data-loading']}
+      className="h-32 w-32 flex-none text-sub hover:text-text max-mobile:w-28"
+    >
+      <Icon name={icon} size={size} />
+    </button>
+  )
+}
+
+function ComposerSendButton({
+  act,
+  label = 'Send',
+  disabled,
+  loading,
+}: {
+  act: string
+  label?: string
+  disabled?: boolean
+  loading?: boolean
+}) {
+  const bind = useAct()
+  const action = bind(act)
+  const busy = !!loading || !!action['data-loading']
+  return (
+    <button
+      type="button"
+      {...action}
+      aria-label={label}
+      title={label}
+      disabled={disabled || busy}
+      data-loading={busy || undefined}
+      aria-busy={busy || undefined}
+      className="ml-4 h-36 w-36 flex-none rounded-3xl bg-purple text-white hover:bg-accent hover:text-bg disabled:opacity-disabled"
+    >
+      <Icon name="Send" size={18} />
+    </button>
+  )
+}
+
+/** Shared chat composer frame and action buttons for channels and Home DMs. */
+export function ChatComposer({
+  id,
+  writeId,
+  context,
+  note,
+  input,
+  leading,
+  trailing,
+  send,
+  footer,
+}: {
+  id?: string
+  writeId?: string
+  context?: ReactNode
+  note?: ReactNode
+  input: ReactNode
+  leading?: ChatComposerAction[]
+  trailing?: ChatComposerAction[]
+  send?: { act: string; label?: string; disabled?: boolean; loading?: boolean }
+  footer?: ReactNode
+}) {
+  return (
+    <div id={id} className="px-21 pb-20 pt-8 max-mobile:px-9 max-mobile:pb-12 max-mobile:pt-6">
+      {context}
+      {note}
+      <div
+        id={writeId}
+        className="flex items-center gap-6 rounded-7xl border border-[color-mix(in_srgb,var(--sub)_12%,transparent)] bg-field px-11 py-10 focus-within:border-purple max-mobile:gap-3 max-mobile:p-6"
+      >
+        {leading?.map((item) => <ComposerIconButton key={item.act} {...item} />)}
+        {input}
+        {trailing?.map((item) => <ComposerIconButton key={item.act} {...item} />)}
+        {send ? <ComposerSendButton {...send} /> : null}
+      </div>
+      {footer}
     </div>
   )
 }

@@ -10,7 +10,7 @@ UI Home toàn cục giống Discord ở route `/dm` (Friends) và `/dm/$peer` (h
 - `HomeSide.tsx`: rail phụ Home (`#dm-search`, Friends + badge pending, `#dm-list-items`, mục Discover `data-act="discover"` mở trang Discover, User ID/profile footer). Khi chưa có cộng đồng, thẻ "No communities yet" có primary **Discover communities** (`data-act="discover"`), rồi Find by key (`data-act="directory"`), Join with code (`join`) và Create community (`new`) — danh tính mới tạo có thể khám phá/tham gia cộng đồng mà không phải tạo cộng đồng trước.
 - `HomeTop.tsx`: tiêu đề Friends + tab `friend-tab` hoặc tiêu đề hội thoại với nút quay lại (`g-friends`).
 - `FriendsHome.tsx`: các trạng thái rỗng/lỗi và tab Online/All/Pending/Add Friend (`#g-your-id`, `#g-friend-id`, `g-lookup`).
-- `Conversation.tsx`: `#g-conversation`, composer `#g-draft`, gửi text-only tối đa 2.000 byte, trạng thái blocked/disabled/too-long.
+- `Conversation.tsx`: dùng chung block chat với kênh cộng đồng (`ChatBubble` chế độ `interactive={false}`, `ChatDate`, `Empty`, `ChatComposer` trong `@freecord/ui/freecord/chat`); `#g-conversation`, composer `#g-draft`, gửi text-only tối đa 2.000 byte, trạng thái blocked/disabled/too-long.
 - `ProfileForm.tsx`: form hồ sơ toàn cục cho hộp thoại `g-profile`.
 - `HomeMain.tsx`/`index.ts`: điều phối idle/loading/error/data và export bề mặt feature.
 
@@ -21,6 +21,7 @@ UI Home toàn cục giống Discord ở route `/dm` (Friends) và `/dm/$peer` (h
 - Lỗi thao tác Home (`gActionError`/`gActionErrorTitle`) hiện thành banner riêng có tiêu đề, gợi ý khi người kia chưa mở Freecord, và nút dismiss (`g-dismiss-error`), không còn dải màu tím khó hiểu. Pending chia rõ `Incoming`/`Sent`; empty state có CTA `g-add` (mở tab Add Friend), tab active dùng `bg-tint`.
 - Mọi dữ liệu là không tin cậy: render qua React (không `dangerouslySetInnerHTML`), cắt chuỗi hiển thị, khóa phải khớp `^[A-Za-z0-9_-]{16,128}$`.
 - DM toàn cục chỉ văn bản, tối đa 2.000 byte, không đính kèm; hiện dòng nhắc trong composer. Người nhận chưa mở global Home vẫn nhận được khi có cộng đồng chung: transport fallback ghi vào `dm` scope cộng đồng (row `global:true`) và `g-snapshot` gộp lại thành hội thoại Home.
+- Khung chat Home DM phải giống kênh cộng đồng: dùng `ChatBubble` (`interactive={false}`, `dm`) + `ChatDate` + `Empty` + `ChatComposer` của `@freecord/ui/freecord/chat`, text render qua `esc`; không tự dựng bubble/composer riêng.
 - Giữ hook e2e: `data-act` `home`, `g-friends`, `g-add`, `g-open`, `g-accept`, `g-decline`, `g-cancel`, `g-add-friend`, `g-lookup`, `g-copy-id`, `g-profile`, `g-send`, `friend-tab`, cùng `discover`/`directory`/`join`/`new` trong sidebar và thẻ chưa có cộng đồng; id `#dm-search`, `#dm-list-items`, `#g-draft`, `#g-conversation`, `#g-your-id`, `#g-friend-id`.
 - Tailwind utility từ design tokens; không thêm dependency/icon mới (dùng lại icon nhúng hiện có).
 

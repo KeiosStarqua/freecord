@@ -10,6 +10,7 @@ import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
 import { DiscoverSide, DiscoverTop, DiscoverMain } from '../features/discover/index.ts'
 import { ActionProvider, useAct } from '@freecord/ui/freecord/primitives'
+import { ChatComposer } from '@freecord/ui/freecord/chat'
 import { compatBanner } from '../compat.ts'
 import { FreecordController, type AppRoute } from './controller.ts'
 
@@ -175,42 +176,45 @@ export function FreecordApp() {
             ) : null}
           </div>
           {c.home || c.discover ? null : (
-          <div id="composer">
-            <div id="context">
-              <ContextRegion controller={c} />
-            </div>
-            <div id="write">
-              <ActButton
-                act="add"
-                aria-label="Add attachment or poll"
-                title="Add attachment or poll"
-                disabled={c.draftDisabled}
-              >
-                <Icon name="CirclePlus" size={22} />
-              </ActButton>
-              <DraftInput controller={c} />
-              <ActButton act="emoji" aria-label="Emoji" title="Emoji" disabled={c.draftDisabled}>
-                <Icon name="Smile" size={19} />
-              </ActButton>
-              <ActButton
-                act="record"
-                aria-label="Voice message"
-                title="Voice message"
-                disabled={c.draftDisabled}
-              >
-                <Icon name={c.record ? 'CircleStop' : 'Mic'} size={19} />
-              </ActButton>
-              <ActButton
-                act="send"
-                loading={c.sendBusy}
-                aria-label="Send"
-                title="Send"
-                disabled={c.draftDisabled || c.sendBusy}
-              >
-                <Icon name="Send" size={18} />
-              </ActButton>
-            </div>
-          </div>
+            <ChatComposer
+              id="composer"
+              writeId="write"
+              context={
+                <div id="context">
+                  <ContextRegion controller={c} />
+                </div>
+              }
+              leading={[
+                {
+                  act: 'add',
+                  icon: 'CirclePlus',
+                  label: 'Add attachment or poll',
+                  size: 22,
+                  disabled: c.draftDisabled,
+                },
+              ]}
+              input={
+                <div className="min-w-0 flex-1 max-mobile:text-xl">
+                  <DraftInput controller={c} />
+                </div>
+              }
+              trailing={[
+                { act: 'emoji', icon: 'Smile', label: 'Emoji', size: 19, disabled: c.draftDisabled },
+                {
+                  act: 'record',
+                  icon: c.record ? 'CircleStop' : 'Mic',
+                  label: 'Voice message',
+                  size: 19,
+                  disabled: c.draftDisabled,
+                },
+              ]}
+              send={{
+                act: 'send',
+                label: 'Send',
+                disabled: c.draftDisabled || c.sendBusy,
+                loading: c.sendBusy,
+              }}
+            />
           )}
         </main>
         <aside id="people">

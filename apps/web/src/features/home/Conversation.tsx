@@ -1,23 +1,19 @@
-import { useLayoutEffect, useRef } from 'react'
-import { Icon } from '../../shared/Icon.tsx'
-import { useAct } from '@freecord/ui/freecord/primitives'
+import { Fragment, useLayoutEffect, useRef } from 'react'
+import { ChatBubble, ChatComposer, ChatDate } from '@freecord/ui/freecord/chat'
+import { Empty } from '@freecord/ui/freecord/primitives'
 import { useController } from '../../shared/controller-context.tsx'
+import { color, day, esc, time } from '../../view.ts'
 import { Banner } from './FriendsHome.tsx'
-import { MAX_DM_BYTES, bytesLength, conversationFor } from './model.ts'
-
-const pad = (n: number) => String(n).padStart(2, '0')
-function stamp(t: number): string {
-  if (!t) return ''
-  const d = new Date(t)
-  const now = new Date()
-  const sameDay = d.toDateString() === now.toDateString()
-  const hm = pad(d.getHours()) + ':' + pad(d.getMinutes())
-  return sameDay ? hm : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + hm
-}
+import {
+  MAX_DM_BYTES,
+  avatarIndexFor,
+  bytesLength,
+  conversationFor,
+  type HomeMessage,
+} from './model.ts'
 
 export function Conversation() {
   const c = useController()
-  const bind = useAct()
   const g = c.g
   const peer = c.gPeer
   const name = c.homePeerName(peer)
@@ -30,17 +26,31 @@ export function Conversation() {
   const listRef = useRef<HTMLDivElement>(null)
   const lastId = messages.at(-1)?.id || ''
   const lastT = messages.at(-1)?.t || 0
+  const selfKey = g?.selfKey || ''
+  const selfName = g?.displayName?.trim() || 'You'
 
   useLayoutEffect(() => {
     const el = listRef.current
     if (el) el.scrollTop = el.scrollHeight
   }, [peer, lastId, lastT])
 
-  const sendAct = bind('g-send')
   const submit = () => {
     if (disabled || !c.gDraft.trim()) return
     c.sendGlobal().catch((e: unknown) => c.error(e))
   }
+
+  const rows: { message: HomeMessage; date?: string }[] = []
+  let lastDay = ''
+  for (const message of messages) {
+    const label = message.t ? day(message.t) : ''
+    const date = label && lastDay !== label ? (label === day(Date.now()) ? 'Today' : label) : undefined
+    if (label) lastDay = label
+    rows.push({ message, date })
+  }
+
+  const authorKey = (message: HomeMessage) => (message.dir === 'out' ? selfKey : peer)
+  const authorName = (message: HomeMessage) => (message.dir === 'out' ? selfName : name)
+  const hue = (key: string) => color[avatarIndexFor(key) % color.length]
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -55,42 +65,50 @@ export function Conversation() {
         role="log"
         aria-label={'Conversation with ' + name}
         aria-live="polite"
-        className="min-h-0 flex-1 overflow-y-auto px-20 py-14"
+        className="min-h-0 flex-1 overflow-y-auto pb-12 pt-6 [scrollbar-gutter:stable]"
       >
-        {messages.length ? (
-          <div className="flex flex-col gap-8">
-            {messages.map((m) => (
-              <div key={m.id} className={`flex ${m.dir === 'out' ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  className={`max-w-[78%] rounded-4xl px-14 py-9 text-md ${
-                    m.dir === 'out' ? 'bg-tint text-text' : 'bg-surface text-body'
-                  }`}
-                >
-                  <p className="whitespace-pre-wrap break-words leading-content">{m.text}</p>
-                  <time className="mt-4 block text-xs opacity-70">{stamp(m.t)}</time>
-                </div>
-              </div>
-            ))}
-          </div>
+        {rows.length ? (
+          rows.map(({ message, date }) => {
+            const key = authorKey(message)
+            return (
+              <Fragment key={message.id}>
+                {date ? <ChatDate>{date}</ChatDate> : null}
+                <ChatBubble
+                  id={`g${message.id}`}
+                  pinned={false}
+                  authorKey={key}
+                  authorName={authorName(message)}
+                  authorHue={hue(key)}
+                  authorIndex={avatarIndexFor(key)}
+                  isOwner={false}
+                  timestampTitle={message.t ? new Date(message.t).toLocaleString() : ''}
+                  timestampLabel={message.t ? time(message.t) : ''}
+                  edited={false}
+                  saved={false}
+                  contentHtml={esc(message.text)}
+                  media={{}}
+                  invite={false}
+                  dm
+                  interactive={false}
+                />
+              </Fragment>
+            )
+          })
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-8 text-center text-sub">
-            <Icon name="MessageCircle" size={32} />
-            <h3 className="text-xl font-semibold text-text">No messages yet</h3>
-            <p className="max-w-[360px] text-md">
-              {blocked ? 'You blocked this user.' : 'Send the first message to ' + name + '.'}
-            </p>
-          </div>
+          <Empty
+            icon="MessageCircle"
+            head="No messages yet"
+            info={blocked ? 'You blocked this user.' : 'Send the first message to ' + name + '.'}
+          />
         )}
       </div>
-      <div className="border-t border-border px-20 pb-14 pt-10">
-        <p className="mb-7 text-xs text-sub">
-          Direct messages are text only · attachments are not supported · {bytes} / {MAX_DM_BYTES} bytes
-        </p>
-        <div
-          className={`flex items-end gap-8 rounded-4xl border border-border bg-field px-12 py-9 ${
-            tooLong ? 'border-red' : 'focus-within:border-purple'
-          }`}
-        >
+      <ChatComposer
+        note={
+          <p className="mb-7 text-xs text-sub">
+            Direct messages are text only · attachments are not supported · {bytes} / {MAX_DM_BYTES} bytes
+          </p>
+        }
+        input={
           <textarea
             id="g-draft"
             rows={1}
@@ -106,27 +124,23 @@ export function Conversation() {
                 submit()
               }
             }}
-            className="max-h-[120px] min-h-24 min-w-0 flex-1 resize-none bg-transparent text-md text-text outline-none disabled:opacity-disabled"
+            className="min-h-26 max-h-[145px] min-w-0 flex-1 resize-none bg-transparent px-5 py-2 text-base leading-base text-text outline-none disabled:opacity-disabled max-mobile:text-xl"
           />
-          <button
-            type="button"
-            {...sendAct}
-            aria-label="Send"
-            title="Send"
-            disabled={disabled || !c.gDraft.trim()}
-            data-loading={c.gSending || sendAct['data-loading'] || undefined}
-            aria-busy={c.gSending || sendAct['aria-busy'] || undefined}
-            className="flex h-36 w-36 flex-none items-center justify-center rounded-xl bg-purple text-white hover:bg-accent hover:text-bg disabled:opacity-disabled"
-          >
-            <Icon name="Send" size={18} />
-          </button>
-        </div>
-        {tooLong ? (
-          <p role="alert" className="mt-6 text-sm text-red">
-            Message is {bytes - MAX_DM_BYTES} bytes over the limit.
-          </p>
-        ) : null}
-      </div>
+        }
+        send={{
+          act: 'g-send',
+          label: 'Send',
+          disabled: blocked || tooLong,
+          loading: c.gSending,
+        }}
+        footer={
+          tooLong ? (
+            <p role="alert" className="mt-6 text-sm text-red">
+              Message is {bytes - MAX_DM_BYTES} bytes over the limit.
+            </p>
+          ) : null
+        }
+      />
     </div>
   )
 }
