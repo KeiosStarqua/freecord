@@ -75,25 +75,69 @@ struct Doc {
 fn max_rows(kind: &str) -> usize {
     kinds::find(kind).map_or(0, |k| k.rows)
 }
+/// Parse a deterministic v3 page/journal slot: `v3p-<canonical u64>-<channel>`
+/// or `v3j-<canonical u64>-<channel>`. Returns `(prefix, channel)`. Leading
+/// zeros, missing channel or non-canonical numbers are rejected so every page
+/// has exactly one address.
+fn v3_slot(slot: &str) -> Option<(&'static str, &str)> {
+    let prefix = if let Some(rest) = slot.strip_prefix("v3p-") {
+        ("v3p-", rest)
+    } else if let Some(rest) = slot.strip_prefix("v3j-") {
+        ("v3j-", rest)
+    } else {
+        return None;
+    };
+    let (n, ch) = prefix.1.split_once('-')?;
+    if ch.is_empty() || !id(ch) || n.is_empty() || n.len() > 20 || !n.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if n.len() > 1 && n.starts_with('0') {
+        return None;
+    }
+    n.parse::<u64>().ok()?;
+    Some((prefix.0, ch))
+}
+/// Stable channel root scope used to verify delegated policies for v3 pages
+/// and journal segments. Policies are signed by the owner over the channel's
+/// `chat` root scope, so any authorized member can provision a fresh page.
+fn policy_root(s: &Scope) -> Option<Scope> {
+    let (prefix, ch) = v3_slot(&s.3)?;
+    let ok = (prefix == "v3p-" && s.2 == "chat") || (prefix == "v3j-" && s.2 == "journal");
+    ok.then(|| (s.0.clone(), s.1.clone(), "chat".into(), ch.to_string()))
+}
+fn page_channel(s: &Scope) -> Option<&str> {
+    v3_slot(&s.3).map(|(_, ch)| ch)
+}
 fn scope(p: &[u8]) -> ResultOf<Scope> {
     let s: Scope = parse(p)?;
     let global = kinds::find(&s.2).is_some_and(|k| k.global);
     require(global == (s.3 == "main"))?;
     require(s.0 == "freecord.v2" && s.1.len() == 43 && id(&s.1) && max_rows(&s.2) > 0 && id(&s.3))?;
+    if s.3.starts_with("v3p-") || s.3.starts_with("v3j-") {
+        let (prefix, _) = v3_slot(&s.3).ok_or(ContractError::InvalidState)?;
+        require((prefix == "v3p-" && s.2 == "chat") || (prefix == "v3j-" && s.2 == "journal"))?;
+    }
     Ok(s)
 }
 impl Policy {
     fn check(&self, s: &Scope) -> ResultOf<()> {
+        // v3 page/journal policies can be delegated snapshots of the channel
+        // chat root policy, whose carry list may be as large as a chat page.
+        let carry_cap = if v3_slot(&s.3).is_some() {
+            max_rows("chat").max(max_rows(&s.2))
+        } else {
+            max_rows(&s.2)
+        };
         require(
             self.v > 0
                 && self.v <= MAX_COUNTER
                 && self.epoch <= MAX_COUNTER
                 && self.write.len() <= 256
                 && self.deny.len() <= 1024
-                && self.carry.len() <= max_rows(&s.2)
+                && self.carry.len() <= carry_cap
                 && self.boxes.len() <= 256,
         )?;
-        verify(
+        let own = verify(
             &s.1,
             &(
                 "policy",
@@ -107,6 +151,28 @@ impl Policy {
             ),
             &self.sig,
         )
+        .is_ok();
+        // v3 pages and journal segments accept the owner's channel-root policy
+        // snapshot, so authorized members can provision pages while the owner
+        // is offline. Older page policies bound to the page scope still verify.
+        let delegated = policy_root(s).is_some_and(|root| {
+            verify(
+                &s.1,
+                &(
+                    "policy",
+                    &root,
+                    self.v,
+                    self.epoch,
+                    &self.write,
+                    &self.deny,
+                    &self.carry,
+                    &self.boxes,
+                ),
+                &self.sig,
+            )
+            .is_ok()
+        });
+        require(own || delegated)
     }
 }
 impl Entry {
@@ -160,7 +226,7 @@ impl Entry {
             )?;
             require(p.write.iter().any(|x| x == "*" || x == &self.who))?;
         }
-        verify(
+        let old_ok = verify(
             &self.who,
             &(
                 "entry",
@@ -176,6 +242,43 @@ impl Entry {
             ),
             &self.sig,
         )
+        .is_ok();
+        // v3 operation signature binds the stream channel, not the physical
+        // page, so a verified journal operation can be re-indexed on any page.
+        let op_ok = page_channel(s).is_some_and(|channel| {
+            verify(
+                &self.who,
+                &(
+                    "op",
+                    &s.1,
+                    channel,
+                    &self.policy,
+                    &self.who,
+                    &self.id,
+                    &self.op,
+                    self.t,
+                    self.rev,
+                    &self.data,
+                    &self.auth,
+                ),
+                &self.sig,
+            )
+            .is_ok()
+        });
+        if s.2 == "journal" {
+            require(op_ok)?;
+            // Bound the serialized row (existing 64k text limit plus envelope
+            // overhead); pages/journal roll on byte budget before MAX_STATE.
+            require(bytes(self)?.len() <= 110000)?;
+        } else if s.3.starts_with("v3p-") {
+            require(old_ok || op_ok)?;
+            if op_ok {
+                require(bytes(self)?.len() <= 110000)?;
+            }
+        } else {
+            require(old_ok)?;
+        }
+        Ok(())
     }
 }
 impl Doc {

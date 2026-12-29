@@ -10,6 +10,7 @@ mod core;
 mod ext;
 mod governance;
 mod identity;
+mod journal;
 
 /// Extra per-kind validation of an already structurally valid entry. Hooks
 /// treat `Entry::data` as untrusted and must fail closed.
@@ -59,6 +60,7 @@ const TABLES: &[&[Spec]] = &[
     content::SPECS,
     apps::SPECS,
     ext::SPECS,
+    journal::SPECS,
 ];
 
 pub fn find(kind: &str) -> Option<&'static Spec> {

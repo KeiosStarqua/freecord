@@ -8,6 +8,10 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { peer } from '../tools/lab/peer.mjs';
 import { Native } from '@freecord/transport';
 import { build, pack } from '@freecord/web/model';
+import { scope } from '@freecord/crypto';
+// Old-generation clients wrote chat rows directly without journal/v3 pages.
+const oldPost = (client: any, room: string, text: string) =>
+  client.putEntry(client.users[room], scope(room, 'chat', 'general'), 'post', { k: 'post', c: 'general', text, parent: null });
 
 // A community and its identity vault created under the previous contract (the
 // wasm at git commit 0d9e7a3) must reappear, read and accept writes under the
@@ -33,7 +37,7 @@ try {
   const before = new Native({ wasm: old, url, store: memory() });
   const token = await before.createAutoVault();
   const { room } = await before.call('create', { name: 'Legacy', nick: 'Owner' });
-  await before.call('send', { room, text: pack({ k: 'post', c: 'general', text: 'written under the old contract' }) });
+  await oldPost(before, room, 'written under the old contract');
   before.close();
 
   const registry = JSON.parse((await import('node:fs')).readFileSync(new URL('../packages/contract-artifacts/contracts.json', import.meta.url)));
@@ -73,7 +77,7 @@ try {
   // already exists. Reconcile must pull that late write into the current key.
   const before2 = new Native({ wasm: old, url, store: memory() });
   await before2.openAutoVault(token);
-  await before2.call('send', { room, text: pack({ k: 'post', c: 'general', text: 'written to the old generation after the new one existed' }) });
+  await oldPost(before2, room, 'written to the old generation after the new one existed');
   before2.close();
 
   const after2 = new Native({ wasm: wasmNow, url, store: memory(), legacy: registry.legacy.map((x) => x.hash) });

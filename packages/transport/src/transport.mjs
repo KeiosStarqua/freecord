@@ -128,6 +128,9 @@ export class Transport{
     try{const out=await c.get(new F.GetRequest(key,false,false));return out.state}
     catch(e){if(NOT_FOUND.test(e?.message||''))return null;throw e}
   }
+  // Read historical pages without subscribing: keeps the live subscription set
+  // bounded while lazy history loading fetches older contracts on demand.
+  async peekText(scope){const bytes=await this.peek(scope);return bytes?dec(bytes):null}
   async read(scope){
     let doc
     try{doc=dec(await this.fetch(scope))}

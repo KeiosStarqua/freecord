@@ -1,9 +1,14 @@
 {
-  "protocol": 1,
+  "protocol": 3,
   "minProtocol": 1,
-  "schema": 1,
-  "current": "99bd4d18f8b3e2ae043373db00af36369be0c3a5c61e1ed72480ffc419614a11",
+  "schema": 2,
+  "current": "09b2feff909dc2a4a54245c8f180074a44c585616c3ba7572f27dfe721bb276c",
   "legacy": [
+    {
+      "hash": "99bd4d18f8b3e2ae043373db00af36369be0c3a5c61e1ed72480ffc419614a11",
+      "note": "generation 4: dynamic pagination pages (v3p slots) on v0.3 kinds",
+      "protocol": 1
+    },
     {
       "hash": "dcb023452b57b0650d16117c37593c76bc0e7c8a6fb2b23580a31860d18700c7",
       "note": "generation 3: mailbox/group_dm evict oldest rows for global DM"
@@ -28,12 +33,12 @@
   "publisher": "xYF9ewxVtZ5PtIJLn7i4nbCP-ixLvy6c7viRB171brg",
   "pointer": {
     "body": {
-      "current": "99bd4d18f8b3e2ae043373db00af36369be0c3a5c61e1ed72480ffc419614a11",
-      "protocol": 1,
+      "current": "09b2feff909dc2a4a54245c8f180074a44c585616c3ba7572f27dfe721bb276c",
+      "protocol": 3,
       "minProtocol": 1,
-      "issued": 1798484465
+      "issued": 1798537846
     },
-    "sig": "JnuY3FVVs15ewqQj2o3VovEsrmkWnLU9xNC3cmix8NWlyGyiuvL0wTJQY1SFPzZlXoUZPA1Pd8siwGNEz-KMDg"
+    "sig": "uLdX6EXniq8FMXc6FWifX8bIeCKlQFNo17NYMhRehjw7FZIq0UAV6sQZ3xSlpW6JoFlFrRc6048qTxECE2u1Ag"
   },
   "release": {
     "hash": "2a2196067e5a8efe9be0691d51ab29c7ee0e882f3f74d48365f83523e3f2972d"

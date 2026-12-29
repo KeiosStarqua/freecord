@@ -9,7 +9,11 @@ import {
   headRecord,
   parseHeadRecord,
   mergeHeadHints,
-} from '../packages/transport/src/pagination.mjs'
+  journalSlot,
+  parseJournalSlot,
+  journalHeadRecord,
+  parseJournalHeadRecord,
+} from '../packages/transport/src/pagination.ts'
 
 test('page slots are deterministic, canonical and round-trip', () => {
   assert.equal(pageSlot('general', 0), 'v3p-0-general')
@@ -52,4 +56,22 @@ test('head records validate strictly and merge by page hint then signature', () 
   assert.deepEqual(forward, { who: 'a', sig: 'sig-b', tailHint: '5' })
   assert.deepEqual(reverse, forward)
   assert.equal(mergeHeadHints([]), null)
+})
+
+test('journal slots and hints are deterministic and canonical', () => {
+  assert.equal(journalSlot('general', 0), 'v3j-0-general')
+  assert.equal(journalSlot('general', 12), 'v3j-12-general')
+  assert.deepEqual(parseJournalSlot('v3j-12-general'), { channelId: 'general', segment: '12' })
+  assert.equal(parseJournalSlot('v3j-01-general'), null)
+  assert.equal(parseJournalSlot('v3p-1-general'), null)
+  assert.equal(parseJournalSlot('v3j--1-general'), null)
+  assert.deepEqual(parseJournalHeadRecord(journalHeadRecord('general', '2'), 'general'), {
+    channel: 'general',
+    tailHint: '2',
+  })
+  assert.equal(
+    parseJournalHeadRecord({ k: 'journal', channel: 'general', tailHint: '2', extra: 1 }, 'general'),
+    null,
+  )
+  assert.equal(parseJournalHeadRecord(journalHeadRecord('general', 1), 'other'), null)
 })

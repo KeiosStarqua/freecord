@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/keys.mjs",
-    "./codec": "./src/codec.mjs"
+    ".": "./src/keys.ts",
+    "./codec": "./src/codec.ts"
   },
   "dependencies": {
     "@noble/ciphers": "2.5.0",

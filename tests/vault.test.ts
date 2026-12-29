@@ -8,7 +8,7 @@ import {
   seal,
   validateRecoveryPhrase,
 } from '../apps/web/src/vault.ts'
-import { pub, secret } from '../packages/crypto/src/keys.mjs'
+import { pub, secret } from '../packages/crypto/src/keys.ts'
 
 const sampleProfiles = () => {
   const ownerSeed = secret()

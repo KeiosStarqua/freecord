@@ -2,11 +2,12 @@ import {Transport,enc,dec} from './transport.mjs'
 import {Registry,compat} from './resolver.mjs'
 import {refreshRegistry} from './release.mjs'
 import {VaultDelegate} from './delegate.mjs'
-import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,row} from '@freecord/crypto'
+import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,row,opRow} from '@freecord/crypto'
 import {defaults,pack,unpack,validId,canPost,memberUid} from '@freecord/web/model'
 import {FreenetMediaTransport,openFreenetWs,WASM_CODE_HASH,b64uEncode,b64uDecode,validateRefShape} from '@freecord/media'
 import {DISCOVER_SCOPE,DISCOVER_CATEGORIES,makeDiscoverEntry,validDiscoverEntry,openDiscoverEntries} from './discover.mjs'
-import {PAGE_SOFT_ENTRIES,PAGE_HARD_ENTRIES,PAGE_CONTRACT_ROWS,PAGE_SOFT_BYTES,PAGE_HARD_BYTES,HEAD_ID,pageSlot,parsePageSlot,parsePage,formatPage,nextPage,headRecord,parseHeadRecord,mergeHeadHints} from './pagination.mjs'
+import {PAGE_SOFT_ENTRIES,PAGE_HARD_ENTRIES,PAGE_CONTRACT_ROWS,PAGE_SOFT_BYTES,PAGE_HARD_BYTES,HEAD_ID,JOURNAL_HEAD_ID,JOURNAL_ROWS,pageSlot,parsePageSlot,parsePage,formatPage,nextPage,headRecord,parseHeadRecord,mergeHeadHints,journalSlot,parseJournalSlot,journalHeadRecord,parseJournalHeadRecord} from './pagination.ts'
+import {snapshotManifest,verifyManifest,repairManifest} from './retention.ts'
 export const check=(ok,why='Invalid request')=>{if(!ok)throw Error(why)}
 const str=(s,max=96)=>{check(typeof s==='string'&&s.trim()&&s.length<=max,'Invalid or missing text');return s.trim()}
 const isKey=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s)
@@ -23,7 +24,7 @@ const paged=['chat','files','events','votes']
 const pageChannel=(space,slot)=>{
  const c=space.channels.find(c=>c.id===slot||c.pages?.includes(slot))
  if(c)return c
- const parsed=parsePageSlot(slot)
+ const parsed=parsePageSlot(slot)||parseJournalSlot(slot)
  return parsed?space.channels.find(c=>c.id===parsed.channelId):undefined
 }
 export const allScopes=(room,space)=>[...mainKinds.map(k=>scope(room,k)),...space.channels.flatMap(c=>[...channelKinds(c).map(k=>scope(room,k,c.id)),...(c.pages||[]).flatMap(page=>paged.map(k=>scope(room,k,page)))])]
@@ -33,6 +34,10 @@ const CREATE_CONCURRENCY=4,CREATE_ATTEMPTS=3
 const RECONCILE_KEY='reconcile'
 // Global identity seed for profiles without a vault (loopback Client).
 const GLOBAL_KEY='global'
+// Local durable outbox (signed operations not yet indexed/available). Key is
+// shorter than a 43-char room key so it can never collide with a community.
+const OUTBOX_KEY='_outbox'
+const RETENTION_KEY='_retention'
 const NOT_FOUND=/not found|missing contract/i
 const bytes=s=>new TextEncoder().encode(s).length
 const VAULT_SALT=b64(new TextEncoder().encode('freecord-vault-1'))
@@ -63,9 +68,12 @@ export class Native {
    const loaded=store?.load?.()
    const doc=(loaded&&typeof loaded==='object'&&!Array.isArray(loaded))?loaded:{}
    const users={}
-   for(const k of Object.keys(doc))if(k!==RECONCILE_KEY&&k!==GLOBAL_KEY)users[k]=doc[k]
+   for(const k of Object.keys(doc))if(k!==RECONCILE_KEY&&k!==GLOBAL_KEY&&k!==OUTBOX_KEY&&k!==RETENTION_KEY)users[k]=doc[k]
    this.storage=store;this.users=users;this.reconcile=doc[RECONCILE_KEY];this.global=doc[GLOBAL_KEY]&&isKey(doc[GLOBAL_KEY].seed)?{seed:doc[GLOBAL_KEY].seed}:null;this.listeners=new Set();this.cache=new Map();this.changes=new Map();this.tail=Promise.resolve()
-   this.pageSoft=PAGE_SOFT_ENTRIES;this.pageHard=PAGE_HARD_ENTRIES;this.maxLoadPages=8;this.tails=new Map();this.rollovers=new Map()
+   const outbox=doc[OUTBOX_KEY]
+   this.outbox=new Map(Array.isArray(outbox)?outbox.map(r=>[r.op_id,r]):[])
+   this.retention=doc[RETENTION_KEY]&&typeof doc[RETENTION_KEY]==='object'&&!Array.isArray(doc[RETENTION_KEY])?doc[RETENTION_KEY]:{}
+   this.pageSoft=PAGE_SOFT_ENTRIES;this.pageHard=PAGE_HARD_ENTRIES;this.maxLoadPages=8;this.tails=new Map();this.journalTails=new Map();this.rollovers=new Map()
    this.net=new Transport(url,wasm,id=>{
      if(id)this.cache.delete(id);else this.cache.clear()
      this.changes.set(id,(this.changes.get(id)||0)+1)
@@ -105,7 +113,7 @@ export class Native {
  call(op,p={}){
    const task=this.tail.then(()=>this.dispatch(op,p));this.tail=task.catch(()=>{});return task
  }
- saveStore(){this.storage?.save?.({...this.users,[RECONCILE_KEY]:this.reconcile,...(this.global?{[GLOBAL_KEY]:this.global}:{})})}
+ saveStore(){this.storage?.save?.({...this.users,[RECONCILE_KEY]:this.reconcile,[OUTBOX_KEY]:[...(this.outbox?.values()||[])],[RETENTION_KEY]:this.retention,...(this.global?{[GLOBAL_KEY]:this.global}:{})})}
  persist(){this.saveStore();if(this.vaultCtx)this.vaultSave()}
  vaultSalt=''
  vaultToken=''
@@ -193,37 +201,61 @@ export class Native {
    check(after.p.sig===d.p.sig&&d.rows.every(r=>after.rows.some(x=>x.sig===r.sig)),'Rejected or superseded update. Refresh the community.')
    return after
  }
+ freshPolicy(rootDoc,doc){
+  const rp=rootDoc?.p||rootDoc
+  if(!rp||!doc||!doc.p)return false
+  return doc.p.v>=rp.v&&doc.p.epoch>=rp.epoch
+ }
+ policyScope(s){
+   if(s[2]==='chat'){const p=parsePageSlot(s[3]);if(p)return scope(s[1],'chat',p.channelId)}
+   if(s[2]==='journal'){const j=parseJournalSlot(s[3]);if(j)return scope(s[1],'chat',j.channelId)}
+   return s
+ }
  key(u,s,p){
    const who=pub(u.seed)
    if(!Object.keys(p.boxes).length)return u.keys[p.epoch]
    const box=p.boxes[who]
-   return box?decrypt(pair(u.seed,s[1],s[1]),box,[s,p.v,who]):null
+   if(!box)return null
+   const pairKey=pair(u.seed,s[1],s[1]),ps=this.policyScope(s)
+   try{return decrypt(pairKey,box,[ps,p.v,who])}catch{}
+   if(ps.join('/')!==s.join('/'))try{return decrypt(pairKey,box,[s,p.v,who])}catch{}
+   return null
  }
- decode(u,s,p,r){
-   if(s[2]==='listing')return JSON.parse(r.data)
-   const [version,k,box]=JSON.parse(r.data),aad=[s,r.who,r.id,r.op,r.t,r.rev]
+ openData(u,s,p,data,who,id,op,t,rev){
+   if(s[2]==='listing')return JSON.parse(data)
+   const [version,k,box]=JSON.parse(data),aad=[s,who,id,op,t,rev]
    if(direct.has(s[2])){
      if(version!=='pair'||!isKey(k))return
      const self=pub(u.seed)
-     if(k!==self&&r.who!==self)return
-     const other=k===self?r.who:k
+     if(k!==self&&who!==self)return
+     const other=k===self?who:k
      return {...decrypt(pair(u.seed,other,s[1]),box,[...aad,k]),to:k}
    }
    if(version==='plain')return u.public&&!Object.keys(p.boxes).length?box:undefined
    const key=k===p.sig?this.key(u,s,p):u.past[k]||u.keys[version]
    if(key)return decrypt(key,box,aad)
  }
+ decode(u,s,p,r){
+   try{return this.openData(u,s,p,r.data,r.who,r.id,r.op,r.t,r.rev)}catch{return undefined}
+ }
+ sealData(u,s,p,op,id,obj,{to,who=pub(u.seed),t=now(),rev=t}={}){
+   const aad=[s,who,id,op,t,rev]
+   if(s[2]==='listing')return JSON.stringify(obj)
+   if(to)return JSON.stringify(['pair',to,encrypt(pair(u.seed,to,s[1]),obj,[...aad,to])])
+   if(u.public&&!Object.keys(p.boxes).length)return JSON.stringify(['plain',p.sig,obj])
+   const key=this.key(u,s,p);check(key,'This profile has no decryption key for the channel.')
+   return JSON.stringify([p.epoch,p.sig,encrypt(key,obj,aad)])
+ }
  encode(u,s,p,op,id,obj,{to,t=now(),rev=t}={}){
-   const self=pub(u.seed),aad=[s,self,id,op,t,rev]
-   let data
-   if(s[2]==='listing')data=JSON.stringify(obj)
-   else if(to)data=JSON.stringify(['pair',to,encrypt(pair(u.seed,to,s[1]),obj,[...aad,to])])
-   else if(u.public&&!Object.keys(p.boxes).length)data=JSON.stringify(['plain',p.sig,obj])
-   else{
-     const key=this.key(u,s,p);check(key,'This profile has no decryption key for the channel.')
-     data=JSON.stringify([p.epoch,p.sig,encrypt(key,obj,aad)])
-   }
+   const self=pub(u.seed),data=this.sealData(u,s,p,op,id,obj,{to,who:self,t,rev})
    return row(u,s,p,op,id,data,t,rev)
+ }
+ // v3 operation row: encrypted for the target document scope but signed against
+ // the logical channel stream so it is valid across pages/journal segments.
+ encodeOp(u,s,p,op,id,obj,{t=now(),rev=t}={}){
+   const self=pub(u.seed),data=this.sealData(u,s,p,op,id,obj,{who:self,t,rev})
+   const ps=this.policyScope(s)
+   return opRow(u,ps,p,op,id,data,t,rev)
  }
  async putEntry(u,s,op,obj,id=newId(),opts={}){
    const d=await this.read(s),who=pub(u.seed)
@@ -237,6 +269,29 @@ export class Native {
  // Head hints live in the channel's existing `activity` scope as signed rows
  // with id `pagination`; pages are `chat` scopes at deterministic slots.
  headScope(room,channel){return scope(room,'activity',channel)}
+ // Bounded discovery for deterministic chains (pages/journal segments) when a
+ // hint is missing or malicious: verify hint, probe 0..3, then exponential +
+ // binary search so a poisoned huge hint cannot hide existing history.
+ async discoverTail(verify,hint){
+  if(hint!==null&&hint!==undefined){const v=await verify(String(hint));if(v)return v}
+  let last=null
+  for(const p of ['0','1','2','3']){const v=await verify(p);if(v)last=v}
+  if(!last)return null
+  let good=BigInt(String(last.page??last.segment))
+  let probe=good+1n
+  for(let i=0;i<20;i++){
+   const v=await verify(probe.toString())
+   if(!v)break
+   last=v;good=probe;probe=good*2n+1n
+  }
+  let lo=good,hi=probe-1n
+  while(lo<hi){
+   const mid=(lo+hi+1n)/2n
+   const v=await verify(mid.toString())
+   if(v){last=v;lo=mid}else hi=mid-1n
+  }
+  return last
+ }
  pageScope(room,channel,page){return scope(room,'chat',pageSlot(channel,page))}
  atSoft(doc){return doc.rows.length>=this.pageSoft||enc(doc).length>=PAGE_SOFT_BYTES}
  atHard(doc){return doc.rows.length>=this.pageHard||enc(doc).length>=PAGE_HARD_BYTES}
@@ -274,22 +329,52 @@ export class Native {
   const rec=headRecord(channel,tail)
   return this.putEntry(u,this.headScope(room,channel),'score',rec,HEAD_ID)
  }
+
+ async journalHeadFromDoc(u,s,d,channel){
+  if(!d)return null
+  if(Object.keys(d.p.boxes).length){
+   const key=this.key(u,s,d.p)
+   if(key&&!u.past[d.p.sig]){u.past[d.p.sig]=key;this.persist()}
+  }
+  const hints=[]
+  for(const r of d.rows){
+   let x
+   try{x=this.decode(u,s,d.p,r)}catch{continue}
+   const rec=parseJournalHeadRecord(x,channel)
+   if(rec)hints.push({who:r.who,sig:r.sig,tailHint:rec.tailHint})
+  }
+  return mergeHeadHints(hints)
+ }
+ async readJournalHead(room,u,channel,d){
+  const s=this.headScope(room,channel)
+  if(!d){try{d=await this.readAbsent(s)}catch{return null}}
+  if(!d)return null
+  return this.journalHeadFromDoc(u,s,d,channel)
+ }
+ async putJournalHead(room,u,channel,tail){
+  return this.putEntry(u,this.headScope(room,channel),'score',journalHeadRecord(channel,tail),JOURNAL_HEAD_ID)
+ }
  async rosterKeys(room,space){
   const roster=await this.read(scope(room,'members'),true)
   return roster.rows.filter(x=>!space.blockedKeys?.includes(x.who)&&!space.blockedKeys?.includes(x.auth?.[0])).map(r=>r.who)
  }
- // Provision a deterministic page contract. Only the scope owner key can sign
- // a new contract's policy under the current WASM, so this is owner-only.
+ // Provision a deterministic v3 page contract. The policy snapshot is the
+ // owner-signed channel-root policy stored in the channel's chat root; any
+ // authorized member can create a page while the owner is offline.
  async ensureV3Page(room,u,space,channel,page){
   const c=space.channels.find(x=>x.id===channel)
   const who=pub(u.seed)
   check(c&&canPost(space,c,who,room),'You cannot post in this channel')
   const s=this.pageScope(room,channel,page)
   if(await this.peekDoc(s))return s
-  check(who===room,'This channel history page is full. The community owner must open Freecord to add the next page.')
-  const members=await this.rosterKeys(room,space)
-  try{await this.init(u,s,space,members)}
-  catch(e){if(await this.peekDoc(s))return s;throw e}
+  const root=await this.readAbsent(scope(room,'chat',channel))
+  check(root,'Channel storage is unavailable. Retry later.')
+  try{await this.net.create(s,{p:root.p,rows:[]})}
+  catch(e){
+   let exists
+   try{exists=await this.peekDoc(s)}catch{exists=null}
+   if(!exists)throw e
+  }
   return s
  }
  async enablePaged(room,u,space,channel){
@@ -309,44 +394,36 @@ export class Native {
   const legacyScope=scope(room,'chat',legacySlot)
   const d=await this.read(legacyScope)
   if(!this.atSoft(d))return {scope:legacyScope,space,doc:d,page:null}
-  if(who!==room){
-   if(d.rows.length<PAGE_CONTRACT_ROWS&&enc(d).length<5_600_000)return {scope:legacyScope,space,doc:d,page:null}
-   throw Error('This channel history is full. The community owner must open Freecord to add the next page.')
-  }
   await this.ensureV3Page(room,u,space,channel,'0')
   await this.putHead(room,u,channel,'0')
-  space=await this.enablePaged(room,u,space,channel)
+  if(who===room)space=await this.enablePaged(room,u,space,channel)
   return this.pagedWriteTarget(u,room,space,channel)
  }
  async pagedWriteTarget(u,room,space,channel){
   const who=pub(u.seed)
   let head=await this.readHead(room,u,channel)
+  const rootDoc=await this.readAbsent(scope(room,'chat',channel))
+  if(!rootDoc)throw Error('Channel storage is unavailable. Retry later.')
   let tail=head?.tailHint??null
   let doc=null
   // Locate a verifiable tail page; hints are advisory and may be stale or bad.
   const verify=async p=>{
    if(parsePage(p)===null)return null
    const s=this.pageScope(room,channel,p)
-   let exists
-   try{exists=await this.peekDoc(s)}catch{exists=null}
-   if(!exists)return null
-   try{return {page:p,doc:await this.read(s)}}catch{return null}
+   let d
+   try{d=await this.peekDoc(s)}catch{d=null}
+   if(!d||!this.freshPolicy(rootDoc,d))return null
+   return {page:p,scope:s,doc:d}
   }
-  if(tail!==null){const v=await verify(tail);if(v)doc=v.doc;else tail=null}
-  if(doc===null){
-   const key=room+':'+channel
-   const cached=this.tails.get(key)
-   if(cached){const v=await verify(cached);if(v){tail=v.page;doc=v.doc}}
+  let v=tail!==null?await verify(tail):null
+  if(!v){
+   const cached=this.tails.get(room+':'+channel)
+   if(cached)v=await verify(cached)
   }
-  if(doc===null){
-   for(const p of ['0','1','2','3']){
-    const v=await verify(p)
-    if(v){tail=v.page;doc=v.doc}
-   }
-  }
+  if(!v)v=await this.discoverTail(verify,null)
+  if(v){tail=v.page;doc=v.doc;if(v.scope)await this.read(v.scope)}
   if(doc===null){
    if(head)throw Error('History page unavailable. Retry when the community is back online.')
-   if(who!==room)throw Error('This channel has no history page yet. The community owner must open Freecord to create it.')
    await this.ensureV3Page(room,u,space,channel,'0')
    await this.putHead(room,u,channel,'0')
    tail='0';doc=await this.read(this.pageScope(room,channel,'0'))
@@ -356,21 +433,12 @@ export class Native {
    try{await this.putHead(room,u,channel,tail)}catch{}
   }
   // Advance over full pages (bounded loop; each iteration is a distinct page).
+  // Any authorized writer may provision the next page and advertise it.
   for(let guard=0;guard<32;guard++){
    if(!this.atSoft(doc))break
    const next=nextPage(tail)
-   if(who===room){
-    await this.ensureV3Page(room,u,space,channel,next)
-    await this.putHead(room,u,channel,next)
-   }else{
-    let exists
-    try{exists=await this.peekDoc(this.pageScope(room,channel,next))}catch{exists=null}
-    if(!exists){
-     if(this.atHard(doc))throw Error('This channel history page is full. The community owner must open Freecord to add the next page.')
-     break
-    }
-    try{await this.putHead(room,u,channel,next)}catch{}
-   }
+   await this.ensureV3Page(room,u,space,channel,next)
+   await this.putHead(room,u,channel,next)
    const v=await verify(next)
    if(!v)throw Error('History page unavailable. Retry when the community is back online.')
    tail=next;doc=v.doc
@@ -378,19 +446,20 @@ export class Native {
   this.tails.set(room+':'+channel,tail)
   return {scope:this.pageScope(room,channel,tail),space,doc,page:tail}
  }
- // Owner-side background provisioning: while the owner's client watches the
- // community, full tail pages roll over automatically (no manual page UI).
+ // Background provisioning: any authorized channel writer (not only the owner)
+ // creates the next deterministic page when the tail fills; the owner client
+ // additionally flips the legacy `paged` layout flag once.
  async autoProvision(room,u,space,soft){
-  if(pub(u.seed)!==room||!soft?.length)return
+  if(!soft?.length)return
   for(const item of soft){
    const key=room+':'+item.channel
    if(this.rollovers.has(key))continue
    const job=(async()=>{
     const cur=await this.layout(room,u)
     const c=cur.channels.find(x=>x.id===item.channel)
-    if(!c)return
-    if(c.paged){
-     const head=await this.readHead(room,u,item.channel)
+    if(!c||!canPost(cur,c,pub(u.seed),room))return
+    const head=await this.readHead(room,u,item.channel)
+    if(c.paged||head){
      if(!head){
       let exists
       try{exists=await this.peekDoc(this.pageScope(room,item.channel,'0'))}catch{exists=null}
@@ -417,12 +486,261 @@ export class Native {
      if(!this.atSoft(d))return
      await this.ensureV3Page(room,u,cur,c.id,'0')
      await this.putHead(room,u,c.id,'0')
-     await this.enablePaged(room,u,cur,c.id)
+     if(pub(u.seed)===room)await this.enablePaged(room,u,cur,c.id)
     }
    })().finally(()=>this.rollovers.delete(key))
    this.rollovers.set(key,job)
    try{await job}catch{}
   }
+ }
+ journalScope(room,channel,segment){return scope(room,'journal',journalSlot(channel,segment))}
+ // Create a deterministic journal segment if missing, using the owner-signed
+ // channel-root policy from the legacy chat root. Any authorized member can do it.
+ async ensureJournalSegment(room,u,space,channel,segment){
+  const c=space.channels.find(x=>x.id===channel)
+  const who=pub(u.seed)
+  check(c&&canPost(space,c,who,room),'You cannot post in this channel')
+  const s=this.journalScope(room,channel,segment)
+  if(await this.peekDoc(s))return s
+  const root=await this.readAbsent(scope(room,'chat',channel))
+  check(root,'Channel storage is unavailable. Retry later.')
+  try{await this.net.create(s,{p:root.p,rows:[]})}
+  catch(e){
+   let exists
+   try{exists=await this.peekDoc(s)}catch{exists=null}
+   if(!exists)throw e
+  }
+  return s
+ }
+ async journalWriteTarget(room,u,space,channel){
+  let head=await this.readJournalHead(room,u,channel)
+  const rootDoc=await this.readAbsent(scope(room,'chat',channel))
+  if(!rootDoc)throw Error('Channel storage is unavailable. Retry later.')
+  let tail=head?.tailHint??null
+  let doc=null
+  const verify=async seg=>{
+   if(parsePage(seg)===null)return null
+   const s=this.journalScope(room,channel,seg)
+   let d
+   try{d=await this.peekDoc(s)}catch{d=null}
+   if(!d||!this.freshPolicy(rootDoc,d))return null
+   return {segment:seg,page:seg,scope:s,doc:d}
+  }
+  let v=tail!==null?await verify(tail):null
+  if(!v){
+   const cached=this.journalTails?.get(room+':'+channel)
+   if(cached)v=await verify(cached)
+  }
+  if(!v)v=await this.discoverTail(verify,null)
+  if(v){tail=v.segment;doc=v.doc}
+  if(doc===null){
+   if(head)throw Error('Journal segment unavailable. Retry when the community is back online.')
+   await this.ensureJournalSegment(room,u,space,channel,'0')
+   await this.putJournalHead(room,u,channel,'0')
+   tail='0';doc=await this.read(this.journalScope(room,channel,'0'))
+  }
+  if(head===null){try{await this.putJournalHead(room,u,channel,tail)}catch{}}
+  for(let guard=0;guard<32;guard++){
+   if(doc.rows.length<JOURNAL_ROWS&&enc(doc).length<PAGE_HARD_BYTES)break
+   const next=nextPage(tail)
+   await this.ensureJournalSegment(room,u,space,channel,next)
+   await this.putJournalHead(room,u,channel,next)
+   const v=await verify(next)
+   if(!v)throw Error('Journal segment unavailable. Retry when the community is back online.')
+   tail=next;doc=v.doc
+  }
+  ;(this.journalTails||=new Map()).set(room+':'+channel,tail)
+  return {segment:tail,scope:this.journalScope(room,channel,tail),doc}
+ }
+ // Durable local outbox: every mutation is written here (persisted by the
+ // profile store) before its journal row is sent. States follow the protocol:
+ // pending -> journaled -> indexed -> available, or failed with retry.
+ outboxPut(rec){
+  ;(this.outbox||=new Map()).set(rec.op_id,rec)
+  this.saveStore()
+  return rec
+ }
+ outboxList(room){
+  const out=[...(this.outbox?.values()||[])]
+  return (room?out.filter(r=>r.room===room):out).map(r=>({op_id:r.op_id,room:r.room,channel:r.channel,kind:r.kind,logical_id:r.logical_id,state:r.state,error:r.error||null}))
+ }
+ async journalRecord(room,u,space,channel,kind,pageOp,logicalId,payload,opts={}){
+  const op_id=opts.opId||newId(),t=opts.t??now(),rev=opts.rev??t
+  const rec={op_id,room,channel,kind,page_op:pageOp,logical_id:logicalId,payload,t,rev,state:'pending',force_scope:opts.forceScope?.join('/')||null,page_t:opts.pageT??null,rev_for:!!opts.revFor}
+  this.outboxPut(rec)
+  return this.deliverRecord(rec,u,space,{forceScope:opts.forceScope||null,pageT:opts.pageT,revFor:!!opts.revFor})
+ }
+ async deliverRecord(rec,u,space,opts={}){
+  const root=this.users[rec.room]||u
+  try{
+   // Stage 1: journal row (durable operation record) before any chat page.
+   if(!rec.journaled){
+    const jt=await this.journalWriteTarget(rec.room,u,space,rec.channel)
+    const js=jt.scope,jp=jt.doc.p
+    const dataStr=this.sealData(u,js,jp,'op',rec.op_id,rec.payload,{who:pub(u.seed),t:rec.t,rev:rec.rev})
+    const env=JSON.stringify({op:rec.kind,id:rec.logical_id,data:dataStr})
+    const entry=opRow(u,scope(rec.room,'chat',rec.channel),jp,'op',rec.op_id,env,rec.t,rec.rev)
+    await this.update(js,{p:jp,rows:[entry]})
+    rec.journaled=true;rec.journal_scope=js.join('/');rec.state='journaled';rec.error=null
+    this.outboxPut(rec)
+   }
+   // Stage 2: materialize the index row in the chat target.
+   let target
+   if(opts.forceScope){
+    const doc=await this.read(opts.forceScope)
+    // callers may supply a per-op revision decision via opts.revFor
+    target={scope:opts.forceScope,doc,page:parsePageSlot(opts.forceScope[3])?.page??null}
+   }else{
+    target=await this.chatWriteTarget(u,rec.room,space,rec.channel)
+   }
+   if(rec.kind==='reaction'||rec.kind==='post'){
+    // For a fresh target, make the logical row id match the operation id sent
+    // on the wire; callers pass it explicitly for posts/reactions.
+   }
+   const doc=target.doc,p=doc.p
+   const isPage=target.page!==null
+   const priorRow=doc.rows.find(r=>r.who===pub(u.seed)&&r.id===rec.logical_id)
+   if(opts.revFor&&priorRow)rec.rev=Math.max(now(),priorRow.rev+1)
+   else if(priorRow)rec.rev=Math.max(rec.rev,priorRow.rev+1)
+   const entryT=opts.pageT??rec.t
+   const entry=isPage
+    ?this.encodeOp(u,target.scope,p,rec.page_op,rec.logical_id,rec.payload,{t:entryT,rev:rec.rev})
+    :this.encode(u,target.scope,p,rec.page_op,rec.logical_id,rec.payload,{t:entryT,rev:rec.rev})
+   await this.update(target.scope,{p,rows:[entry]})
+   rec.indexed=true;rec.state='indexed';rec.error=null;rec.index_scope=target.scope.join('/')
+   this.outboxPut(rec)
+   return {message_id:rec.logical_id.includes('.')?rec.logical_id:pub(u.seed)+'.'+rec.logical_id,message_row_id:rec.logical_id,purge_token:pub(u.seed)+'.'+rec.logical_id,op_id:rec.op_id,state:rec.state}
+  }catch(e){
+   rec.state=rec.journaled?'recovering':'pending'
+   rec.error=e?.message||String(e)
+   this.outboxPut(rec)
+   throw e
+  }
+ }
+ async retryOutbox(room){
+  const u=this.users[room]
+  check(u,'Unknown community')
+  const space=await this.layout(room,u)
+  const results=[]
+  for(const rec of [...(this.outbox?.values()||[])]){
+   if(rec.room!==room||rec.state==='indexed'||rec.state==='available')continue
+   try{
+    const fs=rec.force_scope?rec.force_scope.split('/'):null
+    const r=await this.deliverRecord(rec,u,space,{forceScope:fs,pageT:rec.page_t??undefined,revFor:!!rec.rev_for})
+    results.push({op_id:rec.op_id,state:rec.state,...r})
+   }catch(e){
+    results.push({op_id:rec.op_id,state:this.outbox.get(rec.op_id)?.state||'failed',error:e?.message||String(e)})
+   }
+  }
+  return {results}
+ }
+ retentionBackend(){
+  return {
+   get:async scope=>{
+    try{const b=await this.net.peek(scope);return b?new Uint8Array(b):null}catch(e){if(NOT_FOUND.test(e?.message||''))return null;throw e}
+   },
+   put:async(scope,bytes)=>{await this.net.put(scope,bytes)}
+  }
+ }
+ publicManifest(m){
+  return {...m,items:m.items.map(({state_b64,...x})=>x)}
+ }
+ async inventoryScopes(room,u){
+  const layout=await this.layout(room,u)
+  const scopes=[...allScopes(room,layout)]
+  for(const c of layout.channels){
+   const hs=this.headScope(room,c.id)
+   let hd
+   try{hd=await this.readAbsent(hs)}catch{hd=null}
+   if(!hd)continue
+   const head=this.headFromDoc(u,hs,hd,c.id)
+   const verifyP=async p=>{
+    if(parsePage(p)===null)return null
+    const s=this.pageScope(room,c.id,p)
+    let d
+    try{d=await this.peekDoc(s)}catch{d=null}
+    return d?{page:p,scope:s,doc:d}:null
+   }
+   const pv=await this.discoverTail(verifyP,head?.tailHint??null)
+   if(pv){
+    const tail=BigInt(pv.page)
+    if(tail<=100000n)for(let p=0n;p<=tail;p++){
+     const s=this.pageScope(room,c.id,p.toString())
+     let exists
+     try{exists=await this.peekDoc(s)}catch{exists=null}
+     if(!exists)break
+     scopes.push(s)
+    }
+   }
+   const jhead=this.journalHeadFromDoc(u,hs,hd,c.id)
+   const verifyJ=async p=>{
+    if(parsePage(p)===null)return null
+    const s=this.journalScope(room,c.id,p)
+    let d
+    try{d=await this.peekDoc(s)}catch{d=null}
+    return d?{page:p,scope:s,doc:d}:null
+   }
+   const jv=await this.discoverTail(verifyJ,jhead?.tailHint??null)
+   if(jv){
+    const tail=BigInt(jv.page)
+    if(tail<=100000n)for(let p=0n;p<=tail;p++){
+     const s=this.journalScope(room,c.id,p.toString())
+     let exists
+     try{exists=await this.peekDoc(s)}catch{exists=null}
+     if(!exists)break
+     scopes.push(s)
+    }
+   }
+  }
+  return scopes
+ }
+ async retentionManifest(room,u,replication=2){
+  const scopes=await this.inventoryScopes(room,u)
+  const manifest=await snapshotManifest(this.retentionBackend(),room,scopes,replication)
+  this.retention[room]=manifest;this.saveStore()
+  return this.publicManifest(manifest)
+ }
+ async retentionVerify(room,u,providers=1){
+  const manifest=this.retention[room]
+  check(manifest,'Create a retention manifest first')
+  const summary=await verifyManifest(this.retentionBackend(),manifest,providers)
+  this.saveStore()
+  return {summary,items:this.publicManifest(manifest).items}
+ }
+ async retentionRepair(room,u){
+  const manifest=this.retention[room]
+  check(manifest,'Create a retention manifest first')
+  const result=await repairManifest(this.retentionBackend(),manifest)
+  this.saveStore()
+  return result
+ }
+ async loadHistory(room,u,p={}){
+  const layout=await this.layout(room,u)
+  const c=layout.channels.find(x=>x.id===p.channel)
+  check(c,'Unknown channel')
+  const limit=Math.max(1,Math.min(16,Number(p.limit)||4))
+  let before=p.before_page!==undefined?parsePage(p.before_page):null
+  check(before!==null,'Invalid history cursor')
+  const pages=[];let next_before=null
+  for(let n=0n;n<BigInt(limit);n++){
+   if(before<=0n)break
+   const page=(before-1n).toString()
+   const s=this.pageScope(room,c.id,page)
+   let doc=null
+   try{doc=await this.peekDoc(s)}catch{doc=null}
+   if(doc){
+    const entries=[]
+    for(const r of doc.rows){
+      let x
+      try{x=this.decode(u,s,doc.p,r)}catch{x=undefined}
+      entries.push({who:r.who,id:r.id,op:r.op,t:r.t,rev:r.rev,data:x??null})
+    }
+    pages.push({page,slot:s[3],rows:doc.rows.length,version:doc.p.v,entries})
+   }
+   before=BigInt(page)
+   next_before=page
+  }
+  return {channel:c.id,before_page:p.before_page,pages,next_before,has_more:BigInt(next_before||'0')>0n}
  }
  makePolicy(u,s,space,members,d){
    const c=pageChannel(space,s[3])
@@ -434,12 +752,12 @@ export class Native {
    if(s[2]==='requests')write=space.openRequests?['*']:[]
    const epoch=u.epoch,p=d?.p,deny=sorted(space.blockedKeys||[])
    if(p&&eq(write,p.write)&&eq(deny,p.deny)&&p.epoch===epoch&&eq(read||[],Object.keys(p.boxes).sort()))return p
-   const v=(p?.v||0)+1,boxes={}
+   const v=(p?.v||0)+1,boxes={},signScope=this.policyScope(s)
    if(read){
      const key=secret()
-     for(const who of read)boxes[who]=encrypt(pair(u.seed,who,s[1]),key,[s,v,who])
+     for(const who of read)boxes[who]=encrypt(pair(u.seed,who,s[1]),key,[signScope,v,who])
    }
-   return policy(u.seed,s,{v,epoch,write,deny,boxes,carry:d?.rows.map(x=>x.sig).sort()||[]})
+   return policy(u.seed,signScope,{v,epoch,write,deny,boxes,carry:d?.rows.map(x=>x.sig).sort()||[]})
  }
  async init(u,s,space,members){
    const p=this.makePolicy(u,s,space,members),rows=[]
@@ -522,20 +840,47 @@ export class Native {
    // every existing page.
    const v3Scopes=[]
    for(const c of space.channels){
-    if(!c.paged)continue
     const hs=this.headScope(room,c.id)
     let hd
     try{hd=await this.readAbsent(hs)}catch{hd=null}
-    const head=hd?this.headFromDoc(u,hs,hd,c.id):null
-    if(!head)continue
-    const tail=BigInt(head.tailHint)
-    if(tail>100000n)continue
-    for(let p=0n;p<=tail;p++){
-     const s=this.pageScope(room,c.id,p.toString())
-     let exists
-     try{exists=await this.peekDoc(s)}catch{exists=null}
-     if(!exists)break
-     v3Scopes.push(s)
+    if(!hd)continue
+    const head=this.headFromDoc(u,hs,hd,c.id)
+    const verifyP=async p=>{
+     if(parsePage(p)===null)return null
+     const s=this.pageScope(room,c.id,p)
+     let d
+     try{d=await this.peekDoc(s)}catch{d=null}
+     return d?{page:p,scope:s,doc:d}:null
+    }
+    const pv=await this.discoverTail(verifyP,head?.tailHint??null)
+    if(pv){
+     const tail=BigInt(pv.page)
+     if(tail<=100000n)for(let p=0n;p<=tail;p++){
+      const s=this.pageScope(room,c.id,p.toString())
+      let exists
+      try{exists=await this.peekDoc(s)}catch{exists=null}
+      if(!exists)break
+      v3Scopes.push(s)
+     }
+    }
+    const jhead=this.journalHeadFromDoc(u,hs,hd,c.id)
+    const verifyJ=async p=>{
+     if(parsePage(p)===null)return null
+     const s=this.journalScope(room,c.id,p)
+     let d
+     try{d=await this.peekDoc(s)}catch{d=null}
+     return d?{page:p,scope:s,doc:d}:null
+    }
+    const jv=await this.discoverTail(verifyJ,jhead?.tailHint??null)
+    if(jv){
+     const tail=BigInt(jv.page)
+     if(tail<=100000n)for(let p=0n;p<=tail;p++){
+      const s=this.journalScope(room,c.id,p.toString())
+      let exists
+      try{exists=await this.peekDoc(s)}catch{exists=null}
+      if(!exists)break
+      v3Scopes.push(s)
+     }
     }
    }
    const old=new Map([...allScopes(room,prior),...v3Scopes].map(s=>[s.join('/'),s]))
@@ -602,60 +947,91 @@ export class Native {
      if(pageMemo.has(key))return pageMemo.get(key)
      const s=this.pageScope(room,channel,page)
      const docKey=s.join('/')
-     if(docs.has(docKey)){const v={s,doc:docs.get(docKey)};pageMemo.set(key,v);return v}
-     let exists
-     try{exists=await this.peekDoc(s)}catch{exists=null}
-     if(!exists){pageMemo.set(key,null);return null}
+     if(docs.has(docKey)){const v={page,s,doc:docs.get(docKey)};pageMemo.set(key,v);return v}
      let doc
-     try{doc=await this.read(s)}catch{pageMemo.set(key,null);return null}
-     const v={s,doc};pageMemo.set(key,v);return v
+     try{doc=await this.peekDoc(s)}catch{doc=null}
+     if(!doc||!this.freshPolicy(rootPol.get(channel),doc)){pageMemo.set(key,null);return null}
+     const v={page,s,doc};pageMemo.set(key,v);return v
+   }
+   const journalMemo=new Map()
+   const journalDocs=[]
+   const rootPol=new Map()
+   const verifyJournal=async(channel,segment)=>{
+     const key=channel+'|'+segment
+     if(journalMemo.has(key))return journalMemo.get(key)
+     const s=this.journalScope(room,channel,segment)
+     let doc
+     try{doc=await this.peekDoc(s)}catch{doc=null}
+     if(!doc||!this.freshPolicy(rootPol.get(channel),doc)){journalMemo.set(key,null);return null}
+     const v={s,doc,segment};journalMemo.set(key,v);return v
    }
    for(const c of layout.channels){
      const chHeadScope=this.headScope(room,c.id)
      const headDoc=docs.get(chHeadScope.join('/'))
+     rootPol.set(c.id,docs.get(scope(room,'chat',c.id).join('/'))?.p)
      if(!c.paged){
        const lastSlot=c.pages?.at(-1)||c.id
        const lastScope=scope(room,'chat',lastSlot)
        const d=docs.get(lastScope.join('/'))
        if(d&&this.atSoft(d))soft.push({channel:c.id})
-       continue
      }
      const head=this.headFromDoc(u,chHeadScope,headDoc,c.id)
-     let tail=head?.tailHint??null
-     let tailDoc=null
-     if(tail!==null){
-       const v=await verifyPage(c.id,tail)
-       if(v)tailDoc=v.doc
-       else tail=null
-     }
-     if(tail===null){
-       const cached=this.tails.get(room+':'+c.id)
-       if(cached){
-         const v=await verifyPage(c.id,cached)
-         if(v){tail=cached;tailDoc=v.doc}
+     if(c.paged||head){
+       let tail=head?.tailHint??null
+       let tailDoc=null
+       if(tail!==null){
+         const v=await verifyPage(c.id,tail)
+         if(v)tailDoc=v.doc
+         else tail=null
+       }
+       if(tail===null){
+         const cached=this.tails.get(room+':'+c.id)
+         if(cached){
+           const v=await verifyPage(c.id,cached)
+           if(v){tail=cached;tailDoc=v.doc}
+         }
+       }
+       if(tail===null){
+         const v=await this.discoverTail(p=>verifyPage(c.id,p),null)
+         if(v){tail=v.page;tailDoc=v.doc}
+       }
+       if(tail===null||!tailDoc){soft.push({channel:c.id})}
+       else{
+         this.tails.set(room+':'+c.id,tail)
+         if(this.atSoft(tailDoc))soft.push({channel:c.id})
+         // Only v3 rows count toward the history budget: a large legacy archive
+         // must never hide the newest deterministic pages.
+         let loaded=0,p=tail
+         for(let attempts=0;attempts<this.maxLoadPages&&p!==null&&loaded<historyTarget;attempts++){
+           const v=await verifyPage(c.id,p)
+           if(v){
+             const key=v.s.join('/')
+             if(!docs.has(key)){docs.set(key,v.doc);scopes.push(v.s)}
+             loaded+=v.doc.rows.length
+           }
+           if(p==='0')break
+           p=(BigInt(p)-1n).toString()
+         }
        }
      }
-     if(tail===null){
-       for(const p of ['0','1','2','3']){
-         const v=await verifyPage(c.id,p)
-         if(v){tail=p;tailDoc=v.doc}
-       }
+     // FreeJournal segments: immutable operation records discoverable via the
+     // activity journal head hint. Loaded newest-first within the same bound.
+     const jhead=this.journalHeadFromDoc(u,chHeadScope,headDoc,c.id)
+     let jseg=jhead?.tailHint??this.journalTails.get(room+':'+c.id)??null
+     let jv=jseg!==null?await verifyJournal(c.id,jseg):null
+     if(!jv){
+       const v=await this.discoverTail(seg=>verifyJournal(c.id,seg),null)
+       if(v){jseg=v.segment;jv=v}
      }
-     if(tail===null||!tailDoc){soft.push({channel:c.id});continue}
-     this.tails.set(room+':'+c.id,tail)
-     if(this.atSoft(tailDoc))soft.push({channel:c.id})
-     // Only v3 rows count toward the history budget: a large legacy archive
-     // must never hide the newest deterministic pages.
-     let loaded=0,p=tail
-     for(let attempts=0;attempts<this.maxLoadPages&&p!==null&&loaded<historyTarget;attempts++){
-       const v=await verifyPage(c.id,p)
-       if(v){
-         const key=v.s.join('/')
-         if(!docs.has(key)){docs.set(key,v.doc);scopes.push(v.s)}
-         loaded+=v.doc.rows.length
+     if(jv&&jseg){
+       this.journalTails.set(room+':'+c.id,jseg)
+       let jp=jseg,loadedJ=0
+       for(let attempts=0;attempts<this.maxLoadPages&&jp!==null&&loadedJ<historyTarget;attempts++){
+         const v=await verifyJournal(c.id,jp)
+         if(v){journalDocs.push(v);loadedJ+=v.doc.rows.length}
+         if(jp==='0')break
+         jp=(BigInt(jp)-1n).toString()
        }
-       if(p==='0')break
-       p=(BigInt(p)-1n).toString()
      }
    }
    for(const s of scopes){
@@ -686,7 +1062,7 @@ export class Native {
        if(kind==='audit'){logs.push({who,what:String(x.log),at});continue}
        if(kind==='requests'){requests.push({who,name:String(x.name||''),note:String(x.note||'')});continue}
        if(kind==='presence'){presence.push({who,at,status:String(x.status||'')});continue}
-       if(kind==='activity'){if(x.k==='pagination')continue;activity.push({who,at,c:slot,id,move:x.move,game:x.game});continue}
+       if(kind==='activity'){if(x.k==='pagination'||x.k==='journal')continue;activity.push({who,at,c:slot,id,move:x.move,game:x.game});continue}
        if(kind==='members'){
          if(layout.blockedKeys?.includes(who)||layout.blockedKeys?.includes(r.auth[0]))continue
          if(who===me){
@@ -723,6 +1099,59 @@ export class Native {
        messages.push(item);indexes.set(id,item)
      }
    }
+   // FreeJournal fallback materializes operations whose chat page index row is
+   // missing/displaced. Page rows win when present; the journal keeps the
+   // operation recoverable and deduped by logical message id.
+   const journalFallback=new Set()
+   const journalOps=[]
+   for(const {s:js,doc:jd,segment} of journalDocs){
+     topics.push({kind:'journal',slot:js[3],key:this.net.describe(js).id,rows:jd.rows.length,version:jd.p.v})
+     if(Object.keys(jd.p.boxes).length){
+       const key=this.key(u,js,jd.p)
+       if(key&&!u.past[jd.p.sig]){u.past[jd.p.sig]=key;save=true}
+       if(!key)continue
+     }
+     for(const r of jd.rows){
+       let env
+       try{env=JSON.parse(r.data)}catch{continue}
+       if(!env||typeof env.op!=='string'||typeof env.id!=='string'||typeof env.data!=='string')continue
+       let payload
+       try{payload=this.openData(u,js,jd.p,env.data,r.who,r.id,'op',r.t,r.rev)}catch{continue}
+       if(payload===undefined||payload===null)continue
+       journalOps.push({who:r.who,t:r.t,rev:r.rev,op:env.op,id:env.id,payload})
+     }
+   }
+   journalOps.sort((a,b)=>a.t-b.t||a.rev-b.rev||a.who.localeCompare(b.who)||a.id.localeCompare(b.id))
+   for(const o of journalOps){
+     const logical=o.who+'.'+o.id
+     if(o.op==='post'){
+       if(indexes.has(logical))continue
+       if(!o.payload||typeof o.payload!=='object'||typeof o.payload.text!=='string')continue
+       const channel=typeof o.payload.c==='string'?o.payload.c:null
+       if(!channel||!layout.channels.some(c=>c.id===channel))continue
+       const x={...o.payload,k:'post',c:channel}
+       delete x.options;delete x.event
+       const item={physical:'journal',message_id:logical,author:o.who,author_verifying_key:o.who,content:pack(x),timestamp:stamp(o.t),edited:!!x.edited,reply_to:x.parent?{message_id:x.parent}:null,reactions:{},reactors:{},source:'chat',slot:channel}
+       messages.push(item);indexes.set(logical,item);journalFallback.add(logical)
+     }else if(o.op==='reaction'){
+       const p=o.payload
+       if(!p||typeof p.post!=='string'||!journalFallback.has(p.post))continue
+       if(typeof p.emoji!=='string'||p.emoji.length>40||Object.hasOwn(Object.prototype,p.emoji))continue
+       const slot=indexes.get(p.post)?.slot
+       if(slot)reactions.push({who:o.who,post:p.post,emoji:p.emoji,enabled:!!p.enabled,slot})
+     }else if(o.op==='edit'){
+       const item=indexes.get(logical)
+       if(!item||!journalFallback.has(logical))continue
+       if(o.payload&&typeof o.payload==='object'&&typeof o.payload.text==='string'){
+         const x={...unpack(item.content),...o.payload,k:'post',c:item.slot,edited:true}
+         item.content=pack(x);item.edited=true
+       }
+     }else if(o.op==='delete'){
+       const item=indexes.get(logical)
+       if(!item||!journalFallback.has(logical))continue
+       messages=messages.filter(m=>m.message_id!==logical);indexes.delete(logical)
+     }
+   }
    // Repair own member profile signed by an older ephemeral global key (e.g. a
    // join that created the vault after the membership link was written).
    for(const profile of profileFixes)await this.putEntry(u,scope(room,'members'),'profile',profile,'profile')
@@ -741,11 +1170,15 @@ export class Native {
    const seenMsg=new Set()
    messages=messages.filter(m=>{if(seenMsg.has(m.message_id))return false;seenMsg.add(m.message_id);return true})
    messages.sort((a,b)=>a.timestamp.localeCompare(b.timestamp)||a.message_id.localeCompare(b.message_id))
-   // Owner client provisions the next deterministic page automatically when a
-   // tail is (nearly) full; other clients discover it on their next snapshot.
-   if(me===room&&soft.length){
+   // Any authorized channel writer can provision the next deterministic page
+   // (and journal segment) when a tail is nearly full; the owner is optional.
+   if(soft.length){
      const unique=[...new Map(soft.map(x=>[x.channel,x])).values()]
      await this.autoProvision(room,u,layout,unique)
+   }
+   // Best-effort automatic retry of pending/recovering outbox operations.
+   if([...(this.outbox?.values()||[])].some(r=>r.room===room&&['pending','recovering'].includes(r.state))){
+     try{await this.retryOutbox(room)}catch{}
    }
    const effective={...layout,channels:layout.channels.filter(c=>!c.read||me===room||layout.assign[me]===c.read)}
    const meInfo={verifying_key:me,member_id:me,nickname:u.nick,room,is_owner:me===room}
@@ -1125,6 +1558,31 @@ export class Native {
    return 'Member'
  }
  async dispatch(op,p){
+   if(op==='delivery'){
+     const u=this.users[p.room]
+     check(u,'Unknown community')
+     // Mark journaled+indexed records available when both contracts are
+     // currently readable; this is local verification, not a replication SLA.
+     for(const rec of this.outbox?.values()||[]){
+      if(rec.room!==p.room||rec.state!=='indexed')continue
+      try{
+       const j=rec.journal_scope?await this.peekDoc(rec.journal_scope.split('/')):null
+       const i=rec.index_scope?await this.peekDoc(rec.index_scope.split('/')):null
+       if(j&&i){rec.state='available';this.outboxPut(rec)}
+      }catch{}
+     }
+     return {items:this.outboxList(p.room)}
+   }
+   if(op==='retry')return this.retryOutbox(p.room)
+   if(['retention-manifest','retention-verify','retention-repair','history'].includes(op)){
+     const {room}=p
+     check(isKey(room)&&Object.hasOwn(this.users,room),'Unknown community')
+     const u=this.users[room]
+     if(op==='retention-manifest')return this.retentionManifest(room,u,Number(p.replication)||2)
+     if(op==='retention-verify')return this.retentionVerify(room,u,Number(p.providers)||1)
+     if(op==='retention-repair')return this.retentionRepair(room,u)
+     return this.loadHistory(room,u,p)
+   }
    if(op==='discover-list')return this.discoverList()
    if(op==='join-public')return this.joinPublic(p)
    if(op==='rooms')return this.rooms()
@@ -1281,9 +1739,7 @@ export class Native {
      check(c&&canPost(space,c,self,room),'You cannot post in this channel')
      if(op==='react'||op==='unreact'){
        const emoji=str(p.emoji,40)
-       const target=await this.chatWriteTarget(u,room,space,slot)
-       space=target.space
-       return this.putEntry(u,target.scope,'reaction',{post:p.id,emoji,enabled:op==='react'},ident(['reaction',p.id,emoji]))
+       return this.journalRecord(room,u,space,slot,'reaction','reaction',ident(['reaction',p.id,emoji]),{post:p.id,emoji,enabled:op==='react'})
      }
      if(x.k==='vote')return this.putEntry(u,scope(room,'votes',page),'vote',{id:x.id,option:x.option},ident(x.id))
      if(x.k==='call')return this.putEntry(u,scope(room,'calls',slot),'call',x,'call')
@@ -1291,30 +1747,17 @@ export class Native {
      if(['delete','edit'].includes(op)){
        check(prior.author===self,'You can only change your own messages')
        const obj={...unpack(prior.content),text:x.text,edited:true}
-       return this.putEntry(u,scope(room,prior.source,prior.physical),op==='delete'?'delete':prior.source==='chat'?'post':obj.event?'event':'poll',op==='delete'?{}:obj,p.id.split('.')[1],{t:Date.parse(prior.timestamp)})
+       const pageOp=op==='delete'?'delete':prior.source==='chat'?'post':obj.event?'event':'poll'
+       if(prior.source==='chat'&&c.type!=='announcement'){
+        return this.journalRecord(room,u,space,slot,op,pageOp,p.id.split('.')[1],op==='delete'?{}:obj,{forceScope:scope(room,prior.source,prior.physical),pageT:Date.parse(prior.timestamp),revFor:true})
+       }
+       return this.putEntry(u,scope(room,prior.source,prior.physical),pageOp,op==='delete'?{}:obj,p.id.split('.')[1],{t:Date.parse(prior.timestamp)})
      }
      check(x.k==='post'&&typeof x.text==='string'&&enc(x).length<=Math.min(space.size||64000,64000))
      const event=x.event?'event':x.options?'poll':'post'
      const payload={...x,parent:op==='reply'?p.id:null}
      if(event==='post'){
-      const deliver=async attempt=>{
-       const target=await this.chatWriteTarget(u,room,space,slot)
-       space=target.space
-       try{return await this.putEntry(u,target.scope,'post',payload)}
-       catch(e){
-        // Concurrent writers can fill the page between our count and the update.
-        // The owner rolls to the next deterministic page and retries once with a
-        // fresh scope signature while keeping the same logical message id.
-        if(attempt===0&&self===room&&target.page!==null){
-         const next=nextPage(target.page)
-         await this.ensureV3Page(room,u,space,slot,next)
-         await this.putHead(room,u,slot,next)
-         return this.putEntry(u,this.pageScope(room,slot,next),'post',payload)
-        }
-        throw e
-       }
-      }
-      return deliver(0)
+      return this.journalRecord(room,u,space,slot,'post','post',newId(),payload)
      }
      return this.putEntry(u,scope(room,'events',page),event,payload)
    }

@@ -414,3 +414,167 @@ fn ext_edit_rev_wins_like_other_kinds() {
     let m2 = merge(edit.clone(), del, &s).unwrap();
     assert_eq!(m2.rows[0].rev, 2);
 }
+
+// --- v3 delegated page policy + FreeJournal operation signatures ---
+
+fn channel_root(owner: &str, channel: &str) -> Scope {
+    ("freecord.v2".into(), owner.into(), "chat".into(), channel.into())
+}
+fn v3_scope(owner: &str, kind: &str, slot: &str) -> Scope {
+    ("freecord.v2".into(), owner.into(), kind.into(), slot.into())
+}
+fn root_policy(owner: &KeyPair, root: &Scope) -> Policy {
+    signed_policy(owner, root)
+}
+fn member_auth(owner: &KeyPair, member: &KeyPair, owner_key: &str) -> Vec<String> {
+    let member_key = key_str(member);
+    let admit = sign(owner, &("admit", owner_key, &member_key));
+    let join = sign(member, &("join", owner_key, &member_key));
+    vec![member_key, admit, join]
+}
+fn op_entry(
+    root: &Scope,
+    member: &KeyPair,
+    s: &Scope,
+    p: &Policy,
+    auth: Vec<String>,
+    id: &str,
+    op: &str,
+    data: &str,
+) -> Entry {
+    let mut e = Entry {
+        who: key_str(member),
+        id: id.into(),
+        op: op.into(),
+        t: 1,
+        rev: 1,
+        data: data.into(),
+        auth,
+        policy: p.sig.clone(),
+        sig: String::new(),
+    };
+    let channel = page_channel(s).unwrap();
+    let sig = sign(
+        member,
+        &("op", &root.1, channel, &e.policy, &e.who, &e.id, &e.op, e.t, e.rev, &e.data, &e.auth),
+    );
+    e.sig = sig;
+    e
+}
+
+#[test]
+fn v3_slot_validation_is_canonical() {
+    let owner = "K".repeat(43);
+    let ok = v3_scope(&owner, "chat", "v3p-42-general");
+    assert!(scope(&bytes(&ok).unwrap()).is_ok());
+    let ok_j = v3_scope(&owner, "journal", "v3j-0-general");
+    assert!(scope(&bytes(&ok_j).unwrap()).is_ok());
+    for bad in ["v3p-01-general", "v3p--1-general", "v3p-1", "v3p-18446744073709551616-general"] {
+        let s = v3_scope(&owner, "chat", bad);
+        assert!(scope(&bytes(&s).unwrap()).is_err(), "{bad}");
+    }
+    // v3p slots only exist for chat, v3j only for journal.
+    let wrong = v3_scope(&owner, "journal", "v3p-0-general");
+    assert!(scope(&bytes(&wrong).unwrap()).is_err());
+}
+
+#[test]
+fn member_can_provision_v3_page_with_owner_root_policy() {
+    let owner = kp(11);
+    let member = kp(12);
+    let owner_key = key_str(&owner);
+    let root = channel_root(&owner_key, "general");
+    let p = root_policy(&owner, &root);
+    // Member constructs page state with the owner-signed root policy snapshot.
+    let page = v3_scope(&owner_key, "chat", "v3p-0-general");
+    let d = Doc { p: p.clone(), rows: vec![] };
+    assert!(d.check(&page).is_ok(), "delegated root policy valid on page");
+    // Another channel cannot reuse a policy signed for a different channel root.
+    let other = v3_scope(&owner_key, "chat", "v3p-0-other");
+    assert!(Doc { p: p.clone(), rows: vec![] }.check(&other).is_err());
+    // Journal segment also accepts root-delegated policy.
+    let j = v3_scope(&owner_key, "journal", "v3j-0-general");
+    assert!(Doc { p: p.clone(), rows: vec![] }.check(&j).is_ok());
+    // Forged page policy signed by the member is refused.
+    let fake = signed_policy(&member, &root);
+    assert!(Doc { p: fake, rows: vec![] }.check(&page).is_err());
+}
+
+#[test]
+fn op_signature_is_valid_on_page_and_journal_only_for_members() {
+    let owner = kp(21);
+    let member = kp(22);
+    let owner_key = key_str(&owner);
+    let root = channel_root(&owner_key, "general");
+    let p = root_policy(&owner, &root);
+    let auth = member_auth(&owner, &member, &owner_key);
+    let page = v3_scope(&owner_key, "chat", "v3p-3-general");
+    let e = op_entry(&root, &member, &page, &p, auth.clone(), "m1", "post", "{\"k\":\"post\",\"c\":\"general\",\"text\":\"hi\"}");
+    let keep = BTreeSet::new();
+    let mut certs = BTreeSet::new();
+    assert!(e.check(&page, &p, &keep, &mut certs).is_ok());
+    // Same signed operation is valid in the channel journal.
+    let j = v3_scope(&owner_key, "journal", "v3j-0-general");
+    let mut certs = BTreeSet::new();
+    let env = r#"{"op":"post","id":"m1","data":"sealed"}"#;
+    let je = op_entry(&root, &member, &j, &p, auth.clone(), "op1", "op", env);
+    assert!(je.check(&j, &p, &keep, &mut certs).is_ok());
+    // Journal refuses old page-scope signatures.
+    let mut old = Entry { who: key_str(&member), id: "op2".into(), op: "op".into(), t: 1, rev: 1, data: env.into(), auth, policy: p.sig.clone(), sig: String::new() };
+    old.sig = sign(&member, &("entry", &j, &old.policy, &old.who, &old.id, &old.op, old.t, old.rev, &old.data, &old.auth));
+    let mut certs = BTreeSet::new();
+    assert!(old.check(&j, &p, &keep, &mut certs).is_err());
+    // Unauthorized signer without membership cert is rejected.
+    let stranger = kp(23);
+    let forged = op_entry(&root, &stranger, &page, &p, vec![], "m2", "post", "{}");
+    let mut certs = BTreeSet::new();
+    assert!(forged.check(&page, &p, &keep, &mut certs).is_err());
+}
+
+#[test]
+fn hundred_writer_merge_is_order_independent_and_bounded() {
+    let s = channel();
+    let base = Doc {
+        p: Policy {
+            v: 1,
+            epoch: 1,
+            write: vec!["*".into()],
+            deny: vec![],
+            carry: vec![],
+            boxes: BTreeMap::new(),
+            sig: "p".into(),
+        },
+        rows: vec![],
+    };
+    let docs: Vec<Doc> = (0..100)
+        .map(|i| Doc {
+            p: base.p.clone(),
+            rows: vec![Entry {
+                who: format!("w{i:042}"),
+                id: format!("m{i}"),
+                op: "post".into(),
+                t: i as u64,
+                rev: 1,
+                data: format!("{{\"k\":\"post\",\"c\":\"general\",\"text\":\"m{i}\"}}"),
+                auth: vec![],
+                policy: "p".into(),
+                sig: format!("s{i:04}"),
+            }],
+        })
+        .collect();
+    let mut merged = base.clone();
+    for d in &docs {
+        merged = merge(merged, d.clone(), &s).unwrap();
+    }
+    assert_eq!(merged.rows.len(), 100);
+    let mut reversed = base;
+    for d in docs.iter().rev() {
+        reversed = merge(reversed, d.clone(), &s).unwrap();
+    }
+    assert_eq!(merged, reversed);
+    // Idempotent and associative over splits.
+    assert_eq!(merge(merged.clone(), merged.clone(), &s).unwrap(), merged);
+    let left = docs[..37].iter().fold(Doc { p: merged.p.clone(), rows: vec![] }, |a, b| merge(a, b.clone(), &s).unwrap());
+    let right = docs[37..].iter().fold(Doc { p: merged.p.clone(), rows: vec![] }, |a, b| merge(a, b.clone(), &s).unwrap());
+    assert_eq!(merge(left, right, &s).unwrap(), merged);
+}
