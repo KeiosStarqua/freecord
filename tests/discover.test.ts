@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DISCOVER_SCOPE, DISCOVER_CATEGORIES, discoverBody, makeDiscoverEntry, validDiscoverEntry, openDiscoverEntries } from '../packages/transport/src/discover.mjs';
+import { DISCOVER_SCOPE, DISCOVER_CATEGORIES, discoverBody, makeDiscoverEntry, validDiscoverEntry, openDiscoverEntries } from '../packages/transport/src/discover.ts';
 import { secret, pub, sign } from '@freecord/crypto';
 
 const invite = () => 'FC2.' + 'abcDEF123_-'.repeat(10); // valid FC2. + [A-Za-z0-9_-]

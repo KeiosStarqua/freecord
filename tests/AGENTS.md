@@ -13,7 +13,7 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 - `vault.test.ts`: unit test `node:test` cho BIP-39 24 từ, dẫn xuất khóa nhất quán giữa thiết bị, backup v4 Argon2id/AES-GCM không lộ khóa, sai phrase/ciphertext bị sửa phải fail, và migrate v3→v4 giữ nguyên public key.
 - `format.test.ts`: unit test `node:test` cho `apps/web/src/format.ts` (`formatFileSize` B/KiB/MiB, giá trị thiếu/âm).
 - `contracts-registry.test.ts`: unit test `node:test` cho `packages/contract-artifacts/contracts.json` schema v2 — `current` khớp blake3 wasm, `protocol`/`minProtocol`/`schema` là số nguyên, `legacy` hợp lệ (có thể rỗng), `publisher`/`pointer` null hoặc hợp lệ và chữ ký pointer khớp khóa publisher; `discover.hash` khớp blake3 `freecord-discover.wasm`.
-- `discover.test.ts`: unit test `node:test` cho wire helpers Discover (`packages/transport/src/discover.mjs`): ký/verify, từ chối sửa nội dung/chữ ký, giới hạn trường và lọc tombstone.
+- `discover.test.ts`: unit test `node:test` cho wire helpers Discover (`packages/transport/src/discover.ts`): ký/verify, từ chối sửa nội dung/chữ ký, giới hạn trường và lọc tombstone.
 - `discover.ts`: peer cục bộ cho Public community + thư mục Discover (`discover-list`, `join-public`, cập nhật metadata, tắt Public xoay epoch/mã mời cũ vô hiệu, publish lại, nhiều cộng đồng).
 - `release.ts`: release registry contract trên peer cục bộ (khóa publisher tạm): bản ghi ký bằng JS được WASM chấp nhận, `issued` mới nhất thắng và bản cũ không rollback, bản giả bị từ chối, client cũ với pointer bundle lỗi thời thấy `upgrade-available` qua contract. Unit `adopt`/`release.hash` nằm trong `transport-resolver.test.ts`.
 - `contract.ts`: ACL/chữ ký/mã hóa/apply/receipt qua peer cục bộ và `Client`.

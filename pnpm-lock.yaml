@@ -361,6 +361,16 @@ importers:
       '@noble/hashes':
         specifier: 2.5.1
         version: 2.5.1
+    devDependencies:
+      '@freecord/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
   packages/ui:
     dependencies:
