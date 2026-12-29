@@ -5,6 +5,7 @@ import { FreeMedia, MemoryStore, decodeReference, checkDescriptorContext } from 
 import { WebMediaTransport } from '../features/media/media-transport.ts'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
 import { esc, cIcon, time, day, emoji, color, avatarIndex, nick, role, hue, rich } from '../view.ts'
+import { formatFileSize } from '../format.ts'
 import { Voice } from '../voice.ts'
 import type { ReactNode } from 'react'
 import {
@@ -588,7 +589,14 @@ export class FreecordController {
       p.mediaError = info.manifest ? '' : info.error || 'MANIFEST_UNAVAILABLE'
       p.mediaName = info.manifest?.name || 'Attachment'
       if (info.manifest)
-        p.file = { url, name: info.manifest.name, media: true, image, mime: info.manifest.mime }
+        p.file = {
+          url,
+          name: info.manifest.name,
+          media: true,
+          image,
+          mime: info.manifest.mime,
+          sizeLabel: formatFileSize(info.manifest.originalSize),
+        }
     } catch (e: any) {
       p.mediaHydrated = true
       p.mediaError = e?.code || 'UNAVAILABLE'

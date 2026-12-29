@@ -27,4 +27,14 @@ await spec('attachment review shows size and removes cleanly', async (lab) => {
   await context.getByText('Manta_Rigged.blend').waitFor({ state: 'hidden' });
   assert.match(await page.locator('#chat').innerText(), /Here is the rig/);
   lab.step('attached file still sends with its message');
+
+  const card = page.locator('button.file').filter({ hasText: 'Manta_Rigged.blend' }).first();
+  await card.waitFor({ timeout: 40000 });
+  await card.getByText('1.5 MiB').waitFor();
+  await card.getByText('BLEND file').waitFor();
+  await card.click();
+  const save = page.locator('[role="dialog"] a[download="Manta_Rigged.blend"]');
+  await save.waitFor({ timeout: 40000 });
+  await page.locator('[role="dialog"] button[aria-label="Close dialog"]').click();
+  lab.step('uploaded file card shows size and type, opens the download preview');
 });

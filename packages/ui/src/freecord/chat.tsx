@@ -7,7 +7,47 @@ export function RichText({ html, className }: { html: string; className?: string
   return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
-export type ChatFile = { url: string; name: string; media?: boolean; image?: boolean; mime?: string }
+export type ChatFile = {
+  url: string
+  name: string
+  media?: boolean
+  image?: boolean
+  mime?: string
+  sizeLabel?: string
+}
+
+function fileMeta(file: ChatFile): string {
+  const ext = /\.([A-Za-z0-9]{1,8})$/.exec(file.name)?.[1]
+  return [file.sizeLabel, ext ? ext.toUpperCase() + ' file' : ''].filter(Boolean).join(' · ')
+}
+
+const FILE_CARD =
+  'file group my-10 inline-flex max-w-full items-center gap-12 rounded-5xl border border-border bg-surface p-12 text-left align-top transition-colors hover:border-purple'
+
+function FileCardBody({ file, meta }: { file: ChatFile; meta: string }) {
+  return (
+    <>
+      <span
+        className="grid h-36 w-36 flex-none place-items-center rounded-3xl bg-field text-highlight"
+        aria-hidden="true"
+      >
+        <Icon name="FileText" size={18} />
+      </span>
+      <span className="flex min-w-0 flex-auto flex-col gap-2">
+        <span className="min-w-0 break-words text-md font-medium leading-content text-text" title={file.name}>
+          {file.name}
+        </span>
+        {meta ? <span className="min-w-0 break-words text-sm tabular-nums text-sub">{meta}</span> : null}
+      </span>
+      <span
+        className="grid h-32 w-32 flex-none place-items-center rounded-2xl bg-field text-sub transition-colors group-hover:bg-tint group-hover:text-highlight"
+        aria-hidden="true"
+      >
+        <Icon name="Download" size={16} />
+      </span>
+    </>
+  )
+}
 
 export function Media({
   id,
@@ -30,7 +70,12 @@ export function Media({
       </button>
     )
   if (!file)
-    return unavailable ? <small>{unavailableText || 'Attachment unavailable right now'}</small> : null
+    return unavailable ? (
+      <span className="my-10 inline-flex max-w-full items-center gap-8 rounded-3xl border border-border bg-surface px-12 py-9 text-sm text-sub">
+        <Icon name="TriangleAlert" size={15} />
+        <span className="min-w-0 break-words">{unavailableText || 'Attachment unavailable right now'}</span>
+      </span>
+    ) : null
   if (file.image && file.url)
     return (
       <button {...bind('preview', id)} className="picture">
@@ -44,19 +89,28 @@ export function Media({
       </button>
     )
   if (file.url.startsWith('data:audio/')) return <audio controls preload="metadata" src={file.url} />
+  const meta = fileMeta(file)
+  const label = meta ? `, ${meta}` : ''
   if (file.media)
     return (
-      <button {...bind('preview', id)} className="file">
-        <Icon name="File" size={22} />
-        {file.name}
-        <Icon name="Download" />
+      <button
+        {...bind('preview', id)}
+        className={FILE_CARD}
+        aria-label={`Open ${file.name}${label}`}
+        title="Open attachment"
+      >
+        <FileCardBody file={file} meta={meta} />
       </button>
     )
   return (
-    <a href={file.url} className="file" download={file.name}>
-      <Icon name="File" size={22} />
-      {file.name}
-      <Icon name="Download" />
+    <a
+      href={file.url}
+      className={FILE_CARD}
+      download={file.name}
+      aria-label={`Download ${file.name}${label}`}
+      title="Download attachment"
+    >
+      <FileCardBody file={file} meta={meta} />
     </a>
   )
 }

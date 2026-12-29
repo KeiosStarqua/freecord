@@ -803,7 +803,6 @@ button.spoiler.revealed {
   color: inherit;
   background: var(--field);
 }
-.file,
 .join,
 .ribbon,
 .poll {
@@ -812,12 +811,6 @@ button.spoiler.revealed {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-}
-.file {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  overflow-wrap: anywhere;
 }
 .poll {
   max-width: 430px;
