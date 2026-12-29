@@ -159,6 +159,30 @@ try {
   const longView = await snap(a)
   assert.ok(longView.posts.some((p: any) => p.text === longText), 'long text survives journal + page index')
 
+  // An unavailable journal segment (e.g. timed-out GET for v3j-3-general) must
+  // degrade to the older reachable segments instead of failing the snapshot.
+  await a.putJournalHead(room, a.users[room], 'general', '3')
+  const origPeek = a.net.peek.bind(a.net)
+  let journalHits = 0
+  a.net.peek = async (s: any) => {
+    if (s?.[2] === 'journal' && s?.[3] === 'v3j-3-general') {
+      journalHits++
+      throw Error('check journal:v3j-3-general: Request timeout')
+    }
+    return origPeek(s)
+  }
+  try {
+    const rawUnavailable = await a.call('snapshot', { room })
+    assert.ok(rawUnavailable.messages.length > 0, 'snapshot survives a timed-out journal segment')
+    assert.ok(rawUnavailable.messages.some((m: any) => m.content.includes('v3-0-a')))
+    const rawAgain = await a.call('snapshot', { room })
+    assert.ok(rawAgain.messages.length > 0)
+    assert.equal(journalHits, 1, 'timed-out segment is backed off instead of retried every poll')
+  } finally {
+    a.net.peek = origPeek
+  }
+  console.log('✓ unavailable journal segment falls back to reachable history without failing snapshot')
+
   // Retention manifest on a real peer verifies availability; repair is a no-op
   // when all contracts are present (loss simulation is covered by unit test).
   const manifest = await d.call('retention-manifest', { room, replication: 2 })

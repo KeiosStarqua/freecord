@@ -73,7 +73,7 @@ export class Native {
    const outbox=doc[OUTBOX_KEY]
    this.outbox=new Map(Array.isArray(outbox)?outbox.map(r=>[r.op_id,r]):[])
    this.retention=doc[RETENTION_KEY]&&typeof doc[RETENTION_KEY]==='object'&&!Array.isArray(doc[RETENTION_KEY])?doc[RETENTION_KEY]:{}
-   this.pageSoft=PAGE_SOFT_ENTRIES;this.pageHard=PAGE_HARD_ENTRIES;this.maxLoadPages=8;this.tails=new Map();this.journalTails=new Map();this.rollovers=new Map()
+   this.pageSoft=PAGE_SOFT_ENTRIES;this.pageHard=PAGE_HARD_ENTRIES;this.maxLoadPages=8;this.tails=new Map();this.journalTails=new Map();this.missingPeek=new Map();this.rollovers=new Map()
    this.net=new Transport(url,wasm,id=>{
      if(id)this.cache.delete(id);else this.cache.clear()
      this.changes.set(id,(this.changes.get(id)||0)+1)
@@ -305,6 +305,25 @@ export class Native {
   const bytes=await this.net.peek(s)
   return bytes?dec(bytes):null
  }
+ // Snapshot probing is best-effort: a missing/unavailable optional contract must
+ // never fail the whole channel view. Remember failures briefly so a timed-out
+ // journal/page candidate is not re-probed on every poll.
+ async snapshotPeek(s){
+  const key=s.join('/'),t=Date.now()
+  if((this.missingPeek.get(key)||0)>t)return null
+  try{
+   const doc=await this.peekDoc(s)
+   this.missingPeek.delete(key)
+   return doc
+  }catch(e){
+   if(this.missingPeek.size>=512){
+    const oldest=this.missingPeek.keys().next().value
+    if(oldest!==undefined)this.missingPeek.delete(oldest)
+   }
+   this.missingPeek.set(key,t+30000)
+   return null
+  }
+ }
  headFromDoc(u,s,d,channel){
   if(!d)return null
   if(Object.keys(d.p.boxes).length){
@@ -333,7 +352,7 @@ export class Native {
   return this.putEntry(u,this.headScope(room,channel),'score',rec,HEAD_ID)
  }
 
- async journalHeadFromDoc(u,s,d,channel){
+ journalHeadFromDoc(u,s,d,channel){
   if(!d)return null
   if(Object.keys(d.p.boxes).length){
    const key=this.key(u,s,d.p)
@@ -951,7 +970,7 @@ export class Native {
      const s=this.pageScope(room,channel,page)
      const docKey=s.join('/')
      if(docs.has(docKey)){const v={page,s,doc:docs.get(docKey)};pageMemo.set(key,v);return v}
-     const doc=await this.peekDoc(s)
+     const doc=await this.snapshotPeek(s)
      if(!doc||!this.freshPolicy(rootPol.get(channel),doc)){pageMemo.set(key,null);return null}
      const v={page,s,doc};pageMemo.set(key,v);return v
    }
@@ -962,7 +981,7 @@ export class Native {
      const key=channel+'|'+segment
      if(journalMemo.has(key))return journalMemo.get(key)
      const s=this.journalScope(room,channel,segment)
-     const doc=await this.peekDoc(s)
+     const doc=await this.snapshotPeek(s)
      if(!doc||!this.freshPolicy(rootPol.get(channel),doc)){journalMemo.set(key,null);return null}
      const v={s,doc,segment};journalMemo.set(key,v);return v
    }
