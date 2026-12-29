@@ -358,7 +358,7 @@ export class Native {
  async snapshot(room,u){
    const layout=await this.layout(room,u),me=pub(u.seed)
    const members=[],messages=[],inbox=new Map(),topics=[],logs=[],requests=[],activity=[],presence=[],reports=[],moderation=[]
-   const decisions=new Map(),indexes=new Map(),reactions=[],purged=new Set(),docs=new Map()
+   const decisions=new Map(),indexes=new Map(),reactions=[],purged=new Set(),docs=new Map(),profileFixes=[]
    let save=false
    const scopes=allScopes(room,layout).filter(s=>(!['requests','admissions'].includes(s[2])||me===room))
    for(let i=0;i<scopes.length;i+=5){
@@ -395,6 +395,13 @@ export class Native {
        if(kind==='activity'){activity.push({who,at,c:slot,id,move:x.move,game:x.game});continue}
        if(kind==='members'){
          if(layout.blockedKeys?.includes(who)||layout.blockedKeys?.includes(r.auth[0]))continue
+         if(who===me){
+           const link=this.linkFor(room,me)
+           if(x.uid!==link.uid||x.link!==link.link){
+             x.uid=link.uid;x.link=link.link
+             profileFixes.push({...x,k:'profile',uid:link.uid,link:link.link})
+           }
+         }
          const uid=memberUid(room,who,x.uid,x.link,verify)
          const member={member_id:who,verifying_key:who,nickname:String(x.nickname||who.slice(0,8)).slice(0,48),deputized_by:layout.deputies?.includes(who)?[room]:[],ticket:r.auth[0]}
          if(uid)member.uid=uid
@@ -422,6 +429,9 @@ export class Native {
        messages.push(item);indexes.set(id,item)
      }
    }
+   // Repair own member profile signed by an older ephemeral global key (e.g. a
+   // join that created the vault after the membership link was written).
+   for(const profile of profileFixes)await this.putEntry(u,scope(room,'members'),'profile',profile,'profile')
    for(const r of requests)r.decision=decisions.get(r.who)||'pending'
    if(save)this.persist()
    for(const t of inbox.values())t.messages=t.messages.filter(v=>!purged.has(v.purge_token)).sort((a,b)=>a.timestamp.localeCompare(b.timestamp))

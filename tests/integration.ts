@@ -11,7 +11,7 @@ import { Client } from '@freecord/sdk';
 import { Bot, webhook } from '@freecord/sdk/integrations';
 import { serve } from '../tools/dev-server/server.mjs';
 import { build, defaults, pack } from '@freecord/web/model';
-import { pub } from '@freecord/crypto';
+import { pub, secret } from '@freecord/crypto';
 // Delivery is asynchronous even when both clients share a loopback peer.
 async function waitForPost(read, text) {
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -210,6 +210,22 @@ try {
   const bGlobal = await b('g-init', { nick: 'Bình' });
   assert.equal((await snap(a)).members.find((m) => m.verifying_key === target).uid, bGlobal.self.key);
   console.log('✓ Verified room member link exposes the global identity key');
+  // A container join writes the member link before the vault exists; once the
+  // vault takes over the session global key, snapshot re-signs the member link.
+  const c = new Client(join(path, 'c'), port);
+  await c.call('accept', { ...(await act(a, 'invite')), nick: 'Cúc' });
+  await c.createAutoVault(secret());
+  await c.call('g-init', {});
+  const newUid = pub(c.vaultCtx.seed);
+  const fixedMember = (await c.call('snapshot', { room })).members.find(
+    (m) => m.verifying_key === pub(c.users[room].seed),
+  );
+  assert.equal(fixedMember.uid, newUid);
+  assert.equal(
+    (await snap(a)).members.find((m) => m.verifying_key === fixedMember.verifying_key).uid,
+    newUid,
+  );
+  console.log('✓ Stale room member link is re-signed after the identity vault takes over');
   await assert.rejects(() => act(b, 'name', { name: 'Unauthorized' }));
   await assert.rejects(() => act(b, 'ban', { target: 'short' }));
   await assert.rejects(() => act(a, 'exec', {}));
