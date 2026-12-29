@@ -15,7 +15,7 @@
 
 ## Trải nghiệm web
 
-- Nút **Attach file** trong “Add to message”: chọn tệp/ảnh; ảnh được tối ưu và tạo thumbnail; tiến độ upload hiện theo % byte object đã gửi.
+- Nút **Upload a file** trong menu **+** của composer: chọn tệp/ảnh; ảnh được tối ưu và tạo thumbnail; tiến độ upload hiện theo % byte object đã gửi.
 - Sau khi gửi, tin hiện trong River; người nhận trong cùng community/DM thấy thumbnail (ảnh) hoặc thẻ tệp; nhấn vào để tải bản gốc đã xác minh hash/kích thước/AEAD.
 - File cũ (data URL/`part`) vẫn xem/tải bình thường; sửa tin cũ giữ tham chiếu media cũ.
 - Lỗi hiển thị rõ: `Manifest unavailable right now` (mất manifest), `Key unavailable` (thiếu khóa/không thể giải mã), `Cannot recover from available copies` (thiếu shard), `File unavailable right now`.

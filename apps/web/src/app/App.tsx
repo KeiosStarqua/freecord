@@ -10,6 +10,7 @@ import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
 import { DiscoverSide, DiscoverTop, DiscoverMain } from '../features/discover/index.ts'
 import { ActionProvider, useAct } from '@freecord/ui/freecord/primitives'
+import { ComposerAddMenu } from '@freecord/ui/freecord/composer-menu'
 import { ChatComposer } from '@freecord/ui/freecord/chat'
 import { compatBanner } from '../compat.ts'
 import { FreecordController, type AppRoute } from './controller.ts'
@@ -184,15 +185,32 @@ export function FreecordApp() {
                   <ContextRegion controller={c} />
                 </div>
               }
-              leading={[
-                {
-                  act: 'add',
-                  icon: 'CirclePlus',
-                  label: 'Add attachment or poll',
-                  size: 22,
-                  disabled: c.draftDisabled,
-                },
-              ]}
+              leading={
+                <ComposerAddMenu
+                  label="Add to message"
+                  disabled={c.draftDisabled}
+                  items={[
+                    { act: 'upload', icon: 'Upload', label: 'Upload a file', disabled: !!c.edit },
+                    ...(!c.isDM()
+                      ? [
+                          {
+                            act: 'poll',
+                            icon: 'ChartNoAxesColumn',
+                            label: 'Create poll',
+                            disabled: !!c.edit || !!c.reply,
+                          },
+                          {
+                            act: 'event',
+                            icon: 'CalendarDays',
+                            label: 'Schedule event',
+                            disabled: !!c.edit || !!c.reply,
+                          },
+                        ]
+                      : []),
+                    { act: 'help', icon: 'Keyboard', label: 'Commands & formatting' },
+                  ]}
+                />
+              }
               input={
                 <div className="min-w-0 flex-1 max-mobile:text-xl">
                   <DraftInput controller={c} />

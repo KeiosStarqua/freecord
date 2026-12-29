@@ -515,7 +515,7 @@ export function ChatComposer({
   context?: ReactNode
   note?: ReactNode
   input: ReactNode
-  leading?: ChatComposerAction[]
+  leading?: ReactNode
   trailing?: ChatComposerAction[]
   send?: { act: string; label?: string; disabled?: boolean; loading?: boolean }
   footer?: ReactNode
@@ -528,7 +528,7 @@ export function ChatComposer({
         id={writeId}
         className="flex items-center gap-6 rounded-7xl border border-[color-mix(in_srgb,var(--sub)_12%,transparent)] bg-field px-11 py-10 focus-within:border-purple max-mobile:gap-3 max-mobile:p-6"
       >
-        {leading?.map((item) => <ComposerIconButton key={item.act} {...item} />)}
+        {leading}
         {input}
         {trailing?.map((item) => <ComposerIconButton key={item.act} {...item} />)}
         {send ? <ComposerSendButton {...send} /> : null}

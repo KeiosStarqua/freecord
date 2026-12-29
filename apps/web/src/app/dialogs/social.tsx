@@ -622,8 +622,6 @@ export const mediaPreviewForm = ({
   </div>
 )
 
-export const addToMessageForm = (items: string[][]): ReactNode => <IconList items={menuItems(items)} />
-
 export const customEmojiForm = ({ emotes }: { emotes: { name: string }[] }): ReactNode => (
   <>
     <TextField label="Short name" name="name" value="" max={16} />
