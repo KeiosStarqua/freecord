@@ -55,11 +55,11 @@ try{
  const link=await a.locator('[role="dialog"] [name=link]').inputValue()
  const contract=new URL(url).pathname.match(/^\/v1\/contract\/web\/([^/]+)\//)?.[1]
  assert.ok(contract)
- assert.equal(link,'https://freenet.org/open#'+contract+'/?invitation='+encodeURIComponent(code))
+ assert.equal(link,'https://freenet.org/open#'+contract+'/?join='+encodeURIComponent(code))
  await closeDialog(a)
  // One node remembers one identity per website; clear it so page 2 behaves like another machine.
  assert.equal(await pages[0].frames().find(f=>f!==pages[0].mainFrame()).evaluate(()=>globalThis.freecordClient.forgetVaultToken()),true)
- await pages[1].goto(url.replace(/\/?$/,'/')+'?invitation='+encodeURIComponent(code))
+ await pages[1].goto(url.replace(/\/?$/,'/')+'?join='+encodeURIComponent(code))
  await b.locator('[role="dialog"] textarea').waitFor()
  assert.equal(await b.locator('[role="dialog"] textarea').inputValue(),code)
  await b.locator('[name=nick]').fill('Kai')

@@ -1616,7 +1616,7 @@ export class FreecordController {
   }
 
   inviteLink(code: string): string {
-    const query = '?invitation=' + encodeURIComponent(code)
+    const query = '?join=' + encodeURIComponent(code)
     const key =
       location.pathname.match(/^\/v1\/contract\/web\/([^/]+)(?:\/|$)/)?.[1] || this.session?.websiteKey
     return key ? 'https://freenet.org/open#' + key + '/' + query : ''
@@ -1626,8 +1626,10 @@ export class FreecordController {
   }
   readInviteUrl(): string {
     const params = new URLSearchParams(location.search)
-    const fromQuery = params.get('invitation')
+    const name = params.has('join') ? 'join' : 'invitation'
+    const fromQuery = params.get(name)
     if (fromQuery !== null) {
+      params.delete(name)
       params.delete('invitation')
       const query = params.toString()
       try {

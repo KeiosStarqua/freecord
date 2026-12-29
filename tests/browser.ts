@@ -195,7 +195,7 @@ try {
   await click(owner, 'invite', '#side');
   const code = await owner.locator('[role="dialog"] textarea').inputValue();
   const link = await owner.locator('[role="dialog"] [name=link]').inputValue();
-  assert.equal(link, 'https://freenet.org/open#testsitekey/?invitation=' + encodeURIComponent(code));
+  assert.equal(link, 'https://freenet.org/open#testsitekey/?join=' + encodeURIComponent(code));
   await closeDialog(owner);
   await guest.goto(origins[1] + '/?invitation=' + encodeURIComponent(code));
   await guest.locator('[role="dialog"] textarea').waitFor();

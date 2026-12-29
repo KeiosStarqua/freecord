@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Danh tính | Một phần | Danh tính toàn cục tạo trước khi có cộng đồng (website container: vault contract + recovery phrase BIP-39 24 từ + backup v4; loopback: seed toàn cục), hồ sơ toàn cục (tên hiển thị, bio), nickname theo phòng, 8 avatar dựng sẵn, trạng thái thủ công. Không có MFA, QR, quản lý phiên hoặc khôi phục qua email |
 | Cộng đồng | Có | Tạo phòng mã hóa hoặc công khai, chuyển phòng, cấu hình tên, luật và giới hạn lịch sử, rời phòng cho thành viên |
-| Mời thành viên | Một phần | Mã mời River và liên kết Freenet `https://freenet.org/open#<contract-key>/?invitation=...` điền sẵn mã, mỗi lần tham gia tạo danh tính riêng, lời mời qua DM. Chưa có URL tùy chỉnh, giới hạn lượt dùng theo chính sách hoặc thống kê người mời |
+| Mời thành viên | Một phần | Mã mời River và liên kết Freenet `https://freenet.org/open#<contract-key>/?join=...` điền sẵn mã (vẫn đọc `?invitation=...` cũ), mỗi lần tham gia tạo danh tính riêng, lời mời qua DM. Chưa có URL tùy chỉnh, giới hạn lượt dùng theo chính sách hoặc thống kê người mời |
 | Kênh | Một phần | Danh mục, thu gọn, tạo, sửa, xóa khỏi bố cục, text, forum, announcement, voice và stage. Chưa có quyền đọc từng kênh, sắp xếp kéo thả hay follow announcement liên server |
 | Nhắn tin | Có | Đăng tin, trả lời, sửa, xóa tin của mình, phản ứng, bỏ phản ứng, ghim bởi chủ phòng, lưu cục bộ, sao chép, liên kết trên máy |
 | Định dạng | Một phần | Đậm, nghiêng, gạch ngang, spoiler, liên kết, code, nhắc tên bằng văn bản và liên kết kênh. Thiếu Markdown đầy đủ, xem trước URL và mention role |
