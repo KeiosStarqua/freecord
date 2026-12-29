@@ -211,12 +211,15 @@ export class Transport {
     try {
       const c = await this.open()
       const { key, id } = this.describe(scope, hash)
-      let out = await c.get(new F.GetRequest(key, false, false))
+      // Subscribe before the single Get so the first read is two round trips
+      // instead of get -> subscribe -> get.
       if (!hash && !this.live.has(id)) {
-        await c.subscribe(new F.SubscribeRequest(key, []))
-        out = await c.get(new F.GetRequest(key, false, false))
+        try {
+          await c.subscribe(new F.SubscribeRequest(key, []))
+          this.live.add(id)
+        } catch {}
       }
-      if (!hash) this.live.add(id)
+      const out = await c.get(new F.GetRequest(key, false, false))
       return out.state
     } catch (e) {
       throw withScope('read', scope, e)
@@ -250,20 +253,20 @@ export class Transport {
       if (!NOT_FOUND.test(e?.message) || !(await this.migrate(scope))) throw e
       doc = dec(await this.fetch(scope))
     }
-    this.kickReconcile(scope)
+    this.kickReconcile(scope, doc)
     return doc
   }
 
   // Probing a legacy generation that does not exist costs ~5–30s on a real peer,
   // so reconcile runs in the background one scope at a time and never blocks a
   // read; an applied legacy row invalidates caches via notify.
-  kickReconcile(scope: Scope): void {
+  kickReconcile(scope: Scope, current?: Doc): void {
     if (!this.legacy.length) return
     const { id } = this.describe(scope)
     this.reconcilePending++
     const run = async (): Promise<void> => {
       try {
-        if ((await this.reconcile(scope)).applied) this.notify(id)
+        if ((await this.reconcile(scope, current)).applied) this.notify(id)
       } catch {}
       finally {
         this.reconcilePending--
@@ -314,56 +317,57 @@ export class Transport {
   // scope per `reconcileInterval` (the first read/update of a scope is always
   // allowed). Rejected rows are skipped and counted; timeouts/disconnects throw
   // and leave the per-generation checkpoint undone so the next pass retries.
-  reconcile(scope: Scope): Promise<ReconcileResult> {
+  reconcile(scope: Scope, current?: Doc): Promise<ReconcileResult> {
     if (!this.legacy.length) return Promise.resolve({ applied: 0, skipped: 0 })
     const { id } = this.describe(scope)
     const lid = logicalId(scope)
     const cp = this.checkpoints[lid]
     if (cp && Date.now() - (cp.last || 0) < this.reconcileInterval) return Promise.resolve({ applied: 0, skipped: 0 })
     if (this.reconciling.has(id)) return this.reconciling.get(id)!
-    const p = this.doReconcile(scope, id, lid).finally(() => this.reconciling.delete(id))
+    const p = this.doReconcile(scope, id, lid, current).finally(() => this.reconciling.delete(id))
     this.reconciling.set(id, p)
     return p
   }
 
-  async doReconcile(scope: Scope, id: string, lid: string): Promise<ReconcileResult> {
+  async doReconcile(scope: Scope, id: string, lid: string, loaded?: Doc): Promise<ReconcileResult> {
     const cp = this.checkpoints[lid] || (this.checkpoints[lid] = { last: 0, gens: {} })
     cp.last = Date.now()
     this.cpSave()
     let current: Doc
-    try {
-      current = dec(await this.fetch(scope))
-    } catch (e: any) {
-      if (NOT_FOUND.test(e?.message)) return { applied: 0, skipped: 0 }
-      throw e
-    }
+    if (loaded) current = loaded
+    else
+      try {
+        current = dec(await this.fetch(scope))
+      } catch (e: any) {
+        if (NOT_FOUND.test(e?.message)) return { applied: 0, skipped: 0 }
+        throw e
+      }
     const rows: any[] = Array.isArray(current.rows) ? current.rows : []
     const pending: { hash: string; g: { done: boolean; lastRowCount: number }; rows: any[]; p: any }[] = []
-    const fetched = await Promise.all(
-      this.legacy.map(async (hash) => {
-        const hs = hexStr(hash)
-        const g = cp.gens[hs] || (cp.gens[hs] = { done: false, lastRowCount: 0 })
-        if (g.done) return null
-        try {
-          return { hash: hs, g, state: dec(await this.fetch(scope, hash)) }
-        } catch (e: any) {
-          if (NOT_FOUND.test(e?.message)) {
-            g.done = true
-            this.cpSave()
-            return null
-          }
-          throw e
-        }
-      }),
-    )
-    for (const f of fetched)
-      if (f)
+    // Probe one legacy generation at a time: first load reads every scope, and
+    // a missing generation can take 5–30s per request on a real peer. Firing
+    // all generations in parallel starves foreground snapshot reads.
+    for (const hash of this.legacy) {
+      const hs = hexStr(hash)
+      const g = cp.gens[hs] || (cp.gens[hs] = { done: false, lastRowCount: 0 })
+      if (g.done) continue
+      try {
+        const state = dec(await this.fetch(scope, hash))
         pending.push({
-          hash: f.hash,
-          g: f.g,
-          rows: Array.isArray(f.state.rows) ? f.state.rows : [],
-          p: f.state.p,
+          hash: hs,
+          g,
+          rows: Array.isArray(state.rows) ? state.rows : [],
+          p: state.p,
         })
+      } catch (e: any) {
+        if (NOT_FOUND.test(e?.message)) {
+          g.done = true
+          this.cpSave()
+          continue
+        }
+        throw e
+      }
+    }
     const plan = reconcilePlan(
       rows,
       pending.map((p) => ({ hash: p.hash, rows: p.rows })),

@@ -53,8 +53,9 @@ export default defineConfig({
       load(id) {
         const file = id.split('?')[0]
         if (file.endsWith('.wasm')) {
-          const bytes = readFileSync(file)
-          return `export default new Uint8Array(${JSON.stringify(Array.from(bytes))})`
+          const b64 = readFileSync(file).toString('base64')
+          // Base64 keeps the bundle ~3x smaller than a JSON array of numbers.
+          return `const s=atob(${JSON.stringify(b64)});export default Uint8Array.from(s,(c)=>c.charCodeAt(0))`
         }
       },
     },

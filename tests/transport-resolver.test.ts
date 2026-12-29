@@ -159,6 +159,26 @@ test('a timeout during reconcile propagates and resumes from the checkpoint', as
   assert.equal(t.checkpoints[logicalId(scope)].gens[lh].done, true);
 });
 
+test('reconcile probes legacy generations sequentially and reuses the loaded doc', async () => {
+  const h1 = 'a'.repeat(64), h2 = 'b'.repeat(64);
+  const current = { p: { v: 1, sig: 'p' }, rows: [] };
+  const legacy = { p: { v: 1, sig: 'p' }, rows: [] };
+  const t = new Transport('ws://127.0.0.1:1', new Uint8Array(8), () => {}, [h1, h2]);
+  t.reconcileInterval = 0;
+  let active = 0, maxActive = 0, currentFetches = 0;
+  t.fetch = async (s, h) => {
+    if (h === undefined) { currentFetches++; return enc(current); }
+    active++;
+    maxActive = Math.max(maxActive, active);
+    await new Promise((r) => setTimeout(r, 10));
+    active--;
+    return enc(legacy);
+  };
+  await t.reconcile(scope, current);
+  assert.equal(currentFetches, 0);
+  assert.equal(maxActive, 1);
+});
+
 test('checkpoints round-trip through a store and mark generations done', async () => {
   const lh = 'e'.repeat(64);
   const wasm = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
