@@ -10,6 +10,15 @@ const noop=()=>{}
 const NOT_FOUND=/not found|missing contract/i
 const TRANSIENT=/timeout|disconnect/i
 const ABSENT_MS=30000
+const scopeLabel=s=>Array.isArray(s)?`${s[2]??'?'}${s[3]&&s[3]!=='main'?':'+s[3]:''}`:'?'
+// Prefix network failures with the contract action/scope and keep the original
+// error as `cause` so timeout reports say which read/write hung.
+const withScope=(action,scope,e)=>{
+  const msg=e?.message||String(e)
+  const pref=`${action} ${scopeLabel(scope)}`
+  if(msg.startsWith(pref+':'))return e
+  return new Error(`${pref}: ${msg}`,{cause:e})
+}
 const RECONCILE_MS=30000
 const CHECKPOINT_MAX=2000
 const hex=h=>typeof h==='string'?Uint8Array.from(h.match(/../g)||[],b=>parseInt(b,16)):h
@@ -102,31 +111,36 @@ export class Transport{
   }
   create(scope,doc){return this.put(scope,enc(doc))}
   async put(scope,state){
-    const c=await this.open(),{key,params,id}=this.describe(scope)
-    const code=new ContractCodeT(Array.from(this.wasm),Array.from(this.hash))
-    const contract=new F.WasmContractV1(code,Array.from(params),key)
-    const container=new F.ContractContainer(F.ContractType.WasmContractV1,contract)
-    const r=await c.put(new F.PutRequest(container,Array.from(state),new RelatedContractsT([]),true))
-    if(r.key.encode()!==id)throw Error('Unexpected Freenet instance key')
-    await c.subscribe(new F.SubscribeRequest(key,[]))
-    this.live.add(id)
-    this.absent.delete(id)
-    return id
+    try{
+      const c=await this.open(),{key,params,id}=this.describe(scope)
+      const code=new ContractCodeT(Array.from(this.wasm),Array.from(this.hash))
+      const contract=new F.WasmContractV1(code,Array.from(params),key)
+      const container=new F.ContractContainer(F.ContractType.WasmContractV1,contract)
+      const r=await c.put(new F.PutRequest(container,Array.from(state),new RelatedContractsT([]),true))
+      if(r.key.encode()!==id)throw Error('Unexpected Freenet instance key')
+      await c.subscribe(new F.SubscribeRequest(key,[]))
+      this.live.add(id)
+      this.absent.delete(id)
+      return id
+    }catch(e){throw withScope('create',scope,e)}
   }
   async fetch(scope,hash){
-    const c=await this.open(),{key,id}=this.describe(scope,hash)
-    let out=await c.get(new F.GetRequest(key,false,false))
-    if(!hash&&!this.live.has(id)){
-       await c.subscribe(new F.SubscribeRequest(key,[]))
-       out=await c.get(new F.GetRequest(key,false,false))
-    }
-    if(!hash)this.live.add(id)
-    return out.state
+    try{
+      const c=await this.open(),{key,id}=this.describe(scope,hash)
+      let out=await c.get(new F.GetRequest(key,false,false))
+      if(!hash&&!this.live.has(id)){
+         await c.subscribe(new F.SubscribeRequest(key,[]))
+         out=await c.get(new F.GetRequest(key,false,false))
+      }
+      if(!hash)this.live.add(id)
+      return out.state
+    }catch(e){throw withScope('read',scope,e)}
   }
   async peek(scope){
-    const c=await this.open(),{key}=this.describe(scope)
-    try{const out=await c.get(new F.GetRequest(key,false,false));return out.state}
-    catch(e){if(NOT_FOUND.test(e?.message||''))return null;throw e}
+    try{
+      const c=await this.open(),{key}=this.describe(scope)
+      const out=await c.get(new F.GetRequest(key,false,false));return out.state
+    }catch(e){if(NOT_FOUND.test(e?.message||''))return null;throw withScope('check',scope,e)}
   }
   // Read historical pages without subscribing: keeps the live subscription set
   // bounded while lazy history loading fetches older contracts on demand.
@@ -235,8 +249,10 @@ export class Transport{
     this.kickReconcile(scope)
   }
   async push(scope,delta){
-    const c=await this.open(),{key}=this.describe(scope)
-    await c.update(new F.UpdateRequest(key,new F.UpdateData(F.UpdateDataType.DeltaUpdate,new F.DeltaUpdate(Array.from(enc(delta))))))
+    try{
+      const c=await this.open(),{key}=this.describe(scope)
+      await c.update(new F.UpdateRequest(key,new F.UpdateData(F.UpdateDataType.DeltaUpdate,new F.DeltaUpdate(Array.from(enc(delta))))))
+    }catch(e){throw withScope('write',scope,e)}
   }
   close(){
     this.closed=true

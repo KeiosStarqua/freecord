@@ -274,8 +274,11 @@ export class Native {
  // binary search so a poisoned huge hint cannot hide existing history.
  async discoverTail(verify,hint){
   if(hint!==null&&hint!==undefined){const v=await verify(String(hint));if(v)return v}
+  // Probe the first four slots together: on a real peer each missing contract
+  // takes seconds, and sequential probes stack that latency on every snapshot.
+  const found=await Promise.all(['0','1','2','3'].map(p=>verify(p)))
   let last=null
-  for(const p of ['0','1','2','3']){const v=await verify(p);if(v)last=v}
+  for(const v of found)if(v)last=v
   if(!last)return null
   let good=BigInt(String(last.page??last.segment))
   let probe=good+1n
@@ -948,8 +951,7 @@ export class Native {
      const s=this.pageScope(room,channel,page)
      const docKey=s.join('/')
      if(docs.has(docKey)){const v={page,s,doc:docs.get(docKey)};pageMemo.set(key,v);return v}
-     let doc
-     try{doc=await this.peekDoc(s)}catch{doc=null}
+     const doc=await this.peekDoc(s)
      if(!doc||!this.freshPolicy(rootPol.get(channel),doc)){pageMemo.set(key,null);return null}
      const v={page,s,doc};pageMemo.set(key,v);return v
    }
@@ -960,8 +962,7 @@ export class Native {
      const key=channel+'|'+segment
      if(journalMemo.has(key))return journalMemo.get(key)
      const s=this.journalScope(room,channel,segment)
-     let doc
-     try{doc=await this.peekDoc(s)}catch{doc=null}
+     const doc=await this.peekDoc(s)
      if(!doc||!this.freshPolicy(rootPol.get(channel),doc)){journalMemo.set(key,null);return null}
      const v={s,doc,segment};journalMemo.set(key,v);return v
    }
@@ -1017,14 +1018,17 @@ export class Native {
      // FreeJournal segments: immutable operation records discoverable via the
      // activity journal head hint. Loaded newest-first within the same bound.
      const jhead=this.journalHeadFromDoc(u,chHeadScope,headDoc,c.id)
-     let jseg=jhead?.tailHint??this.journalTails.get(room+':'+c.id)??null
+     const jkey=room+':'+c.id
+     let jseg=jhead?.tailHint??this.journalTails.get(jkey)??null
      let jv=jseg!==null?await verifyJournal(c.id,jseg):null
-     if(!jv){
+     // Probe journal segments only when a head hint or cached tail says a journal
+     // exists; legacy channels without journals must not pay 4 network probes each.
+     if(!jv&&(jhead||jseg!==null)){
        const v=await this.discoverTail(seg=>verifyJournal(c.id,seg),null)
        if(v){jseg=v.segment;jv=v}
      }
      if(jv&&jseg){
-       this.journalTails.set(room+':'+c.id,jseg)
+       this.journalTails.set(jkey,jseg)
        let jp=jseg,loadedJ=0
        for(let attempts=0;attempts<this.maxLoadPages&&jp!==null&&loadedJ<historyTarget;attempts++){
          const v=await verifyJournal(c.id,jp)

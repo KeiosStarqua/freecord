@@ -270,6 +270,20 @@ test('adopt takes only a verified, strictly newer pointer', () => {
   assert.equal(adopt(bare, mk(H2, 1)).pointer.body.issued, 1);
 });
 
+test('network failures carry the contract action and scope', async () => {
+  const t = new Transport('ws://127.0.0.1:1', new Uint8Array(8), () => {});
+  t.open = async () => ({
+    get: async () => {
+      throw new Error('Request timeout');
+    },
+  });
+  const err = await t.fetch(scope).catch((e) => e);
+  assert.match(err.message, /read chat:general: Request timeout/);
+  assert.equal(err.cause?.message, 'Request timeout');
+  const perr = await t.peek(scope).catch((e) => e);
+  assert.match(perr.message, /check chat:general: Request timeout/);
+});
+
 test('Registry reads release.hash and ignores a malformed one', () => {
   assert.equal(Registry({ release: { hash: H2.toUpperCase() } }).release.hash, H2);
   assert.equal(Registry({ release: { hash: 'nope' } }).release, null);
