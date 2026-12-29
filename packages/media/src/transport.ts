@@ -111,7 +111,11 @@ export class FreenetMediaTransport {
     this.stats = { puts: 0, gets: 0, bytesPut: 0, bytesGet: 0 }
   }
   async rawClient() {
-    if (this.client) return this.client
+    if (this.client) {
+      const ws = this.client.ws
+      if (!ws || ws.readyState === undefined || ws.readyState === 1) return this.client
+      this.resetClient()
+    }
     if (!this.connect) throw new MediaError('OFFLINE', 'No Freenet connection')
     this.client = await this.connect()
     return this.client
@@ -180,17 +184,6 @@ export class FreenetMediaTransport {
     const expected = encodeParams(ref.kind, bytes)
     if (!params || expected.length !== params.length || expected.some((b, i) => b !== params[i]))
       throw new MediaError('INVALID', 'Params do not match state')
-    // Immutable contract: if the exact state is already stored, a duplicate PUT
-    // is a no-op (and some peers do not answer it), so verify first.
-    try {
-      const existing = await this.get(ref, signal)
-      if (existing.state.length === bytes.length && existing.state.every((b, i) => b === bytes[i]))
-        return { key: b64uEncode(ref.key), idempotent: true, scope: 'network' }
-    } catch (e) {
-      const code = e instanceof MediaError ? e.code : ''
-      if (code === 'TIMEOUT' || code === 'CANCELLED') throw e
-      // NOT_FOUND / CORRUPT: proceed to put the exact valid state.
-    }
     const F = await import('@freenetorg/freenet-stdlib')
     const { ContractCodeT } = await import('@freenetorg/freenet-stdlib/common')
     const { RelatedContractsT } = await import('@freenetorg/freenet-stdlib/client-request')
@@ -198,10 +191,33 @@ export class FreenetMediaTransport {
     const code = new ContractCodeT(Array.from(this.wasm), Array.from(this.wasmHash))
     const contract = new F.WasmContractV1(code, Array.from(params), key)
     const container = new F.ContractContainer(F.ContractType.WasmContractV1, contract)
-    const out = await this.serialize(
-      (client) => client.put(new F.PutRequest(container, Array.from(bytes), new RelatedContractsT([]), true)),
-      signal,
-    )
+    let out
+    try {
+      out = await this.serialize(
+        (client) => client.put(new F.PutRequest(container, Array.from(bytes), new RelatedContractsT([]), true)),
+        signal,
+      )
+    } catch (e) {
+      // Immutable contracts ignore duplicate PUTs and some peers never answer
+      // them, so on timeout check whether this exact state is already stored.
+      if (!(e instanceof MediaError) || e.code !== 'TIMEOUT') throw e
+      let existing
+      try {
+        existing = await this.get(ref, signal)
+      } catch (check) {
+        if (check instanceof MediaError && check.code === 'CANCELLED') throw check
+      }
+      if (
+        existing &&
+        existing.state.length === bytes.length &&
+        existing.state.every((b, i) => b === bytes[i])
+      ) {
+        this.stats.puts++
+        this.stats.bytesPut += bytes.length
+        return { key: b64uEncode(ref.key), idempotent: true, scope: 'network' }
+      }
+      throw e
+    }
     this.stats.puts++
     this.stats.bytesPut += bytes.length
     let idempotent = false

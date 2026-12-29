@@ -18,11 +18,12 @@ Thư viện TypeScript `@freecord/media` cài đặt protocol đính kèm FreeMe
 - Private: DEK 32 B ngẫu nhiên mỗi job; domain keys HKDF `FreeMedia/v1/{manifest,data,thumbnail}`; nonce 4 zero + uint64 BE index; AAD CBOR theo spec; không ghi plaintext private vào store bền (job/descriptor private phải được vault seal khi store `persistent`).
 - Manifest/ObjectRef/Descriptor dùng canonical CBOR; thứ tự field/keys nghiêm ngặt, từ chối field lạ; reference River < 4096 byte, không data URL/part mới.
 - Bất biến: retry job dùng lại đúng bytes/key; nội dung/khóa đổi = job + mediaId + DEK mới. Không tự fallback từ private sang public/legacy.
+- `FreenetMediaTransport.putImmutable` PUT thẳng trước, không GET trước (GET object chưa tồn tại dễ chờ/timeout 30s làm upload ảnh fail); chỉ khi PUT timeout mới GET để xác nhận state đã lưu (duplicate PUT idempotent). `rawClient` tự reconnect khi websocket đã đóng.
 - `packages/media` không import `node:fs` trong entry dùng cho browser (`index.ts`); `store-file.ts` tách riêng.
 
 ## Work Guidance
 
-- Sửa logic: chạy `pnpm --filter @freecord/media test` (17 test) và `pnpm run test:media:peer` (peer cô lập, cần binary trong `.bin`).
+- Sửa logic: chạy `pnpm --filter @freecord/media test` và `pnpm run test:media:peer` (peer cô lập, cần binary trong `.bin`).
 - Đổi wasm media: build qua `bash tools/scripts/contract.sh` trong pueue group `rust`, cập nhật `WASM_CODE_HASH_HEX`, chạy `pnpm run check:freeze`. Không sửa tay wasm.
 - Thêm/bớt giới hạn phải cập nhật `docs/free-media/*` và test tương ứng.
 
