@@ -30,8 +30,11 @@ await spec('global home friends and dm', async (lab) => {
   assert.equal(await kai.locator('#composer').count(), 0);
   await kai.locator('#top [data-act=friend-tab][data-id=online]').waitFor();
   await kai.locator('#chat').getByText('No one is online').waitFor();
+  await kai.locator('#top [data-act=friend-tab][data-id=pending]').click();
+  await kai.locator('#chat').getByText('No pending requests').waitFor();
   await kai.locator('#top [data-act=friend-tab][data-id=all]').click();
   await kai.locator('#chat').getByText('No friends yet').waitFor();
+  await kai.locator('#chat [data-act=g-add]').click();
   const kaiId = await addFriendTab(kai);
   await kai.locator('[data-act=g-copy-id]').waitFor();
 

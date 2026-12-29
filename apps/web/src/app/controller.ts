@@ -158,6 +158,7 @@ export class FreecordController {
   gLoading = false
   gError = ''
   gActionError = ''
+  gActionErrorTitle = ''
   gRefreshing: Promise<void> | null = null
   gPeer = ''
   gDraft = ''
@@ -977,6 +978,7 @@ export class FreecordController {
     this.gPeer = peer
     if (sync) this.goRoute({ home: true, peer, discover: false })
     this.gActionError = ''
+    this.gActionErrorTitle = ''
     this.gDraft = peer && this.gDrafts[peer] ? this.gDrafts[peer] : ''
     if (peer && !document.hidden) this.markRead(peer)
     this.titleState()
@@ -1179,10 +1181,22 @@ export class FreecordController {
     }
     this.emit()
   }
+  setGlobalError(title: string, e: unknown): void {
+    this.gActionErrorTitle = title
+    this.gActionError = e instanceof Error ? e.message || String(e) : String(e)
+    this.emit()
+  }
+  dismissGlobalError(): void {
+    if (!this.gActionError) return
+    this.gActionError = ''
+    this.gActionErrorTitle = ''
+    this.emit()
+  }
   async homeContact(peer: string, state: 'requested' | 'friend' | 'blocked' | 'none', label?: string): Promise<void> {
     if (!peer || this.gBusy[peer]) return
     this.gBusy = { ...this.gBusy, [peer]: true }
     this.gActionError = ''
+    this.gActionErrorTitle = ''
     this.emit()
     try {
       await this.api('g-contact', { peer, state, label: label ?? (state === 'none' ? '' : this.labelForPeer(peer)) })
@@ -1191,7 +1205,13 @@ export class FreecordController {
       else if (state === 'friend') this.notice('Friend request accepted')
       else if (state === 'none') this.notice('Request removed')
     } catch (e: any) {
-      this.gActionError = e?.message || String(e)
+      const title =
+        state === 'requested'
+          ? 'Friend request not sent'
+          : state === 'friend'
+            ? 'Friend request not accepted'
+            : 'Friend request not updated'
+      this.setGlobalError(title, e)
       this.error(e)
     } finally {
       delete this.gBusy[peer]
@@ -1205,17 +1225,20 @@ export class FreecordController {
     const text = this.gDraft.trim()
     if (!text) return
     if (bytesLength(text) > MAX_DM_BYTES) {
+      this.gActionErrorTitle = 'Message not sent'
       this.gActionError = 'Messages can be at most 2,000 bytes.'
       this.emit()
       return
     }
     if (this.g?.blocked.has(to)) {
+      this.gActionErrorTitle = 'Message not sent'
       this.gActionError = 'You blocked this user.'
       this.emit()
       return
     }
     this.gSending = true
     this.gActionError = ''
+    this.gActionErrorTitle = ''
     this.composerState()
     this.emit()
     try {
@@ -1233,7 +1256,7 @@ export class FreecordController {
         this.emit()
       }
     } catch (e: any) {
-      this.gActionError = e?.message || String(e)
+      this.setGlobalError('Message not sent', e)
       this.error(e)
     } finally {
       this.gSending = false
@@ -2047,6 +2070,7 @@ export class FreecordController {
       return
     }
     if (op === 'g-retry') return this.refreshGlobal(true)
+    if (op === 'g-dismiss-error') return this.dismissGlobalError()
     if (op === 'g-copy-id') return this.copy(this.g?.selfKey || '')
     if (op === 'g-lookup') return this.lookupFriend()
     if (op === 'g-add-friend') return this.homeContact(id, 'requested')

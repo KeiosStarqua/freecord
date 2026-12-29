@@ -5,26 +5,73 @@ import { Icon } from '../../shared/Icon.tsx'
 import { useController } from '../../shared/controller-context.tsx'
 import { avatarIndexFor, contactFor, shortKey, type HomeView } from './model.ts'
 
-function Empty({ icon, head, info = '' }: { icon: string; head: string; info?: string }) {
+function Empty({
+  icon,
+  head,
+  info = '',
+  action,
+}: {
+  icon: string
+  head: string
+  info?: string
+  action?: ReactNode
+}) {
   return (
-    <div className="flex flex-col items-center gap-8 px-20 py-55 text-center text-sub">
-      <Icon name={icon} size={32} />
-      <h3 className="text-xl font-semibold text-text">{head}</h3>
-      {info ? <p className="max-w-[360px] text-md">{info}</p> : null}
+    <div className="flex flex-col items-center gap-10 px-20 py-55 text-center text-sub">
+      <span className="flex h-55 w-55 items-center justify-center rounded-full border border-border bg-surface">
+        <Icon name={icon} size={26} />
+      </span>
+      <div className="flex flex-col items-center gap-4">
+        <h3 className="text-xl font-semibold text-text">{head}</h3>
+        {info ? <p className="max-w-[380px] text-md">{info}</p> : null}
+      </div>
+      {action ? <div className="mt-4 flex flex-wrap items-center justify-center gap-8">{action}</div> : null}
     </div>
   )
 }
 
-function Banner({ text, role = 'alert' }: { text: string; role?: 'alert' | 'status' }) {
+function Banner({
+  text,
+  role = 'alert',
+  title = '',
+  dismissible = false,
+}: {
+  text: string
+  role?: 'alert' | 'status'
+  title?: string
+  dismissible?: boolean
+}) {
+  const bind = useAct()
+  const alert = role === 'alert'
+  const hint =
+    alert && /has not opened Freecord/i.test(text) ? 'Ask them to open Freecord once, then try again.' : ''
   return (
-    <p
+    <div
       role={role}
-      className={`rounded-2xl border px-12 py-9 text-md ${
-        role === 'alert' ? 'border-red bg-tint text-red' : 'border-border bg-surface text-sub'
+      className={`flex items-start gap-10 rounded-3xl border bg-surface px-14 py-11 text-md ${
+        alert ? 'border-red' : 'border-border'
       }`}
     >
-      {text}
-    </p>
+      <span className={`mt-1 flex-none ${alert ? 'text-red' : 'text-sub'}`}>
+        <Icon name={alert ? 'TriangleAlert' : 'Info'} size={17} />
+      </span>
+      <div className="min-w-0 flex-1">
+        {title ? <p className="font-semibold text-text">{title}</p> : null}
+        <p className={`${title ? 'mt-2 ' : ''}${alert ? 'text-text' : 'text-sub'}`}>{text}</p>
+        {hint ? <p className="mt-2 text-sm text-sub">{hint}</p> : null}
+      </div>
+      {dismissible ? (
+        <button
+          type="button"
+          {...bind('g-dismiss-error')}
+          aria-label="Dismiss message"
+          title="Dismiss"
+          className="ic flex-none text-sub hover:text-text"
+        >
+          <Icon name="X" size={15} />
+        </button>
+      ) : null}
+    </div>
   )
 }
 
@@ -54,9 +101,9 @@ function Row({
 }
 
 const primary =
-  'rounded-xl bg-purple px-12 py-8 text-md font-medium text-white hover:bg-accent hover:text-bg disabled:opacity-disabled'
+  'inline-flex items-center justify-center gap-6 rounded-xl bg-purple px-12 py-8 text-md font-medium text-white hover:bg-accent hover:text-bg disabled:opacity-disabled'
 const secondary =
-  'rounded-xl border border-border px-12 py-8 text-md font-medium text-sub hover:bg-field hover:text-text disabled:opacity-disabled'
+  'inline-flex items-center justify-center gap-6 rounded-xl border border-border px-12 py-8 text-md font-medium text-sub hover:bg-field hover:text-text disabled:opacity-disabled'
 const linkButton =
   'flex items-center gap-6 rounded-xl border border-border px-10 py-7 text-md font-medium text-sub hover:bg-field hover:text-text'
 
@@ -78,6 +125,12 @@ function FriendList({ g, onlineOnly }: { g: HomeView; onlineOnly: boolean }) {
         icon="UserRoundPlus"
         head="No friends yet"
         info="Add a friend by User ID, or click a member in a community to send a request."
+        action={
+          <button type="button" {...bind('g-add')} className={primary}>
+            <Icon name="UserPlus" size={15} />
+            Add a friend
+          </button>
+        }
       />
     )
   }
@@ -108,13 +161,25 @@ function PendingList({ g }: { g: HomeView }) {
   const incoming = g.incoming.filter((peer) => !g.blocked.has(peer))
   const outgoing = g.outgoing.filter((peer) => !g.blocked.has(peer))
   if (!incoming.length && !outgoing.length) {
-    return <Empty icon="UserPlus" head="No pending requests" info="Friend requests you receive or send show up here." />
+    return (
+      <Empty
+        icon="Inbox"
+        head="No pending requests"
+        info="Incoming requests and requests you sent will appear here."
+        action={
+          <button type="button" {...bind('g-add')} className={primary}>
+            <Icon name="UserPlus" size={15} />
+            Add a friend
+          </button>
+        }
+      />
+    )
   }
   return (
-    <div className="flex flex-col gap-14">
+    <div className="flex flex-col gap-18">
       {incoming.length ? (
         <section className="flex flex-col gap-8">
-          <div className="cap">Incoming · {incoming.length}</div>
+          <div className="cap m-0 p-0">Incoming · {incoming.length}</div>
           {incoming.map((peer) => {
             const contact = contactFor(g, peer)
             return (
@@ -131,6 +196,7 @@ function PendingList({ g }: { g: HomeView }) {
                       Accept
                     </button>
                     <button type="button" {...bind('g-decline', peer)} className={secondary}>
+                      <Icon name="X" size={15} />
                       Decline
                     </button>
                   </>
@@ -142,16 +208,17 @@ function PendingList({ g }: { g: HomeView }) {
       ) : null}
       {outgoing.length ? (
         <section className="flex flex-col gap-8">
-          <div className="cap">Outgoing · {outgoing.length}</div>
+          <div className="cap m-0 p-0">Sent · {outgoing.length}</div>
           {outgoing.map((peer) => (
             <Row
               key={peer}
               peer={peer}
               name={c.homePeerName(peer)}
-              detail={'Request sent · ' + shortKey(peer)}
+              detail={'Waiting for acceptance · ' + shortKey(peer)}
               online={false}
               actions={
                 <button type="button" {...bind('g-cancel', peer)} className={secondary}>
+                  <Icon name="X" size={15} />
                   Cancel request
                 </button>
               }
@@ -303,9 +370,11 @@ export function FriendsHome() {
   if (!g) return null
   return (
     <div className="h-full overflow-y-auto px-20 py-14">
-      <div className="flex flex-col gap-14">
-        {c.gActionError ? <Banner text={c.gActionError} /> : null}
-        {c.gError ? <Banner text={'Could not refresh Home · ' + c.gError} role="status" /> : null}
+      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-14">
+        {c.gActionError ? (
+          <Banner text={c.gActionError} title={c.gActionErrorTitle} dismissible />
+        ) : null}
+        {c.gError ? <Banner text={c.gError} title="Couldn't refresh Home" role="status" /> : null}
         {c.friendTab === 'online' ? <FriendList g={g} onlineOnly /> : null}
         {c.friendTab === 'all' ? <FriendList g={g} onlineOnly={false} /> : null}
         {c.friendTab === 'pending' ? <PendingList g={g} /> : null}

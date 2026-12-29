@@ -46,7 +46,7 @@ export function Conversation() {
     <div className="flex h-full min-h-0 flex-col">
       {c.gActionError ? (
         <div className="px-20 pt-12">
-          <Banner text={c.gActionError} />
+          <Banner text={c.gActionError} title={c.gActionErrorTitle} dismissible />
         </div>
       ) : null}
       <div

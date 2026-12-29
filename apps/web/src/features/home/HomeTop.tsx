@@ -70,7 +70,7 @@ export function HomeTop() {
               aria-selected={active}
               {...bind('friend-tab', tab.id)}
               className={`flex flex-none items-center gap-6 rounded-2xl px-12 py-6 text-lg font-medium transition-colors ${
-                active ? 'bg-field text-text' : 'text-sub hover:bg-surface hover:text-text'
+                active ? 'bg-tint text-text' : 'text-sub hover:bg-surface hover:text-text'
               }`}
             >
               {tab.label}
