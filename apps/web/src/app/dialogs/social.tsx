@@ -12,6 +12,8 @@ import {
 } from '@freecord/ui/freecord/primitives'
 import { color, emoji, face } from '../../view.ts'
 import { useModalSubmitDisabled } from '../../features/modal/Modal.tsx'
+import type { DebugInfo } from '../../debug.ts'
+import { DebugPanel } from './debug.tsx'
 
 type MenuItem = [string, string, string?, string?, string?]
 
@@ -476,37 +478,73 @@ export const soundboardForm = (): ReactNode => (
   </>
 )
 
-export const preferencesForm = ({
+function PreferencesForm({
   theme,
   density,
   presence,
   alerts,
   private: hidePreviews,
+  debug,
+  debugInfo,
 }: {
   theme: string
   density: boolean
   presence?: boolean
   alerts: boolean
   private?: boolean
-}): ReactNode => (
-  <>
-    <SelectField
-      label="Color theme"
-      name="theme"
-      options={[
-        ['dark', 'Midnight'],
-        ['light', 'Daylight'],
-        ['ink', 'Black'],
-      ]}
-      value={theme}
-    />
-    <CheckField label="Compact messages" name="density" checked={density} />
-    <CheckField label="Share online status in the active community" name="presence" checked={presence} />
-    <CheckField label="Desktop alerts while in background" name="alerts" checked={alerts} />
-    <CheckField label="Hide notification previews" name="private" checked={hidePreviews} />
-    <ActionButton act="help" label="Keyboard & commands" icon="Keyboard" />
-  </>
-)
+  debug?: boolean
+  debugInfo: DebugInfo
+}): ReactNode {
+  const [showDebug, setShowDebug] = useState(!!debug)
+  return (
+    <>
+      <SelectField
+        label="Color theme"
+        name="theme"
+        options={[
+          ['dark', 'Midnight'],
+          ['light', 'Daylight'],
+          ['ink', 'Black'],
+        ]}
+        value={theme}
+      />
+      <CheckField label="Compact messages" name="density" checked={density} />
+      <CheckField label="Share online status in the active community" name="presence" checked={presence} />
+      <CheckField label="Desktop alerts while in background" name="alerts" checked={alerts} />
+      <CheckField label="Hide notification previews" name="private" checked={hidePreviews} />
+      <div className="flex flex-col gap-2">
+        <label className="row">
+          <input
+            type="checkbox"
+            name="debug"
+            checked={showDebug}
+            onChange={(e) => setShowDebug(e.target.checked)}
+          />
+          Debug details
+        </label>
+        <small className="pl-24 text-xs leading-content text-sub">
+          Show community, channel, and message storage contract IDs with policy versions.
+        </small>
+      </div>
+      {showDebug ? (
+        <div className="max-h-[58dvh] overflow-y-auto pr-8" tabIndex={0}>
+          <DebugPanel info={debugInfo} />
+        </div>
+      ) : null}
+      <ActionButton act="help" label="Keyboard & commands" icon="Keyboard" />
+    </>
+  )
+}
+
+export const preferencesForm = (props: {
+  theme: string
+  density: boolean
+  presence?: boolean
+  alerts: boolean
+  private?: boolean
+  debug?: boolean
+  debugInfo: DebugInfo
+}): ReactNode => <PreferencesForm {...props} />
 
 export const shortcutsForm = (): ReactNode => (
   <>

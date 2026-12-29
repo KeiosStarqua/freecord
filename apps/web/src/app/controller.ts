@@ -1,6 +1,7 @@
 import { seal, restore, generateRecoveryPhrase, deriveRecovery, validateRecoveryPhrase } from '../vault.ts'
 import { I } from '../icons.ts'
 import { build, pack, canPost, attachment } from '../model.ts'
+import { buildDebugInfo } from '../debug.ts'
 import { FreeMedia, MemoryStore, decodeReference, checkDescriptorContext } from '@freecord/media'
 import { WebMediaTransport } from '../features/media/media-transport.ts'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
@@ -70,6 +71,7 @@ const toggle = (list: string[], k: string): void => {
   else list.splice(i, 1)
 }
 const idOf = (): string => crypto.randomUUID().slice(0, 12)
+declare const __FREECORD_VERSION__: string
 const nativeGlobal = (): any => (globalThis as any).freecordClient
 const DISCOVER_CATEGORIES = ['gaming', 'music', 'entertainment', 'tech', 'education', 'student', 'art', 'social', 'sports', 'other']
 const DISCOVER_OWNER_RE = /^[A-Za-z0-9_-]{43}$/
@@ -110,7 +112,14 @@ interface ModalState {
   splitFooter?: boolean
   dialogClass?: string
 }
-interface Pref { theme: string; density: boolean; alerts: boolean; presence?: boolean; private?: boolean }
+interface Pref {
+  theme: string
+  density: boolean
+  alerts: boolean
+  presence?: boolean
+  private?: boolean
+  debug?: boolean
+}
 interface LocalState {
   blocked: string[]
   saved: string[]
@@ -312,7 +321,7 @@ export class FreecordController {
     this.storage!.setItem(this.key + k, JSON.stringify(v))
   }
   loadStored(): void {
-    this.pref = { theme: 'dark', density: false, alerts: false, ...this.get('prefs', {}) }
+    this.pref = { theme: 'dark', density: false, alerts: false, debug: false, ...this.get('prefs', {}) }
     this.apply()
   }
   apply(): void {
@@ -2242,10 +2251,14 @@ export class FreecordController {
       this.emit()
       return
     }
-    if (op === 'prefs')
+    if (op === 'prefs') {
+      const debugInfo = buildDebugInfo(m, {
+        build: typeof __FREECORD_VERSION__ === 'string' ? __FREECORD_VERSION__ : '',
+        capturedAt: this.lastSnapshot ? new Date(this.lastSnapshot).toLocaleString() : '',
+      })
       return this.dialog(
         'Preferences',
-        preferencesForm(this.pref),
+        preferencesForm({ ...this.pref, debugInfo }),
         async (v: any) => {
           if (v.alerts && (!window.Notification || (await Notification.requestPermission()) !== 'granted'))
             throw Error('Allow notifications in the browser first.')
@@ -2255,12 +2268,17 @@ export class FreecordController {
             presence: !!v.presence,
             alerts: !!v.alerts,
             private: !!v.private,
+            debug: !!v.debug,
           })
           this.set('prefs', this.pref)
           this.heartbeat()
           this.apply()
         },
+        'Save',
+        false,
+        { dialogClass: 'w-[min(calc(100vw_-_32px),720px)]!' },
       )
+    }
     if (!m) return
     if (op === 'contracts')
       return this.dialog('Native Freenet contracts', contractsForm(m.topics))
