@@ -60,6 +60,8 @@ export class Native {
   cache: Map<string, CachedDoc>
   changes: Map<string, number>
   tail: Promise<any>
+  bgTail: Promise<any>
+  delivering: Map<string, Promise<any>>
   outbox: Map<string, OutboxRecord>
   retention: Record<string, any>
   pageSoft = PAGE_SOFT_ENTRIES
@@ -115,6 +117,8 @@ export class Native {
     this.cache = new Map()
     this.changes = new Map()
     this.tail = Promise.resolve()
+    this.bgTail = Promise.resolve()
+    this.delivering = new Map()
     const outboxRecords = doc[OUTBOX_KEY]
     this.outbox = new Map(Array.isArray(outboxRecords) ? outboxRecords.map((r: OutboxRecord) => [r.op_id, r]) : [])
     this.retention =
@@ -128,9 +132,10 @@ export class Native {
     this.net = new Transport(
       url,
       wasm,
-      (id) => {
-        if (id) this.cache.delete(id)
-        else this.cache.clear()
+      (id, update) => {
+        if (id) {
+          if (!update || !records.applyCachedUpdate(this, id, update)) this.cache.delete(id)
+        } else this.cache.clear()
         this.changes.set(id as string, (this.changes.get(id as string) || 0) + 1)
         for (const cb of this.listeners) cb(id)
       },
@@ -199,6 +204,10 @@ export class Native {
       [RETENTION_KEY]: this.retention,
       ...(this.global ? { [GLOBAL_KEY]: this.global } : {}),
     })
+  }
+  // Wake local listeners (SSE / native wake) after a background write lands.
+  notifyLocal(): void {
+    for (const cb of this.listeners) cb(null)
   }
   persist(): void {
     this.saveStore()
@@ -360,6 +369,9 @@ export class Native {
   }
   deliverRecord(rec: OutboxRecord, u: User, space: Space, opts: any = {}) {
     return outbox.deliverRecord(this, rec, u, space, opts)
+  }
+  scheduleDelivery(rec: OutboxRecord, u: User, space: Space, opts: any = {}) {
+    return outbox.scheduleDelivery(this, rec, u, space, opts)
   }
   retryOutbox(room: string) {
     return outbox.retryOutbox(this, room)

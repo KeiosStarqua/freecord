@@ -28,7 +28,7 @@ export async function mailboxPeek(host: Native, s: Scope): Promise<Doc | null> {
   const bytes = await host.net.peek(s)
   if (!bytes) return null
   const doc = dec(bytes)
-  host.cache.set(id, { doc, time: now() })
+  host.cache.set(id, { doc, time: now(), kind: s[2] })
   return doc
 }
 
@@ -112,7 +112,7 @@ export async function gEnsure(host: Native, nick?: string): Promise<{ seed: stri
       data = JSON.stringify({ display_name: named, avatar: '', banner: '', bio: '', pronouns: '', created: t })
     const doc = { p: pol, rows: [row(u, ids, pol, 'set', 'identity', data, t, t)] }
     await host.net.create(ids, doc)
-    host.cache.set(host.net.describe(ids).id, { doc, time: now() })
+    host.cache.set(host.net.describe(ids).id, { doc, time: now(), kind: ids[2] })
     idDoc = doc
   } else if (nick !== undefined) {
     const cur = idDoc.rows.find((r) => r.who === owner && r.id === 'identity')
@@ -128,7 +128,7 @@ export async function gEnsure(host: Native, nick?: string): Promise<{ seed: stri
     const pol = policy(seed, s, { write: kind === 'mailbox' ? ['*'] : [] })
     const doc = { p: pol, rows: [] }
     await host.net.create(s, doc)
-    host.cache.set(host.net.describe(s).id, { doc, time: now() })
+    host.cache.set(host.net.describe(s).id, { doc, time: now(), kind: s[2] })
   }
   return { seed, owner }
 }

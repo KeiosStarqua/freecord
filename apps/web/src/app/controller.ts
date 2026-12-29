@@ -201,6 +201,7 @@ export class FreecordController {
   gLookupKey = ''
   gLookup: { key: string; loading: boolean; error: string; result: any } | null = null
   pendingInvite = ''
+  pendingPosts: any[] = []
   lastSnapshot = 0
   local: LocalState = { blocked: [], saved: [], mute: [], read: {} }
   draftValue = ''
@@ -271,6 +272,7 @@ export class FreecordController {
     this.online = false
     this.search = ''
     this.pendingInvite = ''
+    this.pendingPosts = []
     this.lastSnapshot = 0
     this.local = { blocked: [], saved: [], mute: [], read: {} }
     this.draftValue = ''
@@ -349,12 +351,32 @@ export class FreecordController {
       : this.m.space.channels.find((x: any) => x.id === this.dest) || this.m.space.channels[0]
   }
   posts(): any[] {
-    return [...this.m.posts, ...this.m.dms].filter(
+    return [
+      ...this.m.posts,
+      ...this.m.dms,
+      ...this.pendingPosts.filter((p: any) => p.room === this.room),
+    ].filter(
       (p: any) =>
         !p.join &&
         !this.local.blocked.includes(p.key) &&
         (!p.dm || !this.local.blocked.includes(p.channel.slice(1))),
     )
+  }
+  dropPending(localId: string): void {
+    this.pendingPosts = this.pendingPosts.filter((p: any) => p.localId !== localId)
+  }
+  watchPending(pending: any): void {
+    let tries = 0
+    const tick = (): void => {
+      if (this.unmounted || !this.pendingPosts.includes(pending) || tries >= 8) return
+      tries++
+      this.refresh()
+        .catch(() => {})
+        .finally(() => {
+          if (!this.unmounted && this.pendingPosts.includes(pending)) setTimeout(tick, 1000)
+        })
+    }
+    setTimeout(tick, 800)
   }
   recordOf(id: string): any {
     return this.posts().find((p: any) => p.id === id)
@@ -869,6 +891,7 @@ export class FreecordController {
         this.etag = ''
         this.set('last', this.room)
         this.m = null
+        this.pendingPosts = []
         this.reset()
         this.loading('Syncing messages and members…')
         this.local = this.get('.' + this.room, { blocked: [], saved: [], mute: [], read: {} })
@@ -921,6 +944,10 @@ export class FreecordController {
         if (this.voice?.sid) this.voice.update(this.m, this.local.blocked)
         this.emit()
         return
+      }
+      if (this.pendingPosts.length) {
+        const delivered = new Set((raw.messages || []).map((x: any) => x.message_id))
+        this.pendingPosts = this.pendingPosts.filter((p: any) => p.room !== before || !delivered.has(p.id))
       }
       const prev = this.m
       this.m = build(raw, prev?.space || this.get('layout.' + this.room, null))
@@ -1786,7 +1813,7 @@ export class FreecordController {
       this.emit()
     }
   }
-  async sendPost(extra: any): Promise<void> {
+  async sendPost(extra: any, opts: { optimistic?: boolean } = {}): Promise<any> {
     const m = this.m
     const c = this.current()
     if (!this.isDM() && !canPost(m.space, c, m.self, m.owner)) throw Error('Restricted channel')
@@ -1810,10 +1837,11 @@ export class FreecordController {
         throw Error('Legacy multipart uploads are no longer supported. Attach the file again.')
       const text = pack(payload)
       this.fits(text)
-      if (this.isDM()) await this.api('dm', { text, target: startedDest.slice(1) })
-      else if (this.edit) await this.api('edit', { id: this.edit, text })
-      else if (this.reply) await this.api('reply', { id: this.reply, text })
-      else await this.api('send', { text })
+      const optimistic = opts.optimistic ? { optimistic: true } : {}
+      if (this.isDM()) return this.api('dm', { text, target: startedDest.slice(1) })
+      else if (this.edit) return this.api('edit', { id: this.edit, text })
+      else if (this.reply) return this.api('reply', { id: this.reply, text, ...optimistic })
+      else return this.api('send', { text, ...optimistic })
     }
     if (!mediaSource) return deliver(obj)
     if (this.room !== startedRoom || this.dest !== startedDest) throw Error('Channel changed. Reselect the file to retry.')
@@ -1861,21 +1889,90 @@ export class FreecordController {
     if (text.startsWith('/me ')) text = '*' + nick(this.m, this.m.self) + ' ' + text.slice(4) + '*'
     const d = this.draftKey()
     const before = this.draftValue
+    const startedRoom = this.room
+    const startedDest = this.dest
+    const reply = this.reply
+    const edit = this.edit
+    const thread = this.thread
+    const extra = edit ? { ...this.recordOf(edit).data, text } : { text, file: this.file || undefined }
+    // Text community posts/replies go optimistic like River: show the pending
+    // bubble before the network, clear the composer, and let the outbox deliver
+    // in the background. Files, edits and DMs keep the awaited path.
+    const optimistic = !edit && !this.file && !this.isDM() && !!text && !!this.m
     this.working = true
     this.sendBusy = true
     this.composerState()
     this.emit()
-    try {
-      await this.sendPost(this.edit ? { ...this.recordOf(this.edit).data, text } : { text, file: this.file || undefined })
+    let pending: any = null
+    let sending: Promise<any> | null = null
+    if (optimistic) {
+      const localId = idOf()
+      pending = {
+        room: startedRoom,
+        localId,
+        id: 'pending-' + localId,
+        message_id: 'pending-' + localId,
+        key: this.m.self,
+        author_verifying_key: this.m.self,
+        channel: startedDest,
+        text,
+        root: thread || null,
+        reply_to: reply ? { message_id: reply } : null,
+        timestamp: new Date().toISOString(),
+        edited: false,
+        reactions: {},
+        reactors: {},
+        data: {},
+        pending: true,
+      }
+      // Start before clearing reply/edit: sendPost reads them synchronously
+      // to pick send vs reply and encode the row.
+      sending = this.sendPost(extra, { optimistic: true })
+      this.pendingPosts.push(pending)
       if (d === this.draftKey()) {
         if (before === this.draftValue) this.setDraft('')
-        this.edit = this.reply = ''
+        this.edit = ''
+        this.reply = ''
         this.releaseFile()
         this.scroll = true
         this.composerState()
         this.emit()
       }
-      await this.refresh(true)
+    }
+    try {
+      if (optimistic && pending && sending) {
+        const out = await sending
+        if (out?.message_id) {
+          pending.id = out.message_id
+          pending.message_id = out.message_id
+          if (this.m?.byMessage?.has(out.message_id)) this.dropPending(pending.localId)
+          this.emit()
+          this.watchPending(pending)
+        }
+      } else {
+        await this.sendPost(extra, { optimistic: false })
+        if (d === this.draftKey()) {
+          if (before === this.draftValue) this.setDraft('')
+          this.edit = this.reply = ''
+          this.releaseFile()
+          this.scroll = true
+          this.composerState()
+          this.emit()
+        }
+        await this.refresh(true)
+      }
+    } catch (e) {
+      if (pending) {
+        this.dropPending(pending.localId)
+        if (this.room === startedRoom && this.draftKey() === d) {
+          this.draftValue = before
+          this.edit = edit
+          this.reply = reply
+          this.composerState()
+          this.emit()
+        }
+      }
+      throw e
     } finally {
       this.working = false
       this.sendBusy = false

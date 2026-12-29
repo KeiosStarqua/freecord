@@ -29,6 +29,14 @@ const RECONCILE_MS = 30000
 const hex = (h: string | Uint8Array): Uint8Array =>
   typeof h === 'string' ? Uint8Array.from(h.match(/../g) || [], (b) => parseInt(b, 16)) : h
 const hexStr = (h: Uint8Array): string => Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('')
+// The node's UpdateNotification carries the applied state/delta; pass those
+// bytes on so the native cache can merge them instead of refetching state.
+const updateBytes = (notification: any): Uint8Array | null => {
+  const data = notification?.update?.updateData
+  if (!data || typeof data !== 'object') return null
+  const raw = Array.isArray(data.state) && data.state.length ? data.state : Array.isArray(data.delta) ? data.delta : null
+  return raw && raw.length ? Uint8Array.from(raw) : null
+}
 
 export interface CheckpointStore {
   load?: () => unknown
@@ -54,7 +62,7 @@ export class Transport {
   url: string
   wasm: Uint8Array
   hash: Uint8Array
-  notify: (id: string | null) => void
+  notify: (id: string | null, update?: Uint8Array | null) => void
   live: Set<string> = new Set()
   legacy: Uint8Array[]
   moving: Map<string, Promise<boolean>> = new Map()
@@ -67,6 +75,7 @@ export class Transport {
   reconciling: Map<string, Promise<ReconcileResult>> = new Map()
   reconcileQueue: Promise<void> = Promise.resolve()
   reconcilePending = 0
+  writes: Map<string, Promise<void>> = new Map()
   client: any = null
   ready: Promise<any> | null = null
   session: any = null
@@ -77,7 +86,7 @@ export class Transport {
   constructor(
     url: string,
     wasm: Uint8Array,
-    notify: (id: string | null) => void = noop,
+    notify: (id: string | null, update?: Uint8Array | null) => void = noop,
     legacy: (string | Uint8Array)[] = [],
     opts: TransportOptions = {},
   ) {
@@ -138,7 +147,7 @@ export class Transport {
             onContractUpdate: noop,
             onDelegateResponse: (r: any) => this.delegateDone?.(null, r),
             onContractNotFound: noop,
-            onContractUpdateNotification: (r: any) => this.notify(r.key.encode()),
+            onContractUpdateNotification: (r: any) => this.notify(r.key.encode(), updateBytes(r)),
             onErr: (err: any) => {
               this.lastError = err.cause
               if (/delegate/i.test(err.cause)) this.delegateDone?.(Error(err.cause))
@@ -410,9 +419,19 @@ export class Transport {
   }
 
   async push(scope: Scope, delta: unknown): Promise<void> {
+    const { key, id } = this.describe(scope)
+    // The stdlib resolves pending updates by contract key alone, so two
+    // overlapping updates to the same contract would cross-resolve. Serialize
+    // per contract key (background delivery can overlap foreground writes).
+    const prev = this.writes.get(id) || Promise.resolve()
+    let release!: () => void
+    const turn = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    this.writes.set(id, turn)
+    await prev
     try {
       const c = await this.open()
-      const { key } = this.describe(scope)
       await c.update(
         new F.UpdateRequest(
           key,
@@ -424,6 +443,9 @@ export class Transport {
       )
     } catch (e) {
       throw withScope('write', scope, e)
+    } finally {
+      release()
+      if (this.writes.get(id) === turn) this.writes.delete(id)
     }
   }
 

@@ -146,6 +146,7 @@ export interface Draft {
 export interface CachedDoc {
   doc: Doc
   time: number
+  kind?: string
 }
 
 export interface NativeMessages {

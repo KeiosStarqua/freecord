@@ -220,6 +220,8 @@ try {
   console.log('✓ unavailable journal segment falls back to reachable history without failing snapshot')
 
   // A timed-out legacy activity scope must not block opening the snapshot.
+  // Clear the peek cache so the forced timeout is actually probed this run.
+  a.cache.clear()
   const origActivityPeek = a.net.peek.bind(a.net)
   let activityHits = 0
   a.net.peek = async (s: any) => {
@@ -240,6 +242,30 @@ try {
     a.net.peek = origActivityPeek
   }
   console.log('✓ unavailable activity scope does not block snapshot and is backed off')
+
+  // Optimistic send returns after the durable outbox write and delivers the
+  // journal + index rows in the background, exactly once.
+  const pendingSend = await b.call('send', {
+    room,
+    text: pack({ k: 'post', c: 'general', text: 'optimistic-send' }),
+    optimistic: true,
+  })
+  assert.equal(pendingSend.state, 'pending', 'optimistic send returns before journal/index writes')
+  assert.ok(pendingSend.message_id.startsWith(pub(b.users[room].seed) + '.'))
+  let delivered = false
+  for (let i = 0; i < 60 && !delivered; i++) {
+    const raw = await b.call('snapshot', { room })
+    delivered = raw.messages.some((m: any) => m.content.includes('optimistic-send'))
+    if (!delivered) await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  assert.ok(delivered, 'background delivery materializes the optimistic message')
+  const optimisticRaw = await b.call('snapshot', { room })
+  assert.equal(
+    optimisticRaw.messages.filter((m: any) => m.content.includes('optimistic-send')).length,
+    1,
+    'optimistic retry/delivery does not duplicate the message',
+  )
+  console.log('✓ optimistic send returns pending and delivers in the background once')
 
   // Retention manifest on a real peer verifies availability; repair is a no-op
   // when all contracts are present (loss simulation is covered by unit test).

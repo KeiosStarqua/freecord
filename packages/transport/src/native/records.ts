@@ -1,14 +1,66 @@
 import type { Native } from '../native.ts'
 import type { Doc, Policy, Row, Scope, User } from '../types.ts'
+import { dec } from '../transport.ts'
 import { decrypt, encrypt, opRow, pair, pub, row, scope } from '@freecord/crypto'
 import { check, direct, isKey, mid, newId, NOT_FOUND, now } from '../helpers.ts'
 import { parseJournalSlot, parsePageSlot } from '../pagination.ts'
+
+// Same merge rule as the WASM contract for non-evicting kinds: newer policy
+// wins, rows survive only on the winning policy or its carry list, and the
+// same (who,id) keeps the newer current-policy row, then higher rev/signature.
+export function mergeDocs(a: any, b: any): Doc | null {
+  if (!a?.p || !Array.isArray(a.rows) || !b?.p || !Array.isArray(b.rows)) return null
+  const newer = (x: Policy, y: Policy): boolean =>
+    x.v !== y.v ? x.v > y.v : String(x.sig) >= String(y.sig)
+  const p: Policy = newer(b.p, a.p) ? b.p : a.p
+  const carry = new Set<string>(Array.isArray(p.carry) ? p.carry : [])
+  const map = new Map<string, Row>()
+  const beats = (r: Row, old: Row): boolean => {
+    const rc = r.policy === p.sig ? 1 : 0
+    const oc = old.policy === p.sig ? 1 : 0
+    if (rc !== oc) return rc > oc
+    if (r.rev !== old.rev) return r.rev > old.rev
+    return String(r.sig) > String(old.sig)
+  }
+  const consider = (r: Row): void => {
+    if (!r || typeof r.who !== 'string' || typeof r.id !== 'string' || typeof r.sig !== 'string') return
+    if (r.policy !== p.sig && !carry.has(r.sig)) return
+    const k = r.who + '\0' + r.id
+    const old = map.get(k)
+    if (!old || beats(r, old)) map.set(k, r)
+  }
+  for (const r of a.rows) consider(r)
+  for (const r of b.rows) consider(r)
+  const rows = [...map.values()].sort((x, y) =>
+    x.who === y.who ? (x.id < y.id ? -1 : x.id > y.id ? 1 : 0) : x.who < y.who ? -1 : 1,
+  )
+  return { p, rows }
+}
+
+// Merge a successful local delta or a node UpdateNotification payload into the
+// cached doc instead of forcing a full-state GET. Evicting kinds are left to a
+// fresh read because their row cap can drop entries.
+export function applyCachedUpdate(host: Native, id: string, bytes: Uint8Array): boolean {
+  const cached = host.cache.get(id)
+  if (!cached) return true
+  if (cached.kind === 'mailbox' || cached.kind === 'group_dm') return false
+  let incoming
+  try {
+    incoming = dec(bytes)
+  } catch {
+    return false
+  }
+  const merged = mergeDocs(cached.doc, incoming)
+  if (!merged) return false
+  host.cache.set(id, { doc: merged, time: now(), kind: cached.kind })
+  return true
+}
 
 export async function read(host: Native, s: Scope, force = false): Promise<Doc> {
   const { id } = host.net.describe(s), cached = host.cache.get(id)
   if (cached && !force && now() - cached.time < 45000) return cached.doc
   const n = host.changes.get(id), doc = await host.net.read(s)
-  if (host.changes.get(id) === n) host.cache.set(id, { doc, time: now() })
+  if (host.changes.get(id) === n) host.cache.set(id, { doc, time: now(), kind: s[2] })
   return doc
 }
 
@@ -16,15 +68,22 @@ export async function update(host: Native, s: Scope, d: { p: Policy; rows: Row[]
   const { id } = host.net.describe(s)
   try {
     await host.net.update(s, d)
-  } finally {
+  } catch (e) {
     host.cache.delete(id)
+    throw e
   }
-  const after = await host.read(s, true)
-  check(
-    after.p.sig === d.p.sig && d.rows.every((r) => after.rows.some((x) => x.sig === r.sig)),
-    'Rejected or superseded update. Refresh the community.',
-  )
-  return after
+  // Trust the node's accepted UPDATE response (a rejected update throws) and
+  // merge locally; verify on the next snapshot/read instead of a GET here.
+  const cached = host.cache.get(id)
+  const kind = cached?.kind ?? s[2]
+  const merged =
+    cached && kind !== 'mailbox' && kind !== 'group_dm' ? mergeDocs(cached.doc, d) : null
+  if (merged && cached) {
+    host.cache.set(id, { doc: merged, time: now(), kind })
+    return merged
+  }
+  host.cache.delete(id)
+  return { p: d.p, rows: d.rows }
 }
 
 export function freshPolicy(host: Native, rootDoc: any, doc: any): boolean {

@@ -34,7 +34,7 @@ export async function init(host: Native, u: User, s: Scope, space: Space, member
   if (s[2] === 'members') rows.push(host.encode(u, s, p, 'profile', 'profile', { k: 'profile', nickname: u.nick, bio: '', status: 'Available', ...host.linkFor(s[1], pub(u.seed)) }))
   if (s[2] === 'listing') rows.push(host.encode(u, s, p, 'listing', 'listing', { name: space.listed ? space.name : '', listed: !!space.listed }))
   const d = { p, rows }
-  const id = await host.net.create(s, d); host.cache.set(id, { doc: d, time: now() })
+  const id = await host.net.create(s, d); host.cache.set(id, { doc: d, time: now(), kind: s[2] })
 }
 
 // A community is ~24 contracts; flooding the peer with all PUTs at once makes the

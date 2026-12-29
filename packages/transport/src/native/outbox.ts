@@ -57,11 +57,59 @@ export async function journalRecord(
     rev_for: !!opts.revFor,
   }
   host.outboxPut(rec)
-  return host.deliverRecord(rec, u, space, {
+  const deliverOpts = {
     forceScope: opts.forceScope || null,
     pageT: opts.pageT,
     revFor: !!opts.revFor,
-  })
+  }
+  if (opts.optimistic) {
+    // The op is durable in the outbox; return at once and let the background
+    // queue deliver journal + index while the UI shows the pending message.
+    scheduleDelivery(host, rec, u, space, deliverOpts)
+    const message_id = rec.logical_id.includes('.') ? rec.logical_id : pub(u.seed) + '.' + rec.logical_id
+    return {
+      message_id,
+      message_row_id: rec.logical_id,
+      purge_token: message_id,
+      op_id: rec.op_id,
+      state: rec.state,
+    }
+  }
+  return host.deliverRecord(rec, u, space, deliverOpts)
+}
+
+// Background delivery queue: one record at a time (the WebSocket stdlib
+// matches responses by contract key, so concurrent updates to one key would
+// cross-resolve) without blocking foreground reads/snapshots. Failures stay in
+// the outbox for snapshot/retry to pick up.
+export function scheduleDelivery(
+  host: Native,
+  rec: OutboxRecord,
+  u: User,
+  space: Space,
+  opts: any = {},
+): Promise<any> {
+  const running = host.delivering?.get(rec.op_id)
+  if (running) return running
+  const run = (host.bgTail || Promise.resolve())
+    .then(async () => {
+      try {
+        const out = await host.deliverRecord(rec, u, space, opts)
+        host.notifyLocal?.()
+        return out
+      } catch {
+        return null
+      }
+    })
+    .finally(() => {
+      if (host.delivering?.get(rec.op_id) === run) host.delivering.delete(rec.op_id)
+    })
+  ;(host.delivering ||= new Map()).set(rec.op_id, run)
+  host.bgTail = run.then(
+    () => {},
+    () => {},
+  )
+  return run
 }
 
 export async function deliverRecord(
@@ -143,6 +191,7 @@ export async function retryOutbox(host: Native, room: string): Promise<{ results
   const results = []
   for (const rec of [...(host.outbox?.values() || [])]) {
     if (rec.room !== room || rec.state === 'indexed' || rec.state === 'available') continue
+    if (host.delivering?.has(rec.op_id)) continue
     try {
       const fs = rec.force_scope ? rec.force_scope.split('/') : null
       const r = await host.deliverRecord(rec, u, space, {

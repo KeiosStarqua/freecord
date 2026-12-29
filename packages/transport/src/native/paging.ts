@@ -84,9 +84,14 @@ export function atHard(host: Native, doc: Doc): boolean {
 // Current-generation peek: never probes legacy generations, so probing a
 // deterministic page that may not exist yet stays cheap.
 export async function peekDoc(host: Native, s: Scope): Promise<Doc | null> {
+  const { id } = host.net.describe(s), cached = host.cache.get(id)
+  if (cached && now() - cached.time < 45000) return cached.doc
   if (!host.net.peek) return null
-  const bytes = await host.net.peek(s)
-  return bytes ? dec(bytes) : null
+  const n = host.changes.get(id), bytes = await host.net.peek(s)
+  if (!bytes) return null
+  const doc = dec(bytes)
+  if (host.changes.get(id) === n) host.cache.set(id, { doc, time: now(), kind: s[2] })
+  return doc
 }
 
 // Snapshot probing is best-effort: a missing/unavailable optional contract must
@@ -494,7 +499,7 @@ export async function provisionChannelJournal(
   const doc: Doc = { p: root.p, rows: [] }
   try {
     await host.net.create(s, doc)
-    host.cache.set(host.net.describe(s).id, { doc, time: now() })
+    host.cache.set(host.net.describe(s).id, { doc, time: now(), kind: s[2] })
   } catch (e) {
     let exists
     try {

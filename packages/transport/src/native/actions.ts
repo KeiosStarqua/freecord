@@ -109,7 +109,7 @@ export async function roomMutation(host: Native, room: string, u: User, op: stri
     check(c && canPost(space, c, self, room), 'You cannot post in this channel')
     if (op === 'react' || op === 'unreact') {
       const emoji = str(p.emoji, 40)
-      return host.journalRecord(room, u, space, slot, 'reaction', 'reaction', ident(['reaction', p.id, emoji]), { post: p.id, emoji, enabled: op === 'react' })
+      return host.journalRecord(room, u, space, slot, 'reaction', 'reaction', ident(['reaction', p.id, emoji]), { post: p.id, emoji, enabled: op === 'react' }, { optimistic: !!p.optimistic })
     }
     if (x.k === 'vote') return host.putEntry(u, scope(room, 'votes', page), 'vote', { id: x.id, option: x.option }, ident(x.id))
     if (x.k === 'call') return host.putEntry(u, scope(room, 'calls', slot), 'call', x, 'call')
@@ -119,7 +119,7 @@ export async function roomMutation(host: Native, room: string, u: User, op: stri
       const obj: any = { ...unpack(prior.content), text: x.text, edited: true }
       const pageOp = op === 'delete' ? 'delete' : prior.source === 'chat' ? 'post' : obj.event ? 'event' : 'poll'
       if (prior.source === 'chat' && c.type !== 'announcement') {
-        return host.journalRecord(room, u, space, slot, op, pageOp, p.id.split('.')[1], op === 'delete' ? {} : obj, { forceScope: scope(room, prior.source, prior.physical), pageT: Date.parse(prior.timestamp), revFor: true })
+        return host.journalRecord(room, u, space, slot, op, pageOp, p.id.split('.')[1], op === 'delete' ? {} : obj, { forceScope: scope(room, prior.source, prior.physical), pageT: Date.parse(prior.timestamp), revFor: true, optimistic: !!p.optimistic })
       }
       return host.putEntry(u, scope(room, prior.source, prior.physical), pageOp, op === 'delete' ? {} : obj, p.id.split('.')[1], { t: Date.parse(prior.timestamp) })
     }
@@ -127,7 +127,7 @@ export async function roomMutation(host: Native, room: string, u: User, op: stri
     const event = x.event ? 'event' : x.options ? 'poll' : 'post'
     const payload = { ...x, parent: op === 'reply' ? p.id : null }
     if (event === 'post') {
-      return host.journalRecord(room, u, space, slot, 'post', 'post', newId(), payload)
+      return host.journalRecord(room, u, space, slot, 'post', 'post', newId(), payload, { optimistic: !!p.optimistic })
     }
     return host.putEntry(u, scope(room, 'events', page), event, payload)
   }

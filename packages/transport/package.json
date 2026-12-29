@@ -13,7 +13,7 @@
     "./retention": "./src/retention.ts"
   },
   "scripts": {
-    "test": "node --test ../../tests/native-create.test.ts ../../tests/transport-resolver.test.ts ../../tests/contracts-registry.test.ts ../../tests/discover.test.ts ../../tests/pagination.test.ts ../../tests/retention.test.ts ../../tests/journal.test.ts",
+    "test": "node --test ../../tests/native-create.test.ts ../../tests/transport-resolver.test.ts ../../tests/contracts-registry.test.ts ../../tests/discover.test.ts ../../tests/pagination.test.ts ../../tests/retention.test.ts ../../tests/journal.test.ts ../../tests/send-fast.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
