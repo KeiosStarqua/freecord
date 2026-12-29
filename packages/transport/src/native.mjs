@@ -959,7 +959,12 @@ export class Native {
    let save=false
    const scopes=allScopes(room,layout).filter(s=>(!['requests','admissions'].includes(s[2])||me===room))
    for(let i=0;i<scopes.length;i+=5){
-     await Promise.all(scopes.slice(i,i+5).map(async s=>docs.set(s.join('/'),await this.read(s))))
+     await Promise.all(scopes.slice(i,i+5).map(async s=>{
+       // Legacy activity scopes only hold game moves/head hints; a missing or
+       // timed-out one (common on old channels) must not block opening the community.
+       const doc=s[2]==='activity'?await this.snapshotPeek(s):await this.read(s)
+       if(doc)docs.set(s.join('/'),doc)
+     }))
    }
    // ---- v3 dynamic page discovery (legacy layout pages were already loaded) --
    const historyTarget=Number(layout.history)||500
@@ -1059,6 +1064,7 @@ export class Native {
    }
    for(const s of scopes){
      const d=docs.get(s.join('/')),kind=s[2],slot=pageChannel(layout,s[3])?.id||s[3]
+     if(!d)continue
      topics.push({kind,slot:s[3],key:this.net.describe(s).id,rows:d.rows.length,version:d.p.v})
      if(kind==='guild')continue
      if(Object.keys(d.p.boxes).length){

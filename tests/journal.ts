@@ -183,6 +183,28 @@ try {
   }
   console.log('✓ unavailable journal segment falls back to reachable history without failing snapshot')
 
+  // A timed-out legacy activity scope must not block opening the snapshot.
+  const origActivityPeek = a.net.peek.bind(a.net)
+  let activityHits = 0
+  a.net.peek = async (s: any) => {
+    if (s?.[2] === 'activity') {
+      activityHits++
+      throw Error('check activity:general: Request timeout')
+    }
+    return origActivityPeek(s)
+  }
+  try {
+    const rawActivity = await a.call('snapshot', { room })
+    assert.ok(rawActivity.messages.length > 0, 'snapshot survives a timed-out activity scope')
+    const firstHits = activityHits
+    assert.ok(firstHits > 0, 'snapshot probed the activity scope')
+    await a.call('snapshot', { room })
+    assert.equal(activityHits, firstHits, 'timed-out activity scopes are backed off instead of retried every poll')
+  } finally {
+    a.net.peek = origActivityPeek
+  }
+  console.log('✓ unavailable activity scope does not block snapshot and is backed off')
+
   // Retention manifest on a real peer verifies availability; repair is a no-op
   // when all contracts are present (loss simulation is covered by unit test).
   const manifest = await d.call('retention-manifest', { room, replication: 2 })
