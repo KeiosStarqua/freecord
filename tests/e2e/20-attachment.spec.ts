@@ -87,6 +87,17 @@ await spec('attachment review shows size and removes cleanly', async (lab) => {
   assert.ok(frameBox && frameBox.width <= box.width + 2, `preview frame fits image (${frameBox?.width} vs ${box.width})`);
   lab.step('image preview swaps the 512 px thumbnail for the full-resolution image');
 
+  const previewSrc = await preview.getAttribute('src');
+  const refreshed = page.waitForResponse(
+    (r) => r.url().endsWith('/api') && r.request().method() === 'POST',
+  );
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await refreshed;
+  await page.waitForTimeout(500);
+  assert.ok(await preview.isVisible(), 'refreshing the snapshot must not hide hydrated media');
+  assert.equal(await preview.getAttribute('src'), previewSrc);
+  lab.step('media preview stays hydrated across a tab-visibility snapshot refresh');
+
   await preview.click();
   const dialog = page.locator('[role="dialog"]');
   const modalImg = dialog.locator('img');

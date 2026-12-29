@@ -174,8 +174,15 @@ function ChatList({
       p.channel === controller.dest &&
       (controller.thread ? p.id === controller.thread || p.root === controller.thread : !p.root),
   )
+  const viewKey = [controller.room, controller.dest, controller.thread].join(':')
+  const [view, setView] = useState(viewKey)
   const [visibleStart, setVisibleStart] = useState(() => Math.max(0, list.length - MESSAGE_PAGE))
   const [flashId, setFlashId] = useState('')
+  if (view !== viewKey) {
+    setView(viewKey)
+    setVisibleStart(Math.max(0, list.length - MESSAGE_PAGE))
+    setFlashId('')
+  }
   const [headerHeight, setHeaderHeight] = useState(0)
   const headerObserver = useRef<ResizeObserver | null>(null)
   const headerRef = useCallback((node: HTMLDivElement | null) => {
@@ -239,7 +246,6 @@ function ChatList({
     anchorTo: 'end',
     followOnAppend: true,
     scrollEndThreshold: 80,
-    useFlushSync: false,
   })
 
   const loadEarlier = useCallback(() => {
@@ -344,8 +350,7 @@ export function ChatRegion({
   scrollRef: RefObject<HTMLElement | null>
 }) {
   if (controller.screen || !controller.m) return controller.screen ? <Screen /> : null
-  const viewKey = [controller.room, controller.dest, controller.thread].join(':')
-  return <ChatList key={viewKey} controller={controller} scrollRef={scrollRef} />
+  return <ChatList controller={controller} scrollRef={scrollRef} />
 }
 
 export function ContextRegion({ controller }: { controller: FreecordController }) {

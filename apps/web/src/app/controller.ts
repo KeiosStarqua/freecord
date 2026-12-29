@@ -915,6 +915,19 @@ export class FreecordController {
       }
       const prev = this.m
       this.m = build(raw, prev?.space || this.get('layout.' + this.room, null))
+      if (prev) {
+        // build() produces fresh post objects; keep hydrated media so refresh
+        // (visibility return, poll, live update) does not flash images away.
+        const prior = new Map([...prev.posts, ...prev.dms].map((p: any) => [p.id, p]))
+        for (const p of [...this.m.posts, ...this.m.dms]) {
+          const old = prior.get(p.id)
+          if (!old?.mediaHydrated || JSON.stringify(p.media) !== JSON.stringify(old.media)) continue
+          p.mediaHydrated = true
+          p.mediaError = old.mediaError
+          p.mediaName = old.mediaName
+          p.file = old.file
+        }
+      }
       this.etag = raw.tag
       if (this.m.space.v !== prev?.space.v) this.set('layout.' + this.room, this.m.space)
       if (this.isDM() ? !this.m.byKey.has(this.dest.slice(1)) : !this.m.space.channels.some((c: any) => c.id === this.dest))
