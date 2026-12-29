@@ -194,8 +194,13 @@ try {
   await submit(owner);
   await click(owner, 'invite', '#side');
   const code = await owner.locator('[role="dialog"] textarea').inputValue();
-  const link = await owner.locator('[role="dialog"] [name=link]').inputValue();
-  assert.equal(link, 'https://freenet.org/open#testsitekey/?join=' + encodeURIComponent(code));
+  const linkWeb = await owner.locator('[role="dialog"] [name=link-web]').inputValue();
+  const linkFreenet = await owner.locator('[role="dialog"] [name=link-freenet]').inputValue();
+  assert.equal(linkWeb, 'https://freenet.org/open#testsitekey/?join=' + encodeURIComponent(code));
+  assert.equal(
+    linkFreenet,
+    'http://freenet.localhost/v1/contract/web/testsitekey/#join=' + encodeURIComponent(code)
+  );
   await closeDialog(owner);
   await guest.goto(origins[1] + '/?invitation=' + encodeURIComponent(code));
   await guest.locator('[role="dialog"] textarea').waitFor();

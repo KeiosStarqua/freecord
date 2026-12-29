@@ -75,20 +75,50 @@ export const communityAccessForm = (room: string): ReactNode => (
   </>
 )
 
-export const invitePeopleForm = ({ code, link }: { code: string; link: string }): ReactNode => (
+export const invitePeopleForm = ({
+  code,
+  links,
+}: {
+  code: string
+  links: { id: string; label: string; hint: string; url: string }[]
+}): ReactNode => (
   <>
-    <AreaField label="Freecord invite · reusable until revoked" name="code" value={code} max={20000} />
-    {link ? (
-      <>
-        <label>
-          Invite link
-          <input type="text" name="link" defaultValue={link} readOnly />
-        </label>
-        <ActionButton act="copy-invite-link" label="Copy invite link" icon="Link" id={link} className="primary" />
-      </>
+    <AreaField label="Invite code · reusable until revoked" name="code" value={code} max={20000} />
+    {links.length ? (
+      <div className="flex flex-col gap-12">
+        <span className="text-sm font-semibold text-sub">Invite links</span>
+        {links.map((l) => (
+          <div key={l.id} className="flex flex-col gap-6">
+            <label htmlFor={'invite-link-' + l.id} className="flex-row items-baseline justify-between gap-8">
+              <span>{l.label}</span>
+              <small className="font-normal">{l.hint}</small>
+            </label>
+            <div className="flex items-center gap-6">
+              <input
+                id={'invite-link-' + l.id}
+                name={'link-' + l.id}
+                type="text"
+                defaultValue={l.url}
+                readOnly
+                onFocus={(e) => e.currentTarget.select()}
+                className="min-w-0 flex-1 text-sm"
+              />
+              <ActionButton
+                act="copy-invite-link"
+                label="Copy"
+                icon="Copy"
+                id={l.url}
+                className="shrink-0"
+                aria-label={'Copy ' + l.label}
+                title={'Copy ' + l.label}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
     ) : null}
     <small>
-      Share privately. The link opens Freecord with this invitation prefilled. Every recipient who joins creates their
+      Share privately. Each link opens Freecord with this invitation prefilled. Every recipient who joins creates their
       own member identity.
     </small>
     <ActionButton act="copy-invite" label="Copy code" icon="Copy" id={code} />

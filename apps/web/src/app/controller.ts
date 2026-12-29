@@ -195,6 +195,7 @@ export class FreecordController {
   onKeyDown!: (e: KeyboardEvent) => void
   onVisibility!: () => void
   onHashChange!: () => void
+  onShellMessage!: (e: MessageEvent) => void
 
   constructor() {
     this.version = 0
@@ -1615,11 +1616,25 @@ export class FreecordController {
     }
   }
 
-  inviteLink(code: string): string {
-    const query = '?join=' + encodeURIComponent(code)
+  inviteLinks(code: string): { id: string; label: string; hint: string; url: string }[] {
     const key =
       location.pathname.match(/^\/v1\/contract\/web\/([^/]+)(?:\/|$)/)?.[1] || this.session?.websiteKey
-    return key ? 'https://freenet.org/open#' + key + '/' + query : ''
+    if (!key) return []
+    const encoded = encodeURIComponent(code)
+    return [
+      {
+        id: 'freenet',
+        label: 'Freenet link',
+        hint: 'Opens in the Freenet browser',
+        url: 'http://freenet.localhost/v1/contract/web/' + key + '/#join=' + encoded,
+      },
+      {
+        id: 'web',
+        label: 'freenet.org link',
+        hint: 'Opens in a web browser',
+        url: 'https://freenet.org/open#' + key + '/?join=' + encoded,
+      },
+    ]
   }
   validInvite(code: any): string {
     return typeof code === 'string' && code.startsWith('FC2.') && code.length <= 20000 ? code : ''
@@ -1638,13 +1653,13 @@ export class FreecordController {
       const code = this.validInvite(fromQuery)
       if (code) return code
     }
-    const match = location.hash.match(/^#invite=(.+)$/)
-    if (!match) return ''
+    const fromHash = location.hash.match(/^#(?:join|invite)=(.+)$/)
+    if (!fromHash) return ''
     try {
       history.replaceState(null, '', location.pathname + location.search)
     } catch {}
     try {
-      return this.validInvite(decodeURIComponent(match[1]))
+      return this.validInvite(decodeURIComponent(fromHash[1]))
     } catch {
       return ''
     }
@@ -1993,8 +2008,8 @@ export class FreecordController {
       return this.dialog('Community access', communityAccessForm(this.room))
     if (op === 'invite') {
       const { code } = await this.api('invite')
-      const link = this.inviteLink(code)
-      return this.dialog('Invite people', invitePeopleForm({ code, link }))
+      const links = this.inviteLinks(code)
+      return this.dialog('Invite people', invitePeopleForm({ code, links }))
     }
     if (op === 'leave')
       return this.dialog(
@@ -2469,11 +2484,28 @@ export class FreecordController {
     this.onHashChange = () => {
       this.follow().catch((err: any) => this.error(err))
     }
+    this.onShellMessage = (e: MessageEvent) => {
+      const msg = e.data
+      if (
+        e.source !== window.parent ||
+        !msg ||
+        msg.__freenet_shell__ !== true ||
+        msg.type !== 'hash' ||
+        typeof msg.hash !== 'string' ||
+        !/^#(?:join|invite)=/.test(msg.hash)
+      )
+        return
+      try {
+        history.replaceState(null, '', location.pathname + location.search + msg.hash)
+      } catch {}
+      this.follow().catch((err: any) => this.error(err))
+    }
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('blur', this.onBlur)
     document.addEventListener('keydown', this.onKeyDown)
     document.addEventListener('visibilitychange', this.onVisibility)
     window.addEventListener('hashchange', this.onHashChange)
+    window.addEventListener('message', this.onShellMessage)
 
     this.migratedPhrase = ''
     let vaultError = ''

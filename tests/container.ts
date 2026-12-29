@@ -52,14 +52,16 @@ try{
  await click(a,'invite','#side')
  const code=await a.locator('[role="dialog"] textarea').inputValue()
  assert.ok(code.startsWith('FC2.'))
- const link=await a.locator('[role="dialog"] [name=link]').inputValue()
+ const link=await a.locator('[role="dialog"] [name=link-web]').inputValue()
+ const freenetLink=await a.locator('[role="dialog"] [name=link-freenet]').inputValue()
  const contract=new URL(url).pathname.match(/^\/v1\/contract\/web\/([^/]+)\//)?.[1]
  assert.ok(contract)
  assert.equal(link,'https://freenet.org/open#'+contract+'/?join='+encodeURIComponent(code))
+ assert.equal(freenetLink,'http://freenet.localhost/v1/contract/web/'+contract+'/#join='+encodeURIComponent(code))
  await closeDialog(a)
  // One node remembers one identity per website; clear it so page 2 behaves like another machine.
  assert.equal(await pages[0].frames().find(f=>f!==pages[0].mainFrame()).evaluate(()=>globalThis.freecordClient.forgetVaultToken()),true)
- await pages[1].goto(url.replace(/\/?$/,'/')+'?join='+encodeURIComponent(code))
+ await pages[1].goto(url.replace(/\/?$/,'/')+'#join='+encodeURIComponent(code))
  await b.locator('[role="dialog"] textarea').waitFor()
  assert.equal(await b.locator('[role="dialog"] textarea').inputValue(),code)
  await b.locator('[name=nick]').fill('Kai')
