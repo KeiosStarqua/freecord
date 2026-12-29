@@ -41,6 +41,7 @@ export interface DebugChannel {
 export interface DebugInfo {
   build: string
   capturedAt: string
+  activeChannel: string
   community: {
     name: string
     ownerKey: string
@@ -213,11 +214,12 @@ function groupMessages(
 
 export function buildDebugInfo(
   data: any | null,
-  opts: { build?: string; capturedAt?: string } = {},
+  opts: { build?: string; capturedAt?: string; activeChannel?: string } = {},
 ): DebugInfo {
   const empty: DebugInfo = {
     build: opts.build || '',
     capturedAt: opts.capturedAt || '',
+    activeChannel: opts.activeChannel || '',
     community: null,
     communityContracts: [],
     channels: [],
@@ -279,6 +281,7 @@ export function buildDebugInfo(
   return {
     build: opts.build || '',
     capturedAt: opts.capturedAt || '',
+    activeChannel: opts.activeChannel || '',
     community: {
       name: String(space.name || ''),
       ownerKey: data.owner,

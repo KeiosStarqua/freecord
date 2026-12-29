@@ -164,6 +164,7 @@ export class FreecordController {
   etag = ''
   working = false
   drawer = ''
+  debugOpen = false
   mode = 'chat'
   scroll = true
   jump = ''
@@ -322,7 +323,15 @@ export class FreecordController {
   }
   loadStored(): void {
     this.pref = { theme: 'dark', density: false, alerts: false, debug: false, ...this.get('prefs', {}) }
+    this.debugOpen = !!this.pref.debug
     this.apply()
+  }
+  debugInfo() {
+    return buildDebugInfo(this.m, {
+      build: typeof __FREECORD_VERSION__ === 'string' ? __FREECORD_VERSION__ : '',
+      capturedAt: this.lastSnapshot ? new Date(this.lastSnapshot).toLocaleString() : '',
+      activeChannel: this.m && !this.isDM() ? this.dest : '',
+    })
   }
   apply(): void {
     document.body.dataset.theme = this.pref.theme
@@ -2265,10 +2274,7 @@ export class FreecordController {
       return
     }
     if (op === 'prefs') {
-      const debugInfo = buildDebugInfo(m, {
-        build: typeof __FREECORD_VERSION__ === 'string' ? __FREECORD_VERSION__ : '',
-        capturedAt: this.lastSnapshot ? new Date(this.lastSnapshot).toLocaleString() : '',
-      })
+      const debugInfo = this.debugInfo()
       return this.dialog(
         'Preferences',
         preferencesForm({ ...this.pref, debugInfo }),
@@ -2283,6 +2289,7 @@ export class FreecordController {
             private: !!v.private,
             debug: !!v.debug,
           })
+          this.debugOpen = !!v.debug
           this.set('prefs', this.pref)
           this.heartbeat()
           this.apply()
@@ -2353,8 +2360,16 @@ export class FreecordController {
       return this.dialog('Soundboard', soundboardForm())
     if (op === 'tone') return this.voice?.tone(id)
     if (['ptt', 'hand', 'mic', 'deaf', 'share', 'camera', 'hangup'].includes(op)) return this.voice?.control(op)
+    if (op === 'debug-panel') {
+      this.debugOpen = !this.debugOpen
+      this.drawer = ''
+      this.panelState()
+      this.emit()
+      return
+    }
     if (['search', 'saved', 'events', 'pins', 'inbox', 'close-drawer'].includes(op)) {
       this.drawer = op === 'close-drawer' || op === this.drawer ? '' : op
+      if (this.drawer) this.debugOpen = false
       this.search = ''
       this.panelState()
       this.emit()
@@ -2811,6 +2826,7 @@ export class FreecordController {
     }
     if (e.key === 'Escape') {
       this.drawer = ''
+      this.debugOpen = false
       this.panelState()
       this.emit()
       this.handle('cancel').catch(this.error.bind(this))

@@ -85,6 +85,7 @@ export function TopRegion({ controller }: { controller: FreecordController }) {
         icon: cIcon(c.type),
         muted: controller.local.mute.includes(controller.dest),
       }}
+      debug={controller.pref.debug ? { open: controller.debugOpen } : null}
     />
   )
 }

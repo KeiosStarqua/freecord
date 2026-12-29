@@ -523,11 +523,15 @@ function PreferencesForm({
           Debug details
         </label>
         <small className="pl-24 text-xs leading-content text-sub">
-          Show community, channel, and message storage contract IDs with policy versions.
+          Show contract IDs, policy versions, and message storage here and in the debug panel on the main
+          screen.
         </small>
       </div>
       {showDebug ? (
-        <div className="max-h-[58dvh] overflow-y-auto pr-8" tabIndex={0}>
+        <div
+          className="max-h-[58dvh] overflow-y-auto overscroll-contain rounded-2xl pr-4"
+          tabIndex={0}
+        >
           <DebugPanel info={debugInfo} />
         </div>
       ) : null}

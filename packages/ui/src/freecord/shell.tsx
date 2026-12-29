@@ -284,7 +284,11 @@ export type FriendTab = 'online' | 'all' | 'pending' | 'add'
 
 export type TopViewProps =
   | { friends: true; friendTab: FriendTab; pending: number }
-  | { friends: false; channel: { name: string; topic: string; icon: string; muted: boolean } }
+  | {
+      friends: false
+      channel: { name: string; topic: string; icon: string; muted: boolean }
+      debug?: { open: boolean } | null
+    }
 
 export function TopView(props: TopViewProps) {
   const bind = useAct()
@@ -324,6 +328,7 @@ export function TopView(props: TopViewProps) {
     )
   }
   const { channel } = props
+  const debug = props.debug
   return (
     <>
       <IconButton act="mobile" icon="Menu" label="Channels" className="mobile" />
@@ -342,6 +347,15 @@ export function TopView(props: TopViewProps) {
           <span>Search</span>
           <kbd>⌘ K</kbd>
         </button>
+        {debug ? (
+          <IconButton
+            act="debug-panel"
+            icon="Bug"
+            label="Debug details"
+            aria-pressed={debug.open}
+            className={debug.open ? 'bg-tint text-highlight' : ''}
+          />
+        ) : null}
         <IconButton act="manage" icon="Ellipsis" label="Community menu" />
       </div>
     </>

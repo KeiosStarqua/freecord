@@ -38,9 +38,10 @@ const snapshot = {
 }
 
 test('debug info projects community, channel and message contract metadata', () => {
-  const info = buildDebugInfo(snapshot, { build: 'abc123', capturedAt: 'now' })
+  const info = buildDebugInfo(snapshot, { build: 'abc123', capturedAt: 'now', activeChannel: 'dev' })
   assert.equal(info.build, 'abc123')
   assert.equal(info.capturedAt, 'now')
+  assert.equal(info.activeChannel, 'dev')
   assert.deepEqual(info.community, {
     name: 'Debug room',
     ownerKey: 'ownerKey',
@@ -106,8 +107,9 @@ test('debug info projects community, channel and message contract metadata', () 
 })
 
 test('debug info handles missing snapshot data', () => {
-  const info = buildDebugInfo(null, { build: 'dev' })
+  const info = buildDebugInfo(null, { build: 'dev', activeChannel: 'dev' })
   assert.equal(info.build, 'dev')
+  assert.equal(info.activeChannel, 'dev')
   assert.equal(info.community, null)
   assert.deepEqual(info.channels, [])
   assert.deepEqual(info.messageGroups, [])

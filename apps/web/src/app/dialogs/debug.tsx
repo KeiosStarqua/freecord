@@ -1,10 +1,6 @@
-import type { ReactNode } from 'react'
-import type {
-  DebugChannel,
-  DebugContract,
-  DebugInfo,
-  DebugMessageGroup,
-} from '../../debug.ts'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Icon, useActionDispatch } from '@freecord/ui/freecord/primitives'
+import type { DebugChannel, DebugContract, DebugInfo, DebugMessageGroup } from '../../debug.ts'
 
 const SOURCE_LABELS: Record<string, string> = {
   chat: 'Chat',
@@ -34,207 +30,335 @@ function sourceLabel(group: DebugMessageGroup): string {
   return SOURCE_LABELS[group.source] || group.source
 }
 
-function ContractKey({ value }: { value: string }): ReactNode {
+function plural(count: number, one: string, many = one + 's'): string {
+  return `${count} ${count === 1 ? one : many}`
+}
+
+function modeStyle(mode: string): string {
+  if (mode.includes('pending')) return 'bg-field text-red'
+  if (mode.includes('v3')) return 'bg-tint text-highlight'
+  return 'bg-field text-sub'
+}
+
+function CopyButton({ value, label }: { value: string; label: string }): ReactNode {
+  const dispatch = useActionDispatch()
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
+  const copy = () => {
+    const result = dispatch('copy', value, null)
+    if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') return
+    Promise.resolve(result).then(
+      () => {
+        setCopied(true)
+        if (timer.current) clearTimeout(timer.current)
+        timer.current = setTimeout(() => setCopied(false), 1500)
+      },
+      () => {},
+    )
+  }
   return (
-    <code className="block select-all break-all rounded-lg bg-rail px-8 py-6 font-mono text-xs leading-content text-body">
-      {value}
-    </code>
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? `${label} copied` : `Copy ${label}`}
+      title={copied ? 'Copied' : 'Copy'}
+      className={`ic inline-flex h-28 w-28 flex-none items-center justify-center rounded-lg p-0 transition-colors ${
+        copied ? 'bg-tint text-highlight' : 'text-sub hover:bg-field hover:text-text'
+      }`}
+    >
+      <Icon name={copied ? 'Check' : 'Copy'} size={14} />
+    </button>
   )
 }
 
-function ContractRow({ contract }: { contract: DebugContract }): ReactNode {
+function KeyField({ label, value }: { label: string; value: string }): ReactNode {
   return (
-    <div className="flex flex-col gap-4 py-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-2">
-        <span className="text-md font-medium text-text">{contract.role}</span>
-        <span className="shrink-0 font-mono text-xs text-sub tabular-nums">
-          policy v{contract.version} · {contract.rows} rows
-        </span>
+    <div className="flex flex-col gap-4">
+      <span className="text-sm text-sub">{label}</span>
+      <div className="flex items-start gap-8 rounded-xl bg-field/40 px-10 py-6">
+        <code className="min-w-0 flex-1 select-all break-all rounded-none bg-transparent px-0 pt-4 pb-0 font-mono text-xs leading-code text-body">
+          {value || '—'}
+        </code>
+        {value ? <CopyButton value={value} label={label} /> : null}
       </div>
-      <span className="font-mono text-xs text-sub">
-        {contract.kind} / {contract.slot}
-      </span>
-      <ContractKey value={contract.key} />
-    </div>
-  )
-}
-
-function ContractList({ contracts }: { contracts: DebugContract[] }): ReactNode {
-  if (!contracts.length) return <p className="text-sm leading-content text-sub">No loaded contracts.</p>
-  return (
-    <div className="flex flex-col divide-y divide-border">
-      {contracts.map((contract) => (
-        <ContractRow key={contract.kind + contract.slot + contract.key} contract={contract} />
-      ))}
     </div>
   )
 }
 
 function Metric({ label, value }: { label: string; value: ReactNode }): ReactNode {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <dt className="text-xs text-sub">{label}</dt>
-      <dd className="text-md font-medium text-text tabular-nums">{value}</dd>
+    <div className="flex min-w-0 flex-col gap-2">
+      <dt className="text-sm leading-base text-sub">{label}</dt>
+      <dd className="m-0 break-words text-md font-medium leading-base text-text tabular-nums">{value}</dd>
     </div>
   )
 }
 
-function ChannelBlock({ channel }: { channel: DebugChannel }): ReactNode {
-  const journal =
-    channel.journalSegments.length > 0
-      ? `${channel.journalSegments.length} segment${channel.journalSegments.length === 1 ? '' : 's'}`
-      : 'none loaded'
+function Section({
+  title,
+  meta,
+  children,
+}: {
+  title: string
+  meta?: ReactNode
+  children: ReactNode
+}): ReactNode {
   return (
-    <div className="flex flex-col gap-4 border-t border-border pt-12">
-      <div className="flex flex-wrap items-start justify-between gap-x-12 gap-y-6">
-        <div className="flex min-w-0 flex-col gap-2">
-          <span className="truncate text-md font-semibold text-text">{channel.name}</span>
-          <span className="font-mono text-xs text-sub">
-            #{channel.id} · {channel.type} · {channel.loadedRecords} loaded records
-          </span>
-        </div>
-        <span className="shrink-0 rounded-full bg-field px-8 py-2 text-xs font-medium text-body">
-          {channel.mode}
+    <section aria-label={title} className="flex flex-col gap-8">
+      <div className="flex items-baseline justify-between gap-12 border-b border-border pb-6">
+        <h4 className="m-0 text-md font-semibold leading-base text-text">{title}</h4>
+        {meta ? (
+          <span className="shrink-0 font-mono text-xs leading-base text-sub tabular-nums">{meta}</span>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function ContractList({ contracts }: { contracts: DebugContract[] }): ReactNode {
+  if (!contracts.length) return <p className="m-0 text-sm leading-content text-sub">No loaded contracts.</p>
+  return (
+    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+      {contracts.map((contract) => (
+        <ContractRow key={contract.kind + contract.slot + contract.key} contract={contract} />
+      ))}
+    </ul>
+  )
+}
+
+function ContractRow({ contract }: { contract: DebugContract }): ReactNode {
+  return (
+    <li className="flex flex-col gap-3 py-7 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-2">
+        <span className="min-w-0 break-words text-md font-medium leading-base text-text">
+          {contract.role}
+        </span>
+        <span className="shrink-0 font-mono text-xs leading-base text-sub tabular-nums">
+          policy v{contract.version} · {plural(contract.rows, 'row')}
         </span>
       </div>
-      <span className="text-xs text-sub tabular-nums">
-        paged flag {channel.paged ? 'on' : 'off'} · legacy pages {channel.legacyPages} · journal {journal}
-      </span>
-      <ContractList contracts={channel.contracts} />
-    </div>
+      <div className="flex items-center gap-8">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 font-mono text-xs leading-code">
+          <span className="text-sub">
+            {contract.kind} / {contract.slot}
+          </span>
+          <code className="min-w-0 select-all break-all rounded-none bg-transparent p-0 text-body">
+            {contract.key}
+          </code>
+        </div>
+        <CopyButton value={contract.key} label={`${contract.role} contract ID`} />
+      </div>
+    </li>
+  )
+}
+
+function ChannelRow({
+  channel,
+  defaultOpen,
+  embedded,
+}: {
+  channel: DebugChannel
+  defaultOpen: boolean
+  embedded: boolean
+}): ReactNode {
+  const [open, setOpen] = useState(defaultOpen)
+  useEffect(() => {
+    if (defaultOpen) setOpen(true)
+  }, [defaultOpen])
+  const journal = channel.journalSegments.length
+    ? `${channel.journalSegments.length} (${channel.journalSegments.join(', ')})`
+    : 'none loaded'
+  return (
+    <details
+      className="group border-t border-border first:border-t-0"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-10 rounded-xl py-9 pr-4 hover:bg-field/40 max-mobile:px-2 [&::-webkit-details-marker]:hidden">
+        <span className="flex h-24 w-24 flex-none items-center justify-center rounded-lg bg-field text-sub transition-transform group-open:rotate-90">
+          <Icon name="ChevronRight" size={14} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-3">
+          <span className="flex flex-wrap items-center gap-x-8 gap-y-3">
+            <span className="truncate text-md font-semibold leading-base text-text">
+              {channel.name}
+            </span>
+            <span
+              className={`whitespace-nowrap rounded-full px-8 py-2 text-xs font-medium leading-base ${modeStyle(channel.mode)}`}
+            >
+              {channel.mode}
+            </span>
+          </span>
+          <span className="flex flex-wrap items-center gap-x-8 gap-y-2 font-mono text-xs leading-base text-sub tabular-nums">
+            <span>
+              #{channel.id} · {channel.type}
+            </span>
+            <span>{plural(channel.loadedRecords, 'record')} loaded</span>
+            <span>{plural(channel.contracts.length, 'contract')}</span>
+          </span>
+        </span>
+      </summary>
+      <div
+        className={`flex flex-col gap-8 pb-12 pr-2 ${embedded ? 'pl-0' : 'pl-34 max-mobile:pl-0'}`}
+      >
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 font-mono text-xs leading-base text-sub tabular-nums">
+          <span>paged flag {channel.paged ? 'on' : 'off'}</span>
+          <span aria-hidden="true">·</span>
+          <span>legacy pages {channel.legacyPages}</span>
+          <span aria-hidden="true">·</span>
+          <span>journal {journal}</span>
+        </div>
+        <ContractList contracts={channel.contracts} />
+      </div>
+    </details>
   )
 }
 
 function MessageGroupRow({ group }: { group: DebugMessageGroup }): ReactNode {
   return (
-    <div className="flex flex-col gap-4 py-8">
+    <li className="flex flex-col gap-3 py-7 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-2">
-        <span className="text-md font-medium text-text">
+        <span className="min-w-0 break-words text-md font-medium leading-base text-text">
           {sourceLabel(group)}
           <span className="ml-6 font-mono text-xs font-normal text-sub">{group.slot}</span>
         </span>
-        <span className="shrink-0 font-mono text-xs text-sub tabular-nums">
-          {group.messages} record{group.messages === 1 ? '' : 's'}
+        <span className="shrink-0 font-mono text-xs leading-base text-sub tabular-nums">
+          {plural(group.messages, 'record')}
         </span>
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-2 font-mono text-xs text-sub tabular-nums">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-2 font-mono text-xs leading-base text-sub tabular-nums">
         <span>
           policy {group.version == null ? 'unknown' : 'v' + group.version} ·{' '}
-          {group.rows == null ? 'unknown' : group.rows + ' rows'}
+          {group.rows == null ? 'unknown rows' : plural(group.rows, 'row')}
         </span>
         {group.first ? <span>{timeRange(group)}</span> : null}
       </div>
-      <ContractKey value={group.contract} />
-    </div>
+      <div className="flex items-center gap-8">
+        <code className="min-w-0 flex-1 select-all break-all rounded-none bg-transparent p-0 font-mono text-xs leading-code text-body">
+          {group.contract}
+        </code>
+        <CopyButton value={group.contract} label="Message storage contract ID" />
+      </div>
+    </li>
   )
 }
 
-export function DebugPanel({ info }: { info: DebugInfo }): ReactNode {
+export function DebugPanel({
+  info,
+  embedded = false,
+}: {
+  info: DebugInfo
+  embedded?: boolean
+}): ReactNode {
   const community = info.community
+  const shell = embedded
+    ? 'flex flex-col gap-14'
+    : 'flex flex-col gap-14 rounded-2xl border border-border bg-rail/40 p-14 max-mobile:p-10'
+  const metrics = embedded ? 'grid-cols-2' : 'grid-cols-3 max-mobile:grid-cols-2'
   if (!community) {
     return (
-      <section aria-label="Debug details" className="flex flex-col gap-8 border-t border-border pt-14">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4">
-          <h3 className="text-md font-semibold text-text">Debug details</h3>
-          {info.build ? <span className="font-mono text-xs text-sub">{info.build}</span> : null}
-        </div>
-        <p className="text-md leading-content text-sub">
+      <section aria-label="Debug details" className={shell}>
+        {embedded ? null : (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4">
+            <h3 className="m-0 text-lg font-semibold leading-base text-text">Debug details</h3>
+            {info.build ? (
+              <span className="font-mono text-xs leading-base text-sub">{info.build}</span>
+            ) : null}
+          </div>
+        )}
+        <p className="m-0 text-md leading-content text-sub">
           Open a community to inspect its contract IDs, policy versions, and loaded message storage.
         </p>
       </section>
     )
   }
   return (
-    <section aria-label="Debug details" className="flex flex-col gap-14 border-t border-border pt-14">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4">
-        <div className="flex flex-col gap-2">
-          <h3 className="text-md font-semibold text-text">Debug details</h3>
-          <p className="text-sm leading-content text-sub">
-            {info.capturedAt ? `Loaded snapshot · ${info.capturedAt}` : 'Loaded snapshot'}
-          </p>
+    <section aria-label="Debug details" className={shell}>
+      {embedded ? null : (
+        <div className="flex flex-wrap items-start justify-between gap-x-12 gap-y-6">
+          <div className="flex min-w-0 flex-col gap-2">
+            <h3 className="m-0 text-lg font-semibold leading-base text-text">Debug details</h3>
+            <p className="m-0 text-sm leading-base text-sub">
+              {info.capturedAt ? `Loaded snapshot · ${info.capturedAt}` : 'Loaded snapshot'}
+            </p>
+          </div>
+          {info.build ? (
+            <span className="max-w-full rounded-full bg-field px-10 py-3 font-mono text-xs leading-base text-sub">
+              {info.build}
+            </span>
+          ) : null}
         </div>
-        {info.build ? <span className="font-mono text-xs text-sub">{info.build}</span> : null}
-      </div>
+      )}
 
-      <div className="flex flex-col gap-8">
-        <h4 className="text-sm font-semibold text-text">Community</h4>
-        <dl className="grid grid-cols-2 gap-x-16 gap-y-8 max-mobile:grid-cols-1">
+      <Section title="Community">
+        <dl className={`m-0 grid gap-x-16 gap-y-10 ${metrics}`}>
           <Metric label="Name" value={community.name || '—'} />
           <Metric label="Layout version" value={`v${community.layoutVersion}`} />
           <Metric label="Key epoch" value={community.epoch} />
           <Metric label="Privacy" value={community.privacy || '—'} />
-          <Metric
-            label="History window"
-            value={`${community.historyBudget} records per channel`}
-          />
-          <Metric
-            label="Message limit"
-            value={`${community.maxMessageSize} bytes`}
-          />
           <Metric label="Open join" value={community.openJoin ? 'On' : 'Off'} />
           <Metric label="Loaded records" value={community.loadedRecords} />
+          <Metric label="History window" value={`${community.historyBudget} records per channel`} />
+          <Metric label="Message limit" value={`${community.maxMessageSize} bytes`} />
         </dl>
-        <div className="flex flex-col gap-2">
-          <span className="text-xs text-sub">Community owner key</span>
-          <ContractKey value={community.ownerKey} />
+        <div className="flex flex-col gap-10">
+          <KeyField label="Community owner key" value={community.ownerKey} />
+          <KeyField label="My verifying key" value={community.selfKey} />
         </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-xs text-sub">My verifying key</span>
-          <ContractKey value={community.selfKey || '—'} />
-        </div>
-      </div>
+      </Section>
 
-      <div className="flex flex-col gap-8">
-        <div className="flex items-baseline justify-between gap-12">
-          <h4 className="text-sm font-semibold text-text">Community contracts</h4>
-          <span className="font-mono text-xs text-sub tabular-nums">
-            {info.communityContracts.length} loaded
-          </span>
-        </div>
+      <Section
+        title="Community contracts"
+        meta={`${plural(info.communityContracts.length, 'contract')} loaded`}
+      >
         <ContractList contracts={info.communityContracts} />
-      </div>
+      </Section>
 
-      <div className="flex flex-col gap-8">
-        <div className="flex items-baseline justify-between gap-12">
-          <h4 className="text-sm font-semibold text-text">Channels</h4>
-          <span className="font-mono text-xs text-sub tabular-nums">
-            {info.channels.length} channel{info.channels.length === 1 ? '' : 's'}
-          </span>
-        </div>
+      <Section title="Channels" meta={plural(info.channels.length, 'channel')}>
         {info.channels.length ? (
-          <div className="flex flex-col gap-12">
+          <div className="flex flex-col">
             {info.channels.map((channel) => (
-              <ChannelBlock key={channel.id} channel={channel} />
+              <ChannelRow
+                key={channel.id}
+                channel={channel}
+                defaultOpen={channel.id === info.activeChannel}
+                embedded={embedded}
+              />
             ))}
           </div>
         ) : (
-          <p className="text-sm leading-content text-sub">This community has no loaded channels.</p>
+          <p className="m-0 text-sm leading-content text-sub">
+            This community has no loaded channels.
+          </p>
         )}
-      </div>
+      </Section>
 
-      <div className="flex flex-col gap-8">
-        <div className="flex items-baseline justify-between gap-12">
-          <h4 className="text-sm font-semibold text-text">Message storage</h4>
-          <span className="font-mono text-xs text-sub tabular-nums">
-            {info.messageGroups.length} contract{info.messageGroups.length === 1 ? '' : 's'} ·{' '}
-            {community.loadedRecords} loaded records
-          </span>
-        </div>
+      <Section
+        title="Message storage"
+        meta={`${plural(info.messageGroups.length, 'contract')} · ${plural(community.loadedRecords, 'record')}`}
+      >
         {info.messageGroups.length ? (
-          <div className="flex flex-col divide-y divide-border">
+          <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
             {info.messageGroups.map((group) => (
               <MessageGroupRow
                 key={group.source + group.slot + group.contract + group.channel}
                 group={group}
               />
             ))}
-          </div>
+          </ul>
         ) : (
-          <p className="text-sm leading-content text-sub">
+          <p className="m-0 text-sm leading-content text-sub">
             No records are loaded in this snapshot yet.
           </p>
         )}
-      </div>
+      </Section>
     </section>
   )
 }

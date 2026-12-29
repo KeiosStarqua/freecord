@@ -1,10 +1,12 @@
 import { spec, assert, click } from './harness.ts'
 
-await spec('Preferences debug details list contract IDs and versions', async (lab) => {
+await spec('Debug details in Preferences and on the main screen', async (lab) => {
   const { page } = await lab.open(0)
   const room = (await lab.profiles[0].rooms()).find((r: any) => r.name === 'Orbit Studio').owner_key
   const snapshot = await lab.profiles[0].call('snapshot', { room })
   assert.ok(snapshot.topics.length > 0, 'seeded community has loaded contract topics')
+  assert.equal(await page.locator('#top [data-act="debug-panel"]').count(), 0)
+  assert.equal(await page.locator('#debug-drawer').count(), 0)
 
   await click(page, 'prefs', '#side')
   const dialog = page.locator('[role="dialog"]')
@@ -21,15 +23,47 @@ await spec('Preferences debug details list contract IDs and versions', async (la
   assert.match(text, /Channels/)
   assert.match(text, /Message storage/)
   assert.match(text, /policy v\d+/)
-  for (const topic of snapshot.topics) assert.ok(text.includes(topic.key), 'missing contract ' + topic.key)
+  const collapsedCount = await details.locator('details:not([open])').count()
+  assert.ok(collapsedCount > 0, 'inactive channels start collapsed')
+  for (let i = 0; i < collapsedCount; i++) {
+    await details.locator('details:not([open]) > summary').first().click()
+  }
+  const expanded = await details.innerText()
+  for (const topic of snapshot.topics) assert.ok(expanded.includes(topic.key), 'missing contract ' + topic.key)
   lab.step('enabling Debug shows community, channel and message contract IDs with versions')
 
   await dialog.locator('[type=submit]').click()
   await dialog.waitFor({ state: 'hidden' })
+  const drawer = page.locator('#debug-drawer')
+  await drawer.waitFor()
+  const drawerText = await drawer.innerText()
+  assert.match(drawerText, /Community/)
+  assert.match(drawerText, /Community contracts/)
+  assert.match(drawerText, /Channels/)
+  assert.match(drawerText, /Message storage/)
+  assert.match(drawerText, /Live snapshot/)
+  assert.ok(drawerText.includes(snapshot.topics[0].key), 'main debug panel shows loaded contract IDs')
+  const toggle = page.locator('#top [data-act="debug-panel"]')
+  assert.equal(await toggle.count(), 1)
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
+  lab.step('saving Debug shows the live debug panel on the main screen')
+
+  await drawer.getByRole('button', { name: 'Close debug panel' }).click()
+  await drawer.waitFor({ state: 'hidden' })
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+  await toggle.click()
+  await drawer.waitFor()
+  lab.step('debug panel closes and reopens from the channel toolbar')
+
   await click(page, 'prefs', '#side')
   const reopened = page.locator('[role="dialog"]')
   await reopened.locator('[name=debug]').waitFor()
   assert.equal(await reopened.locator('[name=debug]').isChecked(), true)
   await reopened.locator('[aria-label="Debug details"]').waitFor()
-  lab.step('Debug preference persists after saving and reopening Preferences')
+  await reopened.locator('[aria-label="Close dialog"]').click()
+  await reopened.waitFor({ state: 'hidden' })
+  await page.reload()
+  await page.locator('#chat .picture img').first().waitFor()
+  await page.locator('#debug-drawer').waitFor()
+  lab.step('Debug preference persists after reopening Preferences and reloading')
 })

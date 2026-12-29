@@ -6,6 +6,7 @@ import { ControllerContext } from '../shared/controller-context.tsx'
 import { Modal } from '../features/modal/Modal.tsx'
 import { RailRegion, SideRegion, TopRegion, PeopleRegion } from './regions/shell.tsx'
 import { ChatRegion, ContextRegion, DraftInput, ResultsRegion } from './regions/chat.tsx'
+import { DebugRegion } from './regions/debug.tsx'
 import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
 import { DiscoverSide, DiscoverTop, DiscoverMain } from '../features/discover/index.ts'
@@ -174,6 +175,9 @@ export function FreecordApp() {
                   <ResultsRegion controller={c} />
                 </div>
               </aside>
+            ) : null}
+            {c.debugOpen && c.pref.debug && !c.home && !c.discover && !c.splash && c.m ? (
+              <DebugRegion controller={c} />
             ) : null}
           </div>
           {c.home || c.discover ? null : (
