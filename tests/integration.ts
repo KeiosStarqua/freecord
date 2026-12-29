@@ -226,6 +226,29 @@ try {
     newUid,
   );
   console.log('✓ Stale room member link is re-signed after the identity vault takes over');
+  // Sending to a community member who has not opened global Home yet uses the
+  // shared room's dm scope (like River), so it works before their mailbox exists.
+  const sClient = new Client(join(path, 's'), port);
+  const tClient = new Client(join(path, 't'), port);
+  const sId = (await sClient.call('g-init', { nick: 'Sender' })).self.key;
+  const { room: fallbackRoom } = await sClient.call('create', { nick: 'Sender', name: 'Fallback DM' });
+  const fallbackInvite = await sClient.call('invite', { room: fallbackRoom });
+  await tClient.call('accept', { code: fallbackInvite.code, nick: 'Target' });
+  const targetMember = (await sClient.call('snapshot', { room: fallbackRoom })).members.find(
+    (m) => m.nickname === 'Target',
+  );
+  assert.ok(targetMember.uid);
+  const fallbackId = await sClient.call('g-send', { to: targetMember.uid, text: 'Before you open' });
+  assert.equal(fallbackId.ok, true);
+  const sHome = await sClient.call('g-snapshot');
+  const sConv = sHome.conversations.find((x) => x.peer === targetMember.uid);
+  assert.equal(sConv?.messages.at(-1)?.text, 'Before you open');
+  assert.equal(sConv?.messages.at(-1)?.dir, 'out');
+  const tHome = await tClient.call('g-snapshot');
+  const tConv = tHome.conversations.find((x) => x.peer === sId);
+  assert.equal(tConv?.messages.at(-1)?.text, 'Before you open');
+  assert.equal(tConv?.messages.at(-1)?.dir, 'in');
+  console.log('✓ Global DM reaches a community member before their mailbox exists');
   await assert.rejects(() => act(b, 'name', { name: 'Unauthorized' }));
   await assert.rejects(() => act(b, 'ban', { target: 'short' }));
   await assert.rejects(() => act(a, 'exec', {}));

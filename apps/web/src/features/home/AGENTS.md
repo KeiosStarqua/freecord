@@ -20,7 +20,7 @@ UI Home toàn cục giống Discord ở route `/dm` (Friends) và `/dm/$peer` (h
 - `g-lookup` trả profile lồng trong `profile`; controller chuẩn hóa `display_name`/`bio` lên `result` và coi `profile` thiếu/rỗng là không tìm thấy. Add friend từ popup thành viên gửi `g-contact` rồi làm mới `g-snapshot` (popup hiện "Cancel friend request" khi mở lại).
 - Lỗi thao tác Home (`gActionError`/`gActionErrorTitle`) hiện thành banner riêng có tiêu đề, gợi ý khi người kia chưa mở Freecord, và nút dismiss (`g-dismiss-error`), không còn dải màu tím khó hiểu. Pending chia rõ `Incoming`/`Sent`; empty state có CTA `g-add` (mở tab Add Friend), tab active dùng `bg-tint`.
 - Mọi dữ liệu là không tin cậy: render qua React (không `dangerouslySetInnerHTML`), cắt chuỗi hiển thị, khóa phải khớp `^[A-Za-z0-9_-]{16,128}$`.
-- DM toàn cục chỉ văn bản, tối đa 2.000 byte, không đính kèm; hiện dòng nhắc trong composer.
+- DM toàn cục chỉ văn bản, tối đa 2.000 byte, không đính kèm; hiện dòng nhắc trong composer. Người nhận chưa mở global Home vẫn nhận được khi có cộng đồng chung: transport fallback ghi vào `dm` scope cộng đồng (row `global:true`) và `g-snapshot` gộp lại thành hội thoại Home.
 - Giữ hook e2e: `data-act` `home`, `g-friends`, `g-add`, `g-open`, `g-accept`, `g-decline`, `g-cancel`, `g-add-friend`, `g-lookup`, `g-copy-id`, `g-profile`, `g-send`, `friend-tab`, cùng `discover`/`directory`/`join`/`new` trong sidebar và thẻ chưa có cộng đồng; id `#dm-search`, `#dm-list-items`, `#g-draft`, `#g-conversation`, `#g-your-id`, `#g-friend-id`.
 - Tailwind utility từ design tokens; không thêm dependency/icon mới (dùng lại icon nhúng hiện có).
 

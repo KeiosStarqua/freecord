@@ -123,6 +123,11 @@ export class Transport{
     if(!hash)this.live.add(id)
     return out.state
   }
+  async peek(scope){
+    const c=await this.open(),{key}=this.describe(scope)
+    try{const out=await c.get(new F.GetRequest(key,false,false));return out.state}
+    catch(e){if(NOT_FOUND.test(e?.message||''))return null;throw e}
+  }
   async read(scope){
     let doc
     try{doc=dec(await this.fetch(scope))}

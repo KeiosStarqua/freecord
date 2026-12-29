@@ -470,6 +470,47 @@ export class Native {
  async readAbsent(s,force=false){
    try{return await this.read(s,force)}catch(e){if(NOT_FOUND.test(e?.message||''))return null;throw e}
  }
+ // Current-generation only: avoids legacy probe migrations when a missing
+ // mailbox should fall back to a shared community instead of waiting.
+ async mailboxPeek(s){
+   const {id}=this.net.describe(s),cached=this.cache.get(id)
+   if(cached&&now()-cached.time<45000)return cached.doc
+   const bytes=await this.net.peek(s)
+   if(!bytes)return null
+   const doc=dec(bytes)
+   this.cache.set(id,{doc,time:now()})
+   return doc
+ }
+ async roomMemberMap(room,u,doc){
+   const s=scope(room,'members'),map=new Map()
+   for(const r of doc?.rows||[]){
+     let x;try{x=this.decode(u,s,doc.p,r)}catch{continue}
+     if(!x||typeof x!=='object')x={}
+     const uid=memberUid(room,r.who,x.uid,x.link,verify)
+     if(uid)map.set(r.who,{uid,nickname:String(x.nickname||r.who.slice(0,8)).slice(0,48)})
+   }
+   return map
+ }
+ async findSharedRoom(to){
+   for(const [room,u] of Object.entries(this.users)){
+     try{
+       const s=scope(room,'members'),d=await this.read(s)
+       for(const r of d.rows){
+         let x;try{x=this.decode(u,s,d.p,r)}catch{continue}
+         if(x&&memberUid(room,r.who,x.uid,x.link,verify)===to)return {room,u,member:r.who,profile:x}
+       }
+     }catch{}
+   }
+   return null
+ }
+ async ensureRoomLink(room,u){
+   const s=scope(room,'members'),me=pub(u.seed),d=await this.read(s)
+   const prior=d.rows.find(r=>r.who===me&&r.id==='profile')
+   let x={};try{x=this.decode(u,s,d.p,prior)||{}}catch{}
+   const link=this.linkFor(room,me)
+   if(x.uid===link.uid&&x.link===link.link)return
+   await this.putEntry(u,s,'profile',{k:'profile',nickname:String(x.nickname||u.nick||'Member').slice(0,48),bio:typeof x.bio==='string'?x.bio:'',status:typeof x.status==='string'?x.status:'Available',...link},'profile')
+ }
  async gEnsure(nick){
    const seed=this.globalKey(),owner=pub(seed),u={seed}
    const ids=scope(owner,'identity')
@@ -587,7 +628,7 @@ export class Native {
    const cRow=cd?.rows.filter(r=>r.who===self&&r.id===to).sort((a,b)=>b.rev-a.rev||b.sig.localeCompare(a.sig))[0]
    let cstate='none';try{cstate=JSON.parse(cRow?.data||'{}').state||'none'}catch{}
    check(cstate!=='blocked','Recipient is blocked')
-   const ms=scope(self,'mailbox'),md=await this.readAbsent(ms,true)
+   const ms=scope(self,'mailbox'),md=await this.readAbsent(ms)
    check(md,'Global mailbox is not initialized')
    const latest=peer=>{
      let f
@@ -598,12 +639,25 @@ export class Native {
      return f?.state
    }
    check(latest(to)!=='blocked','You cannot message this person')
-   const rs=scope(to,'mailbox'),rd=await this.readAbsent(rs)
-   check(rd,'This person has not opened Freecord yet.')
    const t=now(),obj={k:'msg',to,text,t}
+   const rs=scope(to,'mailbox')
+   let rd=await this.mailboxPeek(rs)
+   if(!rd){
+     // The recipient may not have opened a global identity yet. Deliver in a
+     // shared community's existing dm scope (like River) instead of waiting
+     // for their mailbox contract to be created.
+     const shared=await this.findSharedRoom(to)
+     if(shared){
+       await this.ensureRoomLink(shared.room,shared.u)
+       const id=newId()
+       await this.putEntry(shared.u,scope(shared.room,'dm'),'dm',{text,global:true},id,{to:shared.member})
+       return {ok:true,id:shared.member+'.'+id}
+     }
+     rd=await this.readAbsent(rs)
+   }
+   check(rd,'This person has not opened Freecord yet.')
    await this.gMail(seed,to,rs,rd,newId(),obj,t)
-   const md2=await this.readAbsent(ms,true)
-   const copy=await this.gMail(seed,self,ms,md2,newId(),{...obj},t)
+   const copy=await this.gMail(seed,self,ms,md,newId(),{...obj},t)
    return {ok:true,id:mid(copy)}
  }
  async gSnapshot(){
@@ -640,6 +694,38 @@ export class Native {
      if(!convs.has(peer))convs.set(peer,{peer,messages:[]})
      convs.get(peer).messages.push({id:mid(r),dir:dir==='in'?'in':'out',text:obj.text,t:stamp(r.t),_t:r.t,_id:r.id})
    }
+   const roomNames=new Map()
+   if(Object.keys(this.users).length){
+     const rooms=Object.entries(this.users)
+     const roomDocs=await Promise.all(rooms.map(async([room,u])=>{
+       const ds=scope(room,'dm'),dd=await this.readAbsent(ds)
+       const rows=[]
+       for(const r of dd?.rows||[]){
+         if(r.op!=='dm')continue
+         let x;try{x=this.decode(u,ds,dd.p,r)}catch{continue}
+         if(x&&x.global===true&&typeof x.text==='string')rows.push({r,x})
+       }
+       return rows.length?{room,u,rows}:null
+     }))
+     for(const item of roomDocs){
+       if(!item)continue
+       const {room,u,rows}=item
+       const md2=await this.readAbsent(scope(room,'members'))
+       if(!md2)continue
+       const mmap=await this.roomMemberMap(room,u,md2)
+       const selfKey=pub(u.seed)
+       for(const {r,x} of rows){
+         const out=r.who===selfKey
+         const otherKey=out?x.to:r.who
+         const peer=mmap.get(otherKey)?.uid
+         if(!isKey(peer)||peer===self)continue
+         if(!convs.has(peer))convs.set(peer,{peer,messages:[]})
+         const label=mmap.get(out?otherKey:r.who)?.nickname
+         if(label)roomNames.set(peer,label)
+         convs.get(peer).messages.push({id:mid(r),dir:out?'out':'in',text:x.text,t:stamp(r.t),_t:r.t,_id:r.id})
+       }
+     }
+   }
    const positive=s=>s==='requested'||s==='friend'
    const contacts=[...mine.values()].map(({peer,state,label})=>{
      const ps=peerFriend.get(peer)?.state||'none'
@@ -660,7 +746,7 @@ export class Native {
    const conversations=[...convs.values()].map(c=>{
      c.messages.sort((a,b)=>a._t-b._t||a._id.localeCompare(b._id))
      const last=c.messages.at(-1)
-     const label=mine.get(c.peer)?.label
+     const label=mine.get(c.peer)?.label||roomNames.get(c.peer)
      return {peer:c.peer,...(label?{name:label}:{}),last:last.text,messages:c.messages.map(({_t,_id,...x})=>x),_t:last._t}
    }).sort((a,b)=>b._t-a._t||a.peer.localeCompare(b.peer)).map(({_t,...c})=>c)
    return {self:{key:self,short:self.slice(0,8)},profile,contacts,conversations,requests:{incoming:[...incoming].sort(),outgoing:[...outgoing].sort()}}
