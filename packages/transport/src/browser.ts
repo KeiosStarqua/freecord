@@ -8,6 +8,7 @@ import delegateWasm from '../../contract-artifacts/dist/freecord-vault-delegate.
 import mediaWasm from '../../contract-artifacts/dist/freecord-media-object.wasm'
 import discoverWasm from '../../contract-artifacts/dist/freecord-discover.wasm'
 import contracts from '../../contract-artifacts/contracts.json'
+import { isFreenetShell, setFavicon, setHash } from 'freenet-shell-bridge'
 import { Native } from './native.ts'
 
 const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/v1/contract/command'
@@ -46,26 +47,17 @@ client.onVaultToken = (token) => {
   client.vaultToken = token
   client.vaultSalt = ''
   client.rememberVaultToken(token)
-  try {
-    if (window.parent !== window)
-      window.parent.postMessage({ __freenet_shell__: true, type: 'hash', hash: '#vault=k.' + token }, '*')
-  } catch {}
+  if (isFreenetShell()) setHash('#vault=k.' + token)
 }
 client.onVaultSalt = (salt) => {
   client.vaultSalt = salt
   client.vaultToken = ''
-  try {
-    if (window.parent !== window)
-      window.parent.postMessage({ __freenet_shell__: true, type: 'hash', hash: '#vault=' + salt }, '*')
-  } catch {}
+  if (isFreenetShell()) setHash('#vault=' + salt)
 }
-if (window.parent !== window) {
+if (isFreenetShell()) {
   // The Freenet gateway shell cannot see the iframe's <link rel="icon">, so
   // forward it as a data: URI (the container build inlines logo.svg there).
   const href = (document.querySelector('link[rel="icon"]') as HTMLLinkElement | null)?.href
-  if (href?.startsWith('data:'))
-    try {
-      window.parent.postMessage({ __freenet_shell__: true, type: 'favicon', href }, '*')
-    } catch {}
+  if (href?.startsWith('data:')) setFavicon(href)
 }
 ;(globalThis as any).freecordClient = client

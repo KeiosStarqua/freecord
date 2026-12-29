@@ -13,7 +13,7 @@
     "build:website": "node scripts/build-website.ts",
     "preview:website": "node scripts/preview-website.ts",
     "dev": "vite dev",
-    "test": "node --test ../../tests/model.test.ts ../../tests/vault.test.ts ../../tests/format.test.ts ../../tests/freenet-links.test.ts ../../tests/debug.test.ts"
+    "test": "node --test ../../tests/model.test.ts ../../tests/vault.test.ts ../../tests/format.test.ts ../../tests/freenet-links.test.ts ../../tests/debug.test.ts ../../tests/shell-url.test.ts"
   },
   "dependencies": {
     "@freecord/design-tokens": "workspace:*",
@@ -26,7 +26,8 @@
     "@tanstack/react-virtual": "3.15.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "@freecord/media": "workspace:*"
+    "@freecord/media": "workspace:*",
+    "freenet-shell-bridge": "0.1.0"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",

@@ -8,3 +8,4 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - "@tanstack/react-virtual@3.15.5"
   - "@tanstack/virtual-core@3.22.3"
+  - freenet-shell-bridge@0.1.0

@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { consumeIncomingUrl, stripGatewayParams } from '../apps/web/src/shell-url.ts'
+
+test('stripGatewayParams drops gateway-only query params and keeps app state', () => {
+  assert.equal(stripGatewayParams('/web/site/?__sandbox=1'), '/web/site/')
+  assert.equal(
+    stripGatewayParams('/web/site/?x=1&__sandbox=1&authToken=t#vault=k.abc'),
+    '/web/site/?x=1#vault=k.abc',
+  )
+  assert.equal(stripGatewayParams('/web/site/#join=FC2.x'), '/web/site/#join=FC2.x')
+})
+
+test('consumeIncomingUrl reads invite query params and preserves vault hash', () => {
+  assert.deepEqual(consumeIncomingUrl('/web/site/', '?join=FC2.abc&__sandbox=1', '#vault=k.tok'), {
+    invite: 'FC2.abc',
+    href: '/web/site/#vault=k.tok',
+  })
+  assert.deepEqual(consumeIncomingUrl('/web/site/', '?invitation=FC2.old', ''), {
+    invite: 'FC2.old',
+    href: '/web/site/',
+  })
+  assert.deepEqual(consumeIncomingUrl('/web/site/', '?join=FC2.new&invitation=FC2.old&x=1', ''), {
+    invite: 'FC2.new',
+    href: '/web/site/?x=1',
+  })
+})
+
+test('consumeIncomingUrl reads legacy invite hashes and strips bare gateway params', () => {
+  assert.deepEqual(consumeIncomingUrl('/web/site/', '', '#join=FC2.abc'), {
+    invite: 'FC2.abc',
+    href: '/web/site/',
+  })
+  assert.deepEqual(consumeIncomingUrl('/web/site/', '', '#invite=FC2%2Eabc'), {
+    invite: 'FC2.abc',
+    href: '/web/site/',
+  })
+  assert.deepEqual(consumeIncomingUrl('/web/site/', '?__sandbox=1', '#room/channel'), {
+    invite: '',
+    href: '/web/site/#room/channel',
+  })
+})

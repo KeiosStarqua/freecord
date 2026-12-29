@@ -7,7 +7,9 @@ import { WebMediaTransport } from '../features/media/media-transport.ts'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
 import { esc, cIcon, time, day, emoji, color, avatarIndex, nick, role, hue, rich } from '../view.ts'
 import { formatFileSize } from '../format.ts'
+import { consumeIncomingUrl } from '../shell-url.ts'
 import { Voice } from '../voice.ts'
+import { onShellMessage } from 'freenet-shell-bridge'
 import type { ReactNode } from 'react'
 import {
   MAX_DM_BYTES,
@@ -243,7 +245,6 @@ export class FreecordController {
   onKeyDown!: (e: KeyboardEvent) => void
   onVisibility!: () => void
   onHashChange!: () => void
-  onShellMessage!: (e: MessageEvent) => void
 
   constructor() {
     this.version = 0
@@ -2107,29 +2108,14 @@ export class FreecordController {
     return typeof code === 'string' && code.startsWith('FC2.') && code.length <= 20000 ? code : ''
   }
   readInviteUrl(): string {
-    const params = new URLSearchParams(location.search)
-    const name = params.has('join') ? 'join' : 'invitation'
-    const fromQuery = params.get(name)
-    if (fromQuery !== null) {
-      params.delete(name)
-      params.delete('invitation')
-      const query = params.toString()
+    const current = location.pathname + location.search + location.hash
+    const url = consumeIncomingUrl(location.pathname, location.search, location.hash)
+    if (url.href !== current) {
       try {
-        history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash)
+        history.replaceState(null, '', url.href)
       } catch {}
-      const code = this.validInvite(fromQuery)
-      if (code) return code
     }
-    const fromHash = location.hash.match(/^#(?:join|invite)=(.+)$/)
-    if (!fromHash) return ''
-    try {
-      history.replaceState(null, '', location.pathname + location.search)
-    } catch {}
-    try {
-      return this.validInvite(decodeURIComponent(fromHash[1]))
-    } catch {
-      return ''
-    }
+    return this.validInvite(url.invite)
   }
   async follow(): Promise<void> {
     const invite = this.readInviteUrl()
@@ -2992,28 +2978,18 @@ export class FreecordController {
     this.onHashChange = () => {
       this.follow().catch((err: any) => this.error(err))
     }
-    this.onShellMessage = (e: MessageEvent) => {
-      const msg = e.data
-      if (
-        e.source !== window.parent ||
-        !msg ||
-        msg.__freenet_shell__ !== true ||
-        msg.type !== 'hash' ||
-        typeof msg.hash !== 'string' ||
-        !/^#(?:join|invite)=/.test(msg.hash)
-      )
-        return
-      try {
-        history.replaceState(null, '', location.pathname + location.search + msg.hash)
-      } catch {}
-      this.follow().catch((err: any) => this.error(err))
-    }
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('blur', this.onBlur)
     document.addEventListener('keydown', this.onKeyDown)
     document.addEventListener('visibilitychange', this.onVisibility)
     window.addEventListener('hashchange', this.onHashChange)
-    window.addEventListener('message', this.onShellMessage)
+    onShellMessage((msg) => {
+      if (msg.type !== 'hash' || !msg.hash.startsWith('#')) return
+      try {
+        history.replaceState(null, '', location.pathname + location.search + msg.hash)
+      } catch {}
+      this.follow().catch((err: any) => this.error(err))
+    })
 
     this.migratedPhrase = ''
     let vaultError = ''

@@ -17,12 +17,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@freecord/contract-artifacts": "workspace:*",
+    "@freecord/crypto": "workspace:*",
+    "@freecord/media": "workspace:*",
+    "@freecord/web": "workspace:*",
     "@freenetorg/freenet-stdlib": "0.4.0",
     "@noble/hashes": "2.5.1",
-    "@freecord/crypto": "workspace:*",
-    "@freecord/web": "workspace:*",
-    "@freecord/contract-artifacts": "workspace:*",
-    "@freecord/media": "workspace:*"
+    "freenet-shell-bridge": "0.1.0"
   },
   "devDependencies": {
     "@freecord/config": "workspace:*",
