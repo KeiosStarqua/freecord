@@ -333,6 +333,9 @@ export class Native {
   ensureJournalSegment(room: string, u: User, space: Space, channel: string, segment: string) {
     return paging.ensureJournalSegment(this, room, u, space, channel, segment)
   }
+  provisionChannelJournal(room: string, u: User, space: Space, channel: string) {
+    return paging.provisionChannelJournal(this, room, u, space, channel)
+  }
   journalWriteTarget(room: string, u: User, space: Space, channel: string) {
     return paging.journalWriteTarget(this, room, u, space, channel)
   }

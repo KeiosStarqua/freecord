@@ -40,6 +40,42 @@ try {
     x.pageHard = 4
   }
 
+  // Creating a channel pre-provisions its first journal segment and head hint,
+  // so the first post does not pay missing-contract probes or a create PUT.
+  const space0 = (await a.call('snapshot', { room })).space
+  await a.call('send', {
+    room,
+    text: pack({
+      ...space0,
+      v: space0.v + 1,
+      log: 'Created channel preprov',
+      channels: [...space0.channels, { id: 'preprov', name: 'Preprov', group: 'Community', topic: '', type: 'text' }],
+    }),
+  })
+  const preprovJournal = scope(room, 'journal', journalSlot('preprov', '0'))
+  const preprovDoc = await b.read(preprovJournal, true)
+  assert.equal(preprovDoc.rows.length, 0, 'new channel journal segment exists before first post')
+  const preprovHead = await b.readJournalHead(
+    room,
+    b.users[room],
+    'preprov',
+    await b.read(scope(room, 'activity', 'preprov'), true),
+  )
+  assert.equal(preprovHead?.tailHint, '0', 'new channel advertises its journal head hint')
+  let creates = 0
+  const origCreate = a.net.create.bind(a.net)
+  a.net.create = async (...args: any[]) => {
+    creates++
+    return origCreate(...args)
+  }
+  try {
+    await a.call('send', { room, text: pack({ k: 'post', c: 'preprov', text: 'first-preprov' }) })
+    assert.equal(creates, 0, 'first post on a new channel reuses the pre-provisioned journal')
+  } finally {
+    a.net.create = origCreate
+  }
+  console.log('✓ new channel pre-provisions journal segment/head; first post creates no contracts')
+
   // Legacy rows before cutover.
   await post(a, 'legacy-1')
   await post(a, 'legacy-2')

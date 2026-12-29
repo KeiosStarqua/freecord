@@ -3,7 +3,7 @@ import { b64, decrypt, encrypt, pair, policy, pub, raw, row, scope, secret, sign
 import { canPost, defaults } from '@freecord/web/model'
 import { allScopes, check, cleanSpace, CREATE_ATTEMPTS, CREATE_CONCURRENCY, eq, isKey, now, pageChannel, sorted, str, validNick } from '../helpers.ts'
 import type { Native } from '../native.ts'
-import { channelV3Scopes } from './paging.ts'
+import { channelV3Scopes, provisionChannelJournal } from './paging.ts'
 import type { Policy, Scope, Space, User } from '../types.ts'
 
 export function rooms(host: Native) {
@@ -99,6 +99,8 @@ export async function saveLayout(host: Native, room: string, u: User, space: Spa
   const prior = await host.layout(room, u)
   check(space.v > prior.v, 'Outdated layout. Refresh first.')
   cleanSpace(space)
+  const known = new Set(prior.channels.map((c) => c.id))
+  const added = space.channels.filter((c) => !known.has(c.id))
   // Only communities that are (or were) Public ever touch the shared directory;
   // a never-public private community must not pay a directory read per save.
   const shouldSync = !!(prior.openJoin || space.openJoin || prior.discoverPublished || space.discoverPublished)
@@ -122,6 +124,7 @@ export async function saveLayout(host: Native, room: string, u: User, space: Spa
     if (!seen.has(s.join('/'))) p = policy(u.seed, s, { v: d.p.v + 1, epoch: u.epoch, write: [], carry: d.rows.map((r) => r.sig) })
     if (p.sig !== d.p.sig) await host.update(s, { p, rows: d.rows })
   }
+  for (const c of added) await host.provisionChannelJournal(room, u, space, c.id)
   const s = scope(room, 'guild'), d = await host.read(s)
   const gp = host.makePolicy(u, s, space, keys, d)
   const r = host.encode(u, s, gp, 'space', 'space', space, { rev: d.rows[0].rev + 1 })

@@ -2,7 +2,7 @@
 // and bounded discovery for missing or malicious hints.
 import { pub, scope } from '@freecord/crypto'
 import { canPost } from '@freecord/web/model'
-import { check } from '../helpers.ts'
+import { check, now } from '../helpers.ts'
 import {
   HEAD_ID,
   JOURNAL_HEAD_ID,
@@ -457,6 +457,38 @@ export async function ensureJournalSegment(
     if (!exists) throw e
   }
   return s
+}
+
+// Pre-create the first journal segment and head hint when a channel is created
+// so the first post skips missing-contract probes and provisioning writes.
+export async function provisionChannelJournal(
+  host: Native,
+  room: string,
+  u: User,
+  space: Space,
+  channel: string,
+): Promise<void> {
+  const c = space.channels.find((x) => x.id === channel)
+  const who = pub(u.seed)
+  check(c && canPost(space, c, who, room), 'You cannot post in this channel')
+  const root = await host.readAbsent(scope(room, 'chat', channel))
+  check(root, 'Channel storage is unavailable. Retry later.')
+  const s = host.journalScope(room, channel, '0')
+  const doc: Doc = { p: root.p, rows: [] }
+  try {
+    await host.net.create(s, doc)
+    host.cache.set(host.net.describe(s).id, { doc, time: now() })
+  } catch (e) {
+    let exists
+    try {
+      exists = await host.peekDoc(s)
+    } catch {
+      exists = null
+    }
+    if (!exists) throw e
+  }
+  if (!(await host.readJournalHead(room, u, channel))) await host.putJournalHead(room, u, channel, '0')
+  ;(host.journalTails ||= new Map()).set(room + ':' + channel, '0')
 }
 
 export async function journalWriteTarget(
