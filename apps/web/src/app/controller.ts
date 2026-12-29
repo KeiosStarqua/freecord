@@ -1003,20 +1003,31 @@ export class FreecordController {
     this.emit()
     try {
       const res: any = await this.api('g-lookup', { key })
+      const profile = res?.profile && typeof res.profile === 'object' && !Array.isArray(res.profile) ? res.profile : {}
+      const displayName =
+        typeof profile.display_name === 'string'
+          ? profile.display_name
+          : typeof res?.display_name === 'string'
+            ? res.display_name
+            : typeof res?.name === 'string'
+              ? res.name
+              : ''
+      const bio = typeof profile.bio === 'string' ? profile.bio : typeof res?.bio === 'string' ? res.bio : ''
+      const resultKey = [res?.key, res?.peer, res?.uid].find(
+        (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(v),
+      )
       const ok =
         !!res &&
         typeof res === 'object' &&
         !Array.isArray(res) &&
         res.found !== false &&
-        !!(res.key || res.peer || res.uid || res.display_name || res.name || res.bio)
-      const resultKey = [res?.key, res?.peer, res?.uid].find(
-        (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(v),
-      )
+        !!resultKey &&
+        !!(displayName.trim() || bio.trim())
       this.gLookup = {
         key,
         loading: false,
         error: ok ? '' : 'No Freecord user found for that User ID.',
-        result: ok ? { ...res, key: resultKey || key } : null,
+        result: ok ? { ...res, ...profile, key: resultKey || key, display_name: displayName, bio } : null,
       }
     } catch (e: any) {
       this.gLookup = { key, loading: false, error: e?.message || 'Lookup failed.', result: null }
@@ -1760,6 +1771,7 @@ export class FreecordController {
           const out = await this.api('claim', { receipt: v.receipt })
           const created = this.native && !this.native.vaultCtx
           const phrase = created ? await this.newRecoveryIdentity() : ''
+          if (created) await this.api('g-init', {}).catch(() => {})
           await this.boot(out.room)
           if (created) await this.showBackup(phrase)
           else if (this.native) this.notice('Identity encrypted in your contract vault.')
@@ -1834,6 +1846,7 @@ export class FreecordController {
           })
           const created = this.native && !this.native.vaultCtx
           const phrase = created ? await this.newRecoveryIdentity() : ''
+          if (created) await this.api('g-init', {}).catch(() => {})
           await this.boot(out.room)
           if (out.warning) this.error(out.warning)
           if (created) await this.showBackup(phrase)

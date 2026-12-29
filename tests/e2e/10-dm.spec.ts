@@ -17,6 +17,9 @@ async function addFriendTab(page) {
 await spec('global home friends and dm', async (lab) => {
   const { page: kai } = await lab.open(0);
   const { page: mira } = await lab.open(1);
+  const { page: atlas } = await lab.open(2);
+  await click(atlas, 'home', '#rail');
+  await atlas.locator('#dm-search').waitFor();
 
   // Room sidebars no longer carry the per-room DM hub.
   assert.equal(await kai.locator('#side [data-act=dm-list]').count(), 0);
@@ -38,9 +41,18 @@ await spec('global home friends and dm', async (lab) => {
   lab.step('Home from logo, tabs, empty states, Add Friend shows User IDs');
 
   // A signature-verified room member exposes Message + Add friend, and
-  // Message opens the global Home conversation.
+  // Message opens the global Home conversation. Add friend from the member
+  // popup sends the request and reflects the pending state on reopen.
   await click(mira, 'room', '#rail');
   await mira.locator('#chat .picture img').first().waitFor();
+  await mira.locator('#people [data-act=person]').filter({ hasText: 'Atlas' }).first().click();
+  await mira.locator('[role="dialog"] [data-act=g-add-friend]').waitFor();
+  await mira.locator('[role="dialog"] [data-act=g-add-friend]').click();
+  await mira.locator('#notice.show').waitFor();
+  assert.match(await mira.locator('#notice').innerText(), /Friend request sent/);
+  await mira.locator('#people [data-act=person]').filter({ hasText: 'Atlas' }).first().click();
+  await mira.locator('[role="dialog"] [data-act=g-cancel]').waitFor();
+  await mira.locator('[role="dialog"] button[aria-label="Close dialog"]').click();
   await mira.locator('#people [data-act=person]').filter({ hasText: 'Kai' }).first().click();
   await mira.locator('[role="dialog"] [data-act=g-open]').waitFor();
   await mira.locator('[role="dialog"] [data-act=g-add-friend]').waitFor();

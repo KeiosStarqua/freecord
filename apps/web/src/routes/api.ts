@@ -23,17 +23,21 @@ export const Route = createFileRoute('/api')({
           return json({ error: 'Reload Freecord to reconnect.' }, 403)
         const body = await request.text()
         if (body.length > 160000) return json({ error: 'Request too large' }, 400)
-        const { op, ...p } = JSON.parse(body)
-        const out = await client.call(op, p)
-        const encoded = JSON.stringify(out)
-        const tag = '"' + createHash('sha256').update(encoded).digest('hex') + '"'
-        if (op === 'snapshot' && request.headers.get('if-none-match') === tag) {
-          return new Response(null, { status: 304 })
+        try {
+          const { op, ...p } = JSON.parse(body)
+          const out = await client.call(op, p)
+          const encoded = JSON.stringify(out)
+          const tag = '"' + createHash('sha256').update(encoded).digest('hex') + '"'
+          if (op === 'snapshot' && request.headers.get('if-none-match') === tag) {
+            return new Response(null, { status: 304 })
+          }
+          return new Response(encoded, {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', ETag: tag },
+          })
+        } catch (e: any) {
+          return json({ error: e?.message || 'Request failed' }, 400)
         }
-        return new Response(encoded, {
-          status: 200,
-          headers: { 'Content-Type': 'application/json', ETag: tag },
-        })
       },
     },
   },
