@@ -34,6 +34,7 @@
     "test:contracts": "node tests/contract.ts",
     "test:discover": "node tests/discover.ts",
     "test:migrate": "node tests/migrate.ts",
+    "test:pagination": "node tests/pagination.ts",
     "test:release": "node tests/release.ts",
     "release:publish": "node tools/scripts/publish-release.mjs",
     "test:network": "node tests/network.ts",

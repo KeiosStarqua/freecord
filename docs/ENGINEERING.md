@@ -71,6 +71,13 @@ Quy trình thế hệ mới (`FREECORD_NEW_GENERATION=1 pnpm run release:contrac
 
 `pnpm run release:web` cập nhật website container với key cố định `freecord` (không đổi key), và từ chối publish nếu `check:freeze` không xanh.
 
+## Phân trang kênh (v3 trên contract v2)
+
+- Kênh chat đọc/merge lịch sử từ cả trang legacy trong `c.pages` (tối đa 16 trang ngẫu nhiên) lẫn trang v3 xác định; UI không cần biết contract nào chứa tin. Snapshot dedupe theo `message_id` (khóa tác giả + row id) và gộp reaction/delete/xoá sửa theo ID logic, kể cả khi tin ở trang cũ.
+- Trang v3 là scope `["freecord.v2", owner, "chat", "v3p-<page>-<channelId>"]`; số trang là u64 thập phân canonical (BigInt), không giới hạn số trang. Head hint là row ký `id="pagination"`, `op="score"` trong scope `activity` sẵn có của kênh (`{"k":"pagination","channel":id,"tailHint":"N"}`), gộp theo `tailHint` lớn nhất rồi `(sig, who)` — không dùng thời gian. Hint chỉ để khám phá: client `peek`/verify contract trang trước khi tin, fallback cache/local rồi `0..3` nếu hint hỏng/trang thiếu.
+- Ngưỡng mềm 768 entry hoặc 4.000.000 byte (owner mở trang kế tiếp; `snapshot` của owner cũng tự cấp trang và đặt `c.paged=true` khi tail legacy đầy); non-owner dùng tiếp tail tới ngưỡng cứng 1.024 entry/5.000.000 byte rồi báo cần owner mở Freecord. Hợp đồng `chat` vẫn chặn tuyệt đối ở 2.048 row/6.000.000 byte. `saveLayout` của owner liệt kê trang v3 từ head để xoay policy/thu hồi.
+- Hạn chế hiện tại so với spec v3: contract v2 chỉ cho owner ký policy contract mới nên non-owner chưa tự tạo được trang (cần thế hệ wasm mới để uỷ quyền policy, đồng thời phải ký lại publisher pointer); chưa có outbox bền/IndexedDB (retry trong một request, giữ nguyên ID logic), chưa tách payload text >4 KiB, chưa tải trang cũ theo cuộn (snapshot tải tối đa 8 trang v3 gần nhất cho tới ngân sách `history`), một writer độc hại có thể đẩy `tailHint` lên cao (client chặn phạm vi fallback); không có retention SLA.
+
 ## Wire format
 
 - Each community is a chain of Freecord contracts identified by the owner verifying key. Full verifying keys decide owner/deputy/ban and scope access. The short member ID is only display/routing when unambiguous.

@@ -8,10 +8,11 @@
     "./browser": "./src/browser.mjs",
     "./transport": "./src/transport.mjs",
     "./resolver": "./src/resolver.mjs",
-    "./release": "./src/release.mjs"
+    "./release": "./src/release.mjs",
+    "./pagination": "./src/pagination.mjs"
   },
   "scripts": {
-    "test": "node --test ../../tests/native-create.test.ts ../../tests/contracts-registry.test.ts ../../tests/discover.test.ts"
+    "test": "node --test ../../tests/native-create.test.ts ../../tests/contracts-registry.test.ts ../../tests/discover.test.ts ../../tests/pagination.test.ts"
   },
   "dependencies": {
     "@freenetorg/freenet-stdlib": "0.4.0",

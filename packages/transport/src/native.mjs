@@ -6,6 +6,7 @@ import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,r
 import {defaults,pack,unpack,validId,canPost,memberUid} from '@freecord/web/model'
 import {FreenetMediaTransport,openFreenetWs,WASM_CODE_HASH,b64uEncode,b64uDecode,validateRefShape} from '@freecord/media'
 import {DISCOVER_SCOPE,DISCOVER_CATEGORIES,makeDiscoverEntry,validDiscoverEntry,openDiscoverEntries} from './discover.mjs'
+import {PAGE_SOFT_ENTRIES,PAGE_HARD_ENTRIES,PAGE_CONTRACT_ROWS,PAGE_SOFT_BYTES,PAGE_HARD_BYTES,HEAD_ID,pageSlot,parsePageSlot,parsePage,formatPage,nextPage,headRecord,parseHeadRecord,mergeHeadHints} from './pagination.mjs'
 export const check=(ok,why='Invalid request')=>{if(!ok)throw Error(why)}
 const str=(s,max=96)=>{check(typeof s==='string'&&s.trim()&&s.length<=max,'Invalid or missing text');return s.trim()}
 const isKey=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s)
@@ -16,8 +17,15 @@ const mainKinds=['guild','members','audit','dm','social','signals','presence','r
 const channelKinds=c=>['chat','files','events','votes','activity',...(['voice','stage'].includes(c.type)?['calls']:[])]
 const direct=new Set(['signals','social','dm','reports','requests','admissions'])
 // A page adds storage while preserving stable logical channel and post IDs.
+// Legacy layout pages are random ids listed in `c.pages`; v3 pages use
+// deterministic slots (`v3p-<page>-<channelId>`) resolved by `parsePageSlot`.
 const paged=['chat','files','events','votes']
-const pageChannel=(space,slot)=>space.channels.find(c=>c.id===slot||c.pages?.includes(slot))
+const pageChannel=(space,slot)=>{
+ const c=space.channels.find(c=>c.id===slot||c.pages?.includes(slot))
+ if(c)return c
+ const parsed=parsePageSlot(slot)
+ return parsed?space.channels.find(c=>c.id===parsed.channelId):undefined
+}
 export const allScopes=(room,space)=>[...mainKinds.map(k=>scope(room,k)),...space.channels.flatMap(c=>[...channelKinds(c).map(k=>scope(room,k,c.id)),...(c.pages||[]).flatMap(page=>paged.map(k=>scope(room,k,page)))])]
 const CREATE_CONCURRENCY=4,CREATE_ATTEMPTS=3
 // Key in the identity store holding the reconcile checkpoint record. Room keys
@@ -39,6 +47,7 @@ function cleanSpace(x){
  for(const c of x.channels){
   check(validId(c.id)&&c.id!=='main'&&!keys.has(c.id)&&['text','announcement','voice','stage','forum'].includes(c.type))
   keys.add(c.id)
+  if(c.paged!==undefined)check(c.paged===true,'Invalid channel pagination flag')
   if(c.pages){
    check(Array.isArray(c.pages)&&c.pages.length<=16,'Channel storage page limit reached')
    for(const page of c.pages){check(validId(page)&&page!=='main'&&!keys.has(page));keys.add(page)}
@@ -56,6 +65,7 @@ export class Native {
    const users={}
    for(const k of Object.keys(doc))if(k!==RECONCILE_KEY&&k!==GLOBAL_KEY)users[k]=doc[k]
    this.storage=store;this.users=users;this.reconcile=doc[RECONCILE_KEY];this.global=doc[GLOBAL_KEY]&&isKey(doc[GLOBAL_KEY].seed)?{seed:doc[GLOBAL_KEY].seed}:null;this.listeners=new Set();this.cache=new Map();this.changes=new Map();this.tail=Promise.resolve()
+   this.pageSoft=PAGE_SOFT_ENTRIES;this.pageHard=PAGE_HARD_ENTRIES;this.maxLoadPages=8;this.tails=new Map();this.rollovers=new Map()
    this.net=new Transport(url,wasm,id=>{
      if(id)this.cache.delete(id);else this.cache.clear()
      this.changes.set(id,(this.changes.get(id)||0)+1)
@@ -223,6 +233,197 @@ export class Native {
    await this.update(s,{p:d.p,rows:[entry]})
    return {message_id:mid(entry),purge_token:mid(entry)}
  }
+ // ---- dynamic pagination (v3) ------------------------------------------
+ // Head hints live in the channel's existing `activity` scope as signed rows
+ // with id `pagination`; pages are `chat` scopes at deterministic slots.
+ headScope(room,channel){return scope(room,'activity',channel)}
+ pageScope(room,channel,page){return scope(room,'chat',pageSlot(channel,page))}
+ atSoft(doc){return doc.rows.length>=this.pageSoft||enc(doc).length>=PAGE_SOFT_BYTES}
+ atHard(doc){return doc.rows.length>=this.pageHard||enc(doc).length>=PAGE_HARD_BYTES}
+ // Current-generation peek: never probes legacy generations, so probing a
+ // deterministic page that may not exist yet stays cheap.
+ async peekDoc(s){
+  if(!this.net.peek)return null
+  const bytes=await this.net.peek(s)
+  return bytes?dec(bytes):null
+ }
+ headFromDoc(u,s,d,channel){
+  if(!d)return null
+  if(Object.keys(d.p.boxes).length){
+   const key=this.key(u,s,d.p)
+   if(key&&!u.past[d.p.sig]){u.past[d.p.sig]=key;this.persist()}
+  }
+  const hints=[]
+  for(const r of d.rows){
+   let x
+   try{x=this.decode(u,s,d.p,r)}catch{continue}
+   const rec=parseHeadRecord(x,channel)
+   if(rec)hints.push({who:r.who,sig:r.sig,tailHint:rec.tailHint})
+  }
+  return mergeHeadHints(hints)
+ }
+ async readHead(room,u,channel,d){
+  const s=this.headScope(room,channel)
+  if(!d){
+   try{d=await this.readAbsent(s)}catch{return null}
+  }
+  if(!d)return null
+  return this.headFromDoc(u,s,d,channel)
+ }
+ async putHead(room,u,channel,tail){
+  const rec=headRecord(channel,tail)
+  return this.putEntry(u,this.headScope(room,channel),'score',rec,HEAD_ID)
+ }
+ async rosterKeys(room,space){
+  const roster=await this.read(scope(room,'members'),true)
+  return roster.rows.filter(x=>!space.blockedKeys?.includes(x.who)&&!space.blockedKeys?.includes(x.auth?.[0])).map(r=>r.who)
+ }
+ // Provision a deterministic page contract. Only the scope owner key can sign
+ // a new contract's policy under the current WASM, so this is owner-only.
+ async ensureV3Page(room,u,space,channel,page){
+  const c=space.channels.find(x=>x.id===channel)
+  const who=pub(u.seed)
+  check(c&&canPost(space,c,who,room),'You cannot post in this channel')
+  const s=this.pageScope(room,channel,page)
+  if(await this.peekDoc(s))return s
+  check(who===room,'This channel history page is full. The community owner must open Freecord to add the next page.')
+  const members=await this.rosterKeys(room,space)
+  try{await this.init(u,s,space,members)}
+  catch(e){if(await this.peekDoc(s))return s;throw e}
+  return s
+ }
+ async enablePaged(room,u,space,channel){
+  const c=space.channels.find(x=>x.id===channel)
+  if(!c||c.paged)return space
+  check(pub(u.seed)===room,'Only the community owner can enable history pages')
+  const channels=space.channels.map(x=>x.id===channel?{...x,paged:true}:x)
+  await this.saveLayout(room,u,{...space,channels,v:space.v+1,log:'Enabled automatic history pages for '+c.name})
+  return this.layout(room,u)
+ }
+ // Choose (or provision) the chat scope a new post/reaction should go to.
+ async chatWriteTarget(u,room,space,channel){
+  const who=pub(u.seed),c=space.channels.find(x=>x.id===channel)
+  check(c&&canPost(space,c,who,room),'You cannot post in this channel')
+  if(c.paged)return this.pagedWriteTarget(u,room,space,channel)
+  const legacySlot=c.pages?.at(-1)||c.id
+  const legacyScope=scope(room,'chat',legacySlot)
+  const d=await this.read(legacyScope)
+  if(!this.atSoft(d))return {scope:legacyScope,space,doc:d,page:null}
+  if(who!==room){
+   if(d.rows.length<PAGE_CONTRACT_ROWS&&enc(d).length<5_600_000)return {scope:legacyScope,space,doc:d,page:null}
+   throw Error('This channel history is full. The community owner must open Freecord to add the next page.')
+  }
+  await this.ensureV3Page(room,u,space,channel,'0')
+  await this.putHead(room,u,channel,'0')
+  space=await this.enablePaged(room,u,space,channel)
+  return this.pagedWriteTarget(u,room,space,channel)
+ }
+ async pagedWriteTarget(u,room,space,channel){
+  const who=pub(u.seed)
+  let head=await this.readHead(room,u,channel)
+  let tail=head?.tailHint??null
+  let doc=null
+  // Locate a verifiable tail page; hints are advisory and may be stale or bad.
+  const verify=async p=>{
+   if(parsePage(p)===null)return null
+   const s=this.pageScope(room,channel,p)
+   let exists
+   try{exists=await this.peekDoc(s)}catch{exists=null}
+   if(!exists)return null
+   try{return {page:p,doc:await this.read(s)}}catch{return null}
+  }
+  if(tail!==null){const v=await verify(tail);if(v)doc=v.doc;else tail=null}
+  if(doc===null){
+   const key=room+':'+channel
+   const cached=this.tails.get(key)
+   if(cached){const v=await verify(cached);if(v){tail=v.page;doc=v.doc}}
+  }
+  if(doc===null){
+   for(const p of ['0','1','2','3']){
+    const v=await verify(p)
+    if(v){tail=v.page;doc=v.doc}
+   }
+  }
+  if(doc===null){
+   if(head)throw Error('History page unavailable. Retry when the community is back online.')
+   if(who!==room)throw Error('This channel has no history page yet. The community owner must open Freecord to create it.')
+   await this.ensureV3Page(room,u,space,channel,'0')
+   await this.putHead(room,u,channel,'0')
+   tail='0';doc=await this.read(this.pageScope(room,channel,'0'))
+  }
+  if(head===null){
+   // A page exists without an advertised hint (e.g. crash before head update).
+   try{await this.putHead(room,u,channel,tail)}catch{}
+  }
+  // Advance over full pages (bounded loop; each iteration is a distinct page).
+  for(let guard=0;guard<32;guard++){
+   if(!this.atSoft(doc))break
+   const next=nextPage(tail)
+   if(who===room){
+    await this.ensureV3Page(room,u,space,channel,next)
+    await this.putHead(room,u,channel,next)
+   }else{
+    let exists
+    try{exists=await this.peekDoc(this.pageScope(room,channel,next))}catch{exists=null}
+    if(!exists){
+     if(this.atHard(doc))throw Error('This channel history page is full. The community owner must open Freecord to add the next page.')
+     break
+    }
+    try{await this.putHead(room,u,channel,next)}catch{}
+   }
+   const v=await verify(next)
+   if(!v)throw Error('History page unavailable. Retry when the community is back online.')
+   tail=next;doc=v.doc
+  }
+  this.tails.set(room+':'+channel,tail)
+  return {scope:this.pageScope(room,channel,tail),space,doc,page:tail}
+ }
+ // Owner-side background provisioning: while the owner's client watches the
+ // community, full tail pages roll over automatically (no manual page UI).
+ async autoProvision(room,u,space,soft){
+  if(pub(u.seed)!==room||!soft?.length)return
+  for(const item of soft){
+   const key=room+':'+item.channel
+   if(this.rollovers.has(key))continue
+   const job=(async()=>{
+    const cur=await this.layout(room,u)
+    const c=cur.channels.find(x=>x.id===item.channel)
+    if(!c)return
+    if(c.paged){
+     const head=await this.readHead(room,u,item.channel)
+     if(!head){
+      let exists
+      try{exists=await this.peekDoc(this.pageScope(room,item.channel,'0'))}catch{exists=null}
+      if(!exists)await this.ensureV3Page(room,u,cur,item.channel,'0')
+      await this.putHead(room,u,item.channel,'0')
+      return
+     }
+     const s=this.pageScope(room,item.channel,head.tailHint)
+     let d
+     try{d=await this.peekDoc(s)}catch{return}
+     if(!d)return
+     let tail=head.tailHint
+     for(let guard=0;guard<32&&this.atSoft(d);guard++){
+      const next=nextPage(tail)
+      await this.ensureV3Page(room,u,cur,item.channel,next)
+      await this.putHead(room,u,item.channel,next)
+      tail=next
+      try{d=await this.peekDoc(this.pageScope(room,item.channel,tail))}catch{break}
+      if(!d)break
+     }
+    }else{
+     const slot=c.pages?.at(-1)||c.id
+     const d=await this.read(scope(room,'chat',slot))
+     if(!this.atSoft(d))return
+     await this.ensureV3Page(room,u,cur,c.id,'0')
+     await this.putHead(room,u,c.id,'0')
+     await this.enablePaged(room,u,cur,c.id)
+    }
+   })().finally(()=>this.rollovers.delete(key))
+   this.rollovers.set(key,job)
+   try{await job}catch{}
+  }
+ }
  makePolicy(u,s,space,members,d){
    const c=pageChannel(space,s[3])
    const read=c?.read?sorted([s[1],...members.filter(x=>space.assign[x]===c.read)]):null
@@ -316,8 +517,29 @@ export class Native {
    const keys=roster.rows.filter(x=>!space.blockedKeys?.includes(x.who)&&!space.blockedKeys?.includes(x.auth[0])).map(r=>r.who)
    if(prior.openJoin&&!space.openJoin)rotate=true
    if(rotate){u.epoch++;u.keys[u.epoch]=secret();this.persist()}
-   const old=new Map(allScopes(room,prior).map(s=>[s.join('/'),s]))
-   const active=allScopes(room,space),seen=new Set(active.map(s=>s.join('/')))
+   // Deterministic v3 pages are not listed in the layout; enumerate them from
+   // each paged channel's head hint so policy rotation/revocation still reaches
+   // every existing page.
+   const v3Scopes=[]
+   for(const c of space.channels){
+    if(!c.paged)continue
+    const hs=this.headScope(room,c.id)
+    let hd
+    try{hd=await this.readAbsent(hs)}catch{hd=null}
+    const head=hd?this.headFromDoc(u,hs,hd,c.id):null
+    if(!head)continue
+    const tail=BigInt(head.tailHint)
+    if(tail>100000n)continue
+    for(let p=0n;p<=tail;p++){
+     const s=this.pageScope(room,c.id,p.toString())
+     let exists
+     try{exists=await this.peekDoc(s)}catch{exists=null}
+     if(!exists)break
+     v3Scopes.push(s)
+    }
+   }
+   const old=new Map([...allScopes(room,prior),...v3Scopes].map(s=>[s.join('/'),s]))
+   const active=[...allScopes(room,space),...v3Scopes],seen=new Set(active.map(s=>s.join('/')))
    for(const s of [...active,...[...old.values()].filter(s=>!seen.has(s.join('/')))]){
      if(s[2]==='guild')continue
      if(!old.has(s.join('/'))){await this.init(u,s,space,keys);continue}
@@ -364,12 +586,77 @@ export class Native {
 
  async snapshot(room,u){
    const layout=await this.layout(room,u),me=pub(u.seed)
-   const members=[],messages=[],inbox=new Map(),topics=[],logs=[],requests=[],activity=[],presence=[],reports=[],moderation=[]
-   const decisions=new Map(),indexes=new Map(),reactions=[],purged=new Set(),docs=new Map(),profileFixes=[]
+   const members=[],inbox=new Map(),topics=[],logs=[],requests=[],activity=[],presence=[],reports=[],moderation=[]
+   let messages=[]
+   const decisions=new Map(),indexes=new Map(),reactions=[],purged=new Set(),docs=new Map(),profileFixes=[],soft=[]
    let save=false
    const scopes=allScopes(room,layout).filter(s=>(!['requests','admissions'].includes(s[2])||me===room))
    for(let i=0;i<scopes.length;i+=5){
      await Promise.all(scopes.slice(i,i+5).map(async s=>docs.set(s.join('/'),await this.read(s))))
+   }
+   // ---- v3 dynamic page discovery (legacy layout pages were already loaded) --
+   const historyTarget=Number(layout.history)||500
+   const pageMemo=new Map()
+   const verifyPage=async(channel,page)=>{
+     const key=channel+'|'+page
+     if(pageMemo.has(key))return pageMemo.get(key)
+     const s=this.pageScope(room,channel,page)
+     const docKey=s.join('/')
+     if(docs.has(docKey)){const v={s,doc:docs.get(docKey)};pageMemo.set(key,v);return v}
+     let exists
+     try{exists=await this.peekDoc(s)}catch{exists=null}
+     if(!exists){pageMemo.set(key,null);return null}
+     let doc
+     try{doc=await this.read(s)}catch{pageMemo.set(key,null);return null}
+     const v={s,doc};pageMemo.set(key,v);return v
+   }
+   for(const c of layout.channels){
+     const chHeadScope=this.headScope(room,c.id)
+     const headDoc=docs.get(chHeadScope.join('/'))
+     if(!c.paged){
+       const lastSlot=c.pages?.at(-1)||c.id
+       const lastScope=scope(room,'chat',lastSlot)
+       const d=docs.get(lastScope.join('/'))
+       if(d&&this.atSoft(d))soft.push({channel:c.id})
+       continue
+     }
+     const head=this.headFromDoc(u,chHeadScope,headDoc,c.id)
+     let tail=head?.tailHint??null
+     let tailDoc=null
+     if(tail!==null){
+       const v=await verifyPage(c.id,tail)
+       if(v)tailDoc=v.doc
+       else tail=null
+     }
+     if(tail===null){
+       const cached=this.tails.get(room+':'+c.id)
+       if(cached){
+         const v=await verifyPage(c.id,cached)
+         if(v){tail=cached;tailDoc=v.doc}
+       }
+     }
+     if(tail===null){
+       for(const p of ['0','1','2','3']){
+         const v=await verifyPage(c.id,p)
+         if(v){tail=p;tailDoc=v.doc}
+       }
+     }
+     if(tail===null||!tailDoc){soft.push({channel:c.id});continue}
+     this.tails.set(room+':'+c.id,tail)
+     if(this.atSoft(tailDoc))soft.push({channel:c.id})
+     // Only v3 rows count toward the history budget: a large legacy archive
+     // must never hide the newest deterministic pages.
+     let loaded=0,p=tail
+     for(let attempts=0;attempts<this.maxLoadPages&&p!==null&&loaded<historyTarget;attempts++){
+       const v=await verifyPage(c.id,p)
+       if(v){
+         const key=v.s.join('/')
+         if(!docs.has(key)){docs.set(key,v.doc);scopes.push(v.s)}
+         loaded+=v.doc.rows.length
+       }
+       if(p==='0')break
+       p=(BigInt(p)-1n).toString()
+     }
    }
    for(const s of scopes){
      const d=docs.get(s.join('/')),kind=s[2],slot=pageChannel(layout,s[3])?.id||s[3]
@@ -399,7 +686,7 @@ export class Native {
        if(kind==='audit'){logs.push({who,what:String(x.log),at});continue}
        if(kind==='requests'){requests.push({who,name:String(x.name||''),note:String(x.note||'')});continue}
        if(kind==='presence'){presence.push({who,at,status:String(x.status||'')});continue}
-       if(kind==='activity'){activity.push({who,at,c:slot,id,move:x.move,game:x.game});continue}
+       if(kind==='activity'){if(x.k==='pagination')continue;activity.push({who,at,c:slot,id,move:x.move,game:x.game});continue}
        if(kind==='members'){
          if(layout.blockedKeys?.includes(who)||layout.blockedKeys?.includes(r.auth[0]))continue
          if(who===me){
@@ -451,7 +738,15 @@ export class Native {
      if(list.length)item.reactions[r.emoji]=list.length
      else delete item.reactions[r.emoji]
    }
+   const seenMsg=new Set()
+   messages=messages.filter(m=>{if(seenMsg.has(m.message_id))return false;seenMsg.add(m.message_id);return true})
    messages.sort((a,b)=>a.timestamp.localeCompare(b.timestamp)||a.message_id.localeCompare(b.message_id))
+   // Owner client provisions the next deterministic page automatically when a
+   // tail is (nearly) full; other clients discover it on their next snapshot.
+   if(me===room&&soft.length){
+     const unique=[...new Map(soft.map(x=>[x.channel,x])).values()]
+     await this.autoProvision(room,u,layout,unique)
+   }
    const effective={...layout,channels:layout.channels.filter(c=>!c.read||me===room||layout.assign[me]===c.read)}
    const meInfo={verifying_key:me,member_id:me,nickname:u.nick,room,is_owner:me===room}
    return {space:effective,logs,reports,moderation,requests,activity,presence,topics,me:meInfo,members,messages,inbox:[...inbox.values()],config:{max_message_size:layout.size||64000,max_recent_messages:layout.history||500,privacy_mode:u.public?'Public':'Private',epoch:u.epoch}}
@@ -884,7 +1179,7 @@ export class Native {
      check(self!==room,'An owner must keep their identity.')
      delete this.users[room];this.persist();return {}
    }
-   const space=await this.layout(room,u)
+   let space=await this.layout(room,u)
    const save=(fields,log,rotate=false)=>this.saveLayout(room,u,{...space,...fields,log,v:space.v+1},rotate)
    if(op==='decide'){
      check(self===room&&isKey(p.target)&&!space.blockedKeys?.includes(p.target),'Owner approval required')
@@ -986,7 +1281,9 @@ export class Native {
      check(c&&canPost(space,c,self,room),'You cannot post in this channel')
      if(op==='react'||op==='unreact'){
        const emoji=str(p.emoji,40)
-       return this.putEntry(u,scope(room,'chat',page),'reaction',{post:p.id,emoji,enabled:op==='react'},ident(['reaction',p.id,emoji]))
+       const target=await this.chatWriteTarget(u,room,space,slot)
+       space=target.space
+       return this.putEntry(u,target.scope,'reaction',{post:p.id,emoji,enabled:op==='react'},ident(['reaction',p.id,emoji]))
      }
      if(x.k==='vote')return this.putEntry(u,scope(room,'votes',page),'vote',{id:x.id,option:x.option},ident(x.id))
      if(x.k==='call')return this.putEntry(u,scope(room,'calls',slot),'call',x,'call')
@@ -998,7 +1295,28 @@ export class Native {
      }
      check(x.k==='post'&&typeof x.text==='string'&&enc(x).length<=Math.min(space.size||64000,64000))
      const event=x.event?'event':x.options?'poll':'post'
-     return this.putEntry(u,scope(room,event==='post'?'chat':'events',page),event,{...x,parent:op==='reply'?p.id:null})
+     const payload={...x,parent:op==='reply'?p.id:null}
+     if(event==='post'){
+      const deliver=async attempt=>{
+       const target=await this.chatWriteTarget(u,room,space,slot)
+       space=target.space
+       try{return await this.putEntry(u,target.scope,'post',payload)}
+       catch(e){
+        // Concurrent writers can fill the page between our count and the update.
+        // The owner rolls to the next deterministic page and retries once with a
+        // fresh scope signature while keeping the same logical message id.
+        if(attempt===0&&self===room&&target.page!==null){
+         const next=nextPage(target.page)
+         await this.ensureV3Page(room,u,space,slot,next)
+         await this.putHead(room,u,slot,next)
+         return this.putEntry(u,this.pageScope(room,slot,next),'post',payload)
+        }
+        throw e
+       }
+      }
+      return deliver(0)
+     }
+     return this.putEntry(u,scope(room,'events',page),event,payload)
    }
    throw Error('Unknown action')
  }

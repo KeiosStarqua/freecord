@@ -17,6 +17,7 @@ Bộ kiểm thử tự tạo thư mục tạm, peer cục bộ cô lập và Chr
 - `discover.ts`: peer cục bộ cho Public community + thư mục Discover (`discover-list`, `join-public`, cập nhật metadata, tắt Public xoay epoch/mã mời cũ vô hiệu, publish lại, nhiều cộng đồng).
 - `release.ts`: release registry contract trên peer cục bộ (khóa publisher tạm): bản ghi ký bằng JS được WASM chấp nhận, `issued` mới nhất thắng và bản cũ không rollback, bản giả bị từ chối, client cũ với pointer bundle lỗi thời thấy `upgrade-available` qua contract. Unit `adopt`/`release.hash` nằm trong `transport-resolver.test.ts`.
 - `contract.ts`: ACL/chữ ký/mã hóa/apply/receipt qua peer cục bộ và `Client`.
+- `pagination.test.ts`: unit test helper phân trang v3 (`pageSlot`/`parsePageSlot`, u64 canonical/BigInt, record head, merge hint max tất định). `pagination.ts`: peer cục bộ kiểm chuyển tiếp từ trang legacy sang trang v3 xác định, rollover tự động, thành viên đọc thấy cả legacy lẫn trang mới, reaction xuyên trang, non-owner không tạo được trang và owner `snapshot` tự cấp trang kế tiếp.
 - `integration.ts`: HTTP server/token/origin, bot, webhook, peer local; CLI qua `apps/cli/src/index.mjs`; danh tính toàn cục giữa hai client ở hai cộng đồng khác nhau (kết bạn, nhắn tin toàn cục, chặn, link `member.uid` hợp lệ).
 - `network.ts`: hai peer `freenet local` cô lập nối nhau qua loopback, kiểm tạo phòng/mời/tin.
 - `browser.ts`: Playwright + Chromium + peer cục bộ + STUN loopback cho luồng UI, file, voice.

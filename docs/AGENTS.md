@@ -10,7 +10,7 @@ Tài liệu người dùng và kỹ thuật bằng tiếng Việt cùng giấy p
 - `COVERAGE.md`: bảng đối chiếu tính năng và rủi ro trước khi mở công khai.
 - `VERIFICATION.md`: kết quả kiểm chứng đã chạy kèm ngày/môi trường và ranh giới.
 - `LUCIDE-LICENSE`: giấy phép icon Lucide nhúng trong `apps/web/src/icons.ts`.
-- `Freecord-Dynamic-Pagination-Spec-v1.md`: đề xuất protocol Freecord v3 / pagination v1 (chưa triển khai).
+- `Freecord-Dynamic-Pagination-Spec-v1.md`: đặc tả đề xuất protocol Freecord v3 / pagination v1; triển khai một phần trên contract v2 (page xác định `v3p-`, head hint trong `activity`, owner cấp page mới) ghi ở `ENGINEERING.md`.
 - `free-media/`: đặc tả protocol, prompt triển khai, ADR, checklist P0–P7/T01–T30, threat model, guide vận hành, test report và benchmark cho FreeMedia v1.
 
 ## Local Contracts
