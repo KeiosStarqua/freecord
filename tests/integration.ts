@@ -92,6 +92,7 @@ try {
   assert.equal(state.space.name, 'News');
   assert.equal(state.byMessage.get(id).text, 'Hi');
   assert.equal(state.byMessage.get(id).reactions['🔥'], 1);
+  assert.deepEqual(state.byMessage.get(id).reactors['🔥'], [state.self]);
   assert.equal(state.posts.at(-1).reply_to.message_id, id);
   await act(b, 'unreact', { id, emoji: '🔥' });
   await act(a, 'delete', { id });

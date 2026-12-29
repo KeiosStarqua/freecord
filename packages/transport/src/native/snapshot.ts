@@ -276,8 +276,13 @@ export async function snapshot(host: Native, room: string, u: User): Promise<any
     const list = item.reactors[r.emoji] ?? []
     if (!r.enabled && list.includes(r.who)) list.splice(list.indexOf(r.who), 1)
     if (r.enabled && !list.includes(r.who)) list.push(r.who)
-    if (list.length) item.reactions[r.emoji] = list.length
-    else delete item.reactions[r.emoji]
+    if (list.length) {
+      item.reactors[r.emoji] = list
+      item.reactions[r.emoji] = list.length
+    } else {
+      delete item.reactors[r.emoji]
+      delete item.reactions[r.emoji]
+    }
   }
   const seenMsg = new Set<string>()
   messages = messages.filter((m: any) => { if (seenMsg.has(m.message_id)) return false; seenMsg.add(m.message_id); return true })
