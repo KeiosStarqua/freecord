@@ -9,6 +9,7 @@ export {
   contactFor,
   conversationFor,
   isOnlineContact,
+  newIncomingMessages,
   normalizeHome,
   normalizeTime,
   peerName,

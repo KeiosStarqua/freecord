@@ -117,6 +117,18 @@ await spec('global home friends and dm', async (lab) => {
   await mira.locator('#g-conversation').getByText('Reply from Home').waitFor({ timeout: 15000 });
   lab.step('DM list search, unread conversation, send and reply round-trip');
 
+  // A DM arriving while a community is open still surfaces on the Home rail badge.
+  await click(kai, 'room', '#rail');
+  await kai.locator('#chat .picture img').first().waitFor();
+  await mira.locator('#g-draft').fill('While in community');
+  await mira.locator('#g-draft').press('Enter');
+  await kai.locator('#rail [data-act=home]').getByText('1').waitFor({ timeout: 15000 });
+  await kai.locator('#rail [data-act=home]').click();
+  await kai.locator(`#dm-list-items [data-act=g-open][data-id="${miraId}"] b`).getByText('1').waitFor();
+  await kai.locator(`#dm-list-items [data-act=g-open][data-id="${miraId}"]`).click();
+  await kai.locator('#g-conversation').getByText('While in community').waitFor();
+  lab.step('DM received inside a community appears on Home rail badge');
+
   // Home also works with zero communities.
   const { page: fresh } = await lab.fresh('home');
   await fresh.locator('#dm-search').waitFor();

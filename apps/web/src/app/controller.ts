@@ -15,9 +15,11 @@ import {
   MAX_DM_BYTES,
   bytesLength,
   conversationFor,
+  newIncomingMessages,
   normalizeHome,
   peerName,
   shortKey,
+  unreadCount,
   type HomeTab,
   type HomeView,
 } from '../features/home/model.ts'
@@ -969,15 +971,13 @@ export class FreecordController {
       if (this.m.space.v !== prev?.space.v) this.set('layout.' + this.room, this.m.space)
       if (this.isDM() ? !this.m.byKey.has(this.dest.slice(1)) : !this.m.space.channels.some((c: any) => c.id === this.dest))
         this.dest = 'general'
-      if (prev && this.pref.alerts && document.hidden && window.Notification?.permission === 'granted') {
+      if (prev) {
         const old = new Set([...prev.posts, ...prev.dms].map((x: any) => x.id))
         const latest = this.posts()
           .filter((p: any) => p.key !== this.m.self && !old.has(p.id) && !this.local.mute.includes(p.channel))
           .at(-1)
         if (latest)
-          new Notification('Freecord · ' + nick(this.m, latest.key), {
-            body: this.pref.private ? 'New message' : latest.text.slice(0, 120),
-          })
+          this.notify('Freecord · ' + nick(this.m, latest.key), this.pref.private ? 'New message' : latest.text.slice(0, 120))
       }
       if (!document.hidden) {
         const now = Date.now()
@@ -1020,9 +1020,18 @@ export class FreecordController {
       try {
         const raw = await this.api('g-snapshot', {}, !force)
         if (!raw) return
+        const prev = this.g
         this.gEtag = raw.tag || this.gEtag
         this.g = normalizeHome(raw)
         this.gError = ''
+        if (prev) {
+          const latest = newIncomingMessages(prev, this.g).at(-1)
+          if (latest)
+            this.notify(
+              'Freecord · ' + peerName(this.g, latest.peer),
+              this.pref.private ? 'New direct message' : latest.message.text.slice(0, 120),
+            )
+        }
         if (this.home && this.gPeer && !document.hidden) this.markRead(this.gPeer)
         this.titleState()
         this.emit()
@@ -1035,6 +1044,24 @@ export class FreecordController {
       }
     })()
     await this.gRefreshing
+  }
+  private canRefreshGlobal(): boolean {
+    return !this.native || !!this.native.vaultCtx || !!this.g || this.home || !!this.room
+  }
+  private notify(title: string, body: string): void {
+    if (!this.pref.alerts || !document.hidden) return
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    try {
+      new Notification(title, { body })
+    } catch {}
+  }
+  homeUnread(): number {
+    const g = this.g
+    if (!g) return 0
+    return g.conversations.reduce(
+      (n, conv) => n + (g.blocked.has(conv.peer) ? 0 : unreadCount(conv, this.gRead[conv.peer])),
+      0,
+    )
   }
   private goRoute(target: AppRoute): void {
     const same =
@@ -2971,7 +2998,7 @@ export class FreecordController {
     this.onKeyDown = (e: KeyboardEvent) => this.keydown(e)
     this.onVisibility = () => {
       if (document.hidden) return
-      if (this.home) this.refreshGlobal(true).catch(() => {})
+      if (this.canRefreshGlobal()) this.refreshGlobal(true).catch(() => {})
       if (this.discover) this.refreshDiscover(true).catch(() => {})
       if (this.m) this.refresh(true).catch((err: any) => this.error(err))
     }
@@ -3018,6 +3045,7 @@ export class FreecordController {
     // Ensure this user's global mailbox/identity exists even if Home is never opened (others may DM them).
     // Native clients without an identity yet must not create one before the vault exists.
     if (!this.native || this.native.vaultCtx) this.api('g-init', {}).catch(() => {})
+    if (!this.g && this.canRefreshGlobal()) this.refreshGlobal().catch(() => {})
     if (vaultError) this.error(vaultError)
     else if (this.migratedPhrase) await this.showBackup(this.migratedPhrase)
     if (this.m) {
@@ -3045,7 +3073,7 @@ export class FreecordController {
       clearTimeout(pendingPush)
       pendingPush = setTimeout(async () => {
         if (this.refreshing) await this.refreshing.catch(() => {})
-        if (this.home) await this.refreshGlobal().catch(() => {})
+        if (this.canRefreshGlobal()) await this.refreshGlobal().catch(() => {})
         if (this.discover) await this.refreshDiscover().catch(() => {})
         if (this.m) this.refresh().catch((err: any) => this.error(err))
       }, 125)
@@ -3065,6 +3093,11 @@ export class FreecordController {
       if (!this.home || document.hidden || this.gRefreshing) return
       this.refreshGlobal().catch(() => {})
     }, 1800)
+    setInterval(() => {
+      if (this.gRefreshing || !this.canRefreshGlobal()) return
+      if (this.home && !document.hidden) return
+      this.refreshGlobal().catch(() => {})
+    }, 5000)
     setInterval(() => {
       if (!this.discover || document.hidden || this.discoverRefreshing) return
       this.refreshDiscover().catch(() => {})

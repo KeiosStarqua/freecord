@@ -180,6 +180,22 @@ export function unreadCount(conversation: HomeConversation, readAt: number | und
   return conversation.messages.filter((m) => m.dir === 'in' && m.t > since).length
 }
 
+export function newIncomingMessages(
+  prev: HomeView,
+  next: HomeView,
+): { peer: string; message: HomeMessage }[] {
+  const seen = new Set<string>()
+  for (const conv of prev.conversations) for (const msg of conv.messages) seen.add(msg.id)
+  const fresh: { peer: string; message: HomeMessage }[] = []
+  for (const conv of next.conversations) {
+    if (next.blocked.has(conv.peer)) continue
+    for (const msg of conv.messages) {
+      if (msg.dir === 'in' && !seen.has(msg.id)) fresh.push({ peer: conv.peer, message: msg })
+    }
+  }
+  return fresh.sort((a, b) => a.message.t - b.message.t)
+}
+
 export function isOnlineContact(contact: HomeContact | undefined): boolean {
   return !!contact?.online && contact.state !== 'blocked'
 }

@@ -17,7 +17,7 @@ export function RailRegion({ controller }: { controller: FreecordController }) {
     name: r.name,
     chosen: !controller.home && !controller.discover && controller.room === r.owner_key,
   }))
-  return <RailView rooms={rooms} discover={!!controller.discover} />
+  return <RailView rooms={rooms} discover={!!controller.discover} homeUnread={controller.homeUnread()} />
 }
 
 function channelItem(c: FreecordController, ch: any): ChannelItemProps {

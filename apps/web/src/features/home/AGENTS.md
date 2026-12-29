@@ -6,7 +6,7 @@ UI Home toàn cục giống Discord ở route `/dm` (Friends) và `/dm/$peer` (h
 
 ## Ownership
 
-- `model.ts`: chuẩn hóa `g-snapshot` không tin cậy (validate khóa, bỏ dòng hỏng, không ném lỗi), `bytesLength`, `MAX_DM_BYTES`, helper hiển thị/tên/số chưa đọc.
+- `model.ts`: chuẩn hóa `g-snapshot` không tin cậy (validate khóa, bỏ dòng hỏng, không ném lỗi), `bytesLength`, `MAX_DM_BYTES`, helper hiển thị/tên/số chưa đọc; `newIncomingMessages(prev, next)` lọc tin đến mới chưa thấy (bỏ qua outgoing/blocked) để controller báo notification.
 - `HomeSide.tsx`: rail phụ Home (`#dm-search`, Friends + badge pending, `#dm-list-items`, mục Discover `data-act="discover"` mở trang Discover, User ID/profile footer). Khi chưa có cộng đồng, thẻ "No communities yet" có primary **Discover communities** (`data-act="discover"`), rồi Find by key (`data-act="directory"`), Join with code (`join`) và Create community (`new`) — danh tính mới tạo có thể khám phá/tham gia cộng đồng mà không phải tạo cộng đồng trước.
 - `HomeTop.tsx`: tiêu đề Friends + tab `friend-tab` hoặc tiêu đề hội thoại với nút quay lại (`g-friends`).
 - `FriendsHome.tsx`: các trạng thái rỗng/lỗi và tab Online/All/Pending/Add Friend (`#g-your-id`, `#g-friend-id`, `g-lookup`).
@@ -28,7 +28,7 @@ UI Home toàn cục giống Discord ở route `/dm` (Friends) và `/dm/$peer` (h
 ## Work Guidance
 
 - Đổi class Tailwind hoặc thêm component: chạy `pnpm --filter @freecord/web build:css` và commit `apps/web/src/tailwind.css`.
-- Poll `g-snapshot` dùng chung controller (`refreshGlobal`, 1.8 giây + ETag + wake/visibility) trong `controller.ts`.
+- Poll `g-snapshot` dùng chung controller (`refreshGlobal`, 1.8 giây khi ở Home, 5 giây khi ngoài Home/ẩn + ETag + wake/visibility) trong `controller.ts`; DM đến khi đang ở cộng đồng/Discover vẫn báo bằng badge rail Home và desktop notification khi tab ẩn (`pref.alerts` + permission).
 
 ## Verification
 

@@ -37,12 +37,33 @@ export interface RailRoom {
   chosen: boolean
 }
 
-export function RailView({ rooms, discover = false }: { rooms: RailRoom[]; discover?: boolean }) {
+export function RailView({
+  rooms,
+  discover = false,
+  homeUnread = 0,
+}: {
+  rooms: RailRoom[]
+  discover?: boolean
+  homeUnread?: number
+}) {
   const bind = useAct()
   return (
     <>
-      <button {...bind('home')} title="Home" aria-label="Home" className="brand">
+      <button
+        {...bind('home')}
+        title="Home"
+        aria-label={homeUnread ? `Home, ${homeUnread} unread messages` : 'Home'}
+        className="brand relative"
+      >
         <img src="/logo.svg" width="42" />
+        {homeUnread ? (
+          <span
+            aria-hidden="true"
+            className="absolute -right-4 -top-4 min-w-18 rounded-full bg-red px-4 text-center text-xs font-bold text-white"
+          >
+            {homeUnread > 99 ? '99+' : homeUnread}
+          </span>
+        ) : null}
       </button>
       <hr />
       {rooms.map((r) => (
