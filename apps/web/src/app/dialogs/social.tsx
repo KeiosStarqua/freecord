@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
+import { Switch } from '@freecord/ui/components/arc/switch/switch'
 import {
   ActionButton,
   AreaField,
@@ -10,13 +11,53 @@ import {
   useAct,
 } from '@freecord/ui/freecord/primitives'
 import { color, emoji, face } from '../../view.ts'
+import { useModalSubmitDisabled } from '../../features/modal/Modal.tsx'
 
 type MenuItem = [string, string, string?, string?, string?]
 
 const menuItems = (items: string[][]): MenuItem[] =>
   items.map(([act, label, icon, id, cls]): MenuItem => [act, label, icon, id, cls])
 
-export const channelDialog = ({
+const CHANNEL_TYPES = [
+  {
+    value: 'text',
+    label: 'Text',
+    icon: 'Hash',
+    description: 'Send messages, images, GIFs, emoji, opinions, and puns',
+  },
+  {
+    value: 'voice',
+    label: 'Voice',
+    icon: 'Volume2',
+    description: 'Hang out together with voice, video, and screen share',
+  },
+  {
+    value: 'forum',
+    label: 'Forum',
+    icon: 'MessagesSquare',
+    description: 'Create a space for organized discussions',
+  },
+  {
+    value: 'announcement',
+    label: 'Announcement',
+    icon: 'Megaphone',
+    description: 'Share updates that only moderators and leaders can post',
+  },
+  {
+    value: 'stage',
+    label: 'Stage',
+    icon: 'Radio',
+    description: 'Host talks and interviews with speakers and an audience',
+  },
+]
+
+const TYPE_VALUES = CHANNEL_TYPES.map((t) => t.value)
+const fieldLabel = 'flex flex-col gap-8 text-md font-semibold text-text'
+const fieldBase =
+  'w-full rounded-2xl border border-border bg-rail text-base font-normal text-text placeholder:text-sub focus:border-accent focus:outline-none focus:ring-2 focus:ring-tint'
+const fieldControl = `${fieldBase} px-12 py-10`
+
+function ChannelForm({
   existing,
   id,
   name,
@@ -38,54 +79,270 @@ export const channelDialog = ({
   write?: string
   read?: string
   roles: { id: string; name: string }[]
-}): ReactNode => (
-  <>
-    <TextField label="Name" name="name" value={name} max={32} />
-    <TextField label="Category" name="group" value={group} max={30} />
-    <TextField label="Topic" name="topic" value={topic} max={150} type="text" required={false} />
-    {id === 'general' ? null : (
-      <SelectField
-        label="Channel type"
-        name="type"
-        options={['text', 'forum', 'voice', 'stage', 'announcement'].map((t): [string, string] => [t, t])}
-        value={type}
-      />
-    )}
-    <SelectField
-      label="Slow mode in Freecord"
-      name="slow"
-      options={[
-        ['0', 'Off'],
-        ['5', '5 seconds'],
-        ['30', '30 seconds'],
-        ['300', '5 minutes'],
-      ]}
-      value={typeof slow === 'string' ? slow : undefined}
-    />
-    <SelectField
-      label="Who can post in Freecord"
-      name="write"
-      options={[['', 'All eligible members'], ...roles.map((r): [string, string] => [r.id, r.name])]}
-      value={write}
-    />
-    {id === 'general' ? null : (
-      <SelectField
-        label="Who can decrypt new messages"
-        name="read"
-        options={[['', 'Community'], ...roles.map((r): [string, string] => [r.id, r.name])]}
-        value={read}
-      />
-    )}
-    <small>
-      Restricted channels use a separate key. Changes apply to future messages. Channel names and roles are visible
-      within the community.
-    </small>
-    {existing ? <ActionButton act="page" label="Add a history page" icon="Plus" id={id} /> : null}
-    {existing && id !== 'general' ? (
-      <ActionButton act="remove-channel" label="Remove channel" icon="Trash2" id={id} className="danger" />
-    ) : null}
-  </>
-)
+}): ReactNode {
+  const isGeneral = id === 'general'
+  const [channelName, setChannelName] = useState(name || '')
+  const [channelType, setChannelType] = useState(
+    isGeneral || !type || !TYPE_VALUES.includes(type) ? 'text' : type,
+  )
+  const [isPrivate, setIsPrivate] = useState(!!read && !isGeneral)
+  const [readRole, setReadRole] = useState(read || '')
+  const [writeRole, setWriteRole] = useState(write || '')
+  const [emojiOpen, setEmojiOpen] = useState(false)
+  const privateReady = !isPrivate || roles.some((r) => r.id === readRole)
+  useModalSubmitDisabled(!channelName.trim() || !privateReady)
+
+  const selectedType = CHANNEL_TYPES.find((t) => t.value === channelType) || CHANNEL_TYPES[0]
+  const insertEmoji = (value: string) => {
+    setChannelName((current) => (current.length + value.length <= 32 ? current + value : current))
+    setEmojiOpen(false)
+  }
+  const togglePrivate = (next: boolean) => {
+    if (next && !readRole && roles[0]) setReadRole(roles[0].id)
+    setIsPrivate(next)
+  }
+
+  return (
+    <div className="flex flex-col gap-20">
+      {isGeneral ? (
+        <p className="text-md leading-content text-sub">General is the community's main text channel.</p>
+      ) : (
+        <div className="flex flex-col gap-8">
+          <span id="channel-type-label" className="text-md font-semibold text-text">
+            Channel Type
+          </span>
+          <div role="radiogroup" aria-labelledby="channel-type-label" className="flex flex-col gap-4">
+            {CHANNEL_TYPES.map((option) => {
+              const selected = channelType === option.value
+              return (
+                <label
+                  key={option.value}
+                  className={`group -mx-10 flex cursor-pointer flex-row items-start gap-12 rounded-2xl px-10 py-8 transition-colors focus-within:ring-2 focus-within:ring-tint ${
+                    selected ? 'bg-tint/30' : 'hover:bg-field/60'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="type"
+                    value={option.value}
+                    checked={selected}
+                    onChange={() => setChannelType(option.value)}
+                    className="sr-only"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`mt-3 flex h-18 w-18 flex-none items-center justify-center rounded-full border-2 ${
+                      selected ? 'border-purple bg-purple' : 'border-sub/60'
+                    }`}
+                  >
+                    {selected ? <span className="h-6 w-6 rounded-full bg-white" /> : null}
+                  </span>
+                  <span className="mt-1 flex text-sub group-hover:text-text" aria-hidden="true">
+                    <Icon name={option.icon} size={20} />
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-2">
+                    <span className="text-base font-semibold leading-base text-text">{option.label}</span>
+                    <span className="text-md font-normal leading-content text-sub">{option.description}</span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {isGeneral ? <input type="hidden" name="type" value="text" /> : null}
+
+      <div className="flex flex-col gap-8">
+        <label htmlFor="channel-name" className="text-md font-semibold text-text">
+          Channel Name
+        </label>
+        <div
+          className="relative"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setEmojiOpen(false)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setEmojiOpen(false)
+          }}
+        >
+          <span className="pointer-events-none absolute left-12 top-1/2 flex -translate-y-1/2 text-sub" aria-hidden="true">
+            <Icon name={selectedType.icon} size={18} />
+          </span>
+          <input
+            id="channel-name"
+            name="name"
+            value={channelName}
+            onChange={(e) => setChannelName(e.target.value)}
+            maxLength={32}
+            required
+            autoFocus
+            autoComplete="off"
+            placeholder="new-channel"
+            className={`${fieldBase} py-11 pl-38 pr-44`}
+          />
+          <button
+            type="button"
+            aria-label="Insert emoji"
+            aria-expanded={emojiOpen}
+            onClick={() => setEmojiOpen((open) => !open)}
+            className="absolute right-8 top-1/2 flex h-30 w-30 -translate-y-1/2 items-center justify-center rounded-xl bg-transparent p-0 text-sub hover:bg-field hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <Icon name="Smile" size={18} />
+          </button>
+          {emojiOpen ? (
+            <div
+              role="group"
+              aria-label="Emoji"
+              className="absolute right-0 top-full z-10 mt-6 grid w-[216px] grid-cols-6 gap-2 rounded-2xl border border-border bg-surface p-8 shadow-dialog"
+            >
+              {emoji.slice(0, 24).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-label={'Insert ' + value}
+                  onClick={() => insertEmoji(value)}
+                  className="flex h-30 w-30 items-center justify-center rounded-lg bg-transparent p-0 text-2xl hover:bg-field"
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {isGeneral ? null : (
+        <div className="flex flex-col gap-12">
+          <div className="flex items-start justify-between gap-16">
+            <div className="flex min-w-0 items-start gap-10">
+              <span className="mt-2 flex text-sub" aria-hidden="true">
+                <Icon name="Lock" size={16} />
+              </span>
+              <div className="flex min-w-0 flex-col gap-4">
+                <span className="text-base font-semibold leading-base text-text">Private Channel</span>
+                <p className="text-md font-normal leading-content text-sub">
+                  {roles.length
+                    ? 'Only selected roles will be able to view this channel.'
+                    : 'Create a role in Roles & moderation to restrict a channel.'}
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={isPrivate}
+              onCheckedChange={togglePrivate}
+              disabled={!roles.length}
+              aria-label="Private Channel"
+              className="shrink-0 bg-transparent p-0 font-normal"
+            />
+            <input type="hidden" name="private" value={isPrivate ? '1' : ''} />
+          </div>
+          {isPrivate ? (
+            <label className={fieldLabel}>
+              Who can view
+              <select
+                name="read"
+                value={readRole}
+                onChange={(e) => setReadRole(e.target.value)}
+                className={fieldControl}
+                required
+              >
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <input type="hidden" name="read" value="" />
+          )}
+        </div>
+      )}
+
+      <details className="group rounded-2xl border border-border bg-rail/40">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-12 py-10 text-md font-semibold text-sub hover:text-text [&::-webkit-details-marker]:hidden">
+          More options
+          <span className="flex transition-transform group-open:rotate-180" aria-hidden="true">
+            <Icon name="ChevronDown" size={16} />
+          </span>
+        </summary>
+        <div className="flex flex-col gap-14 border-t border-border p-12">
+          <label className={fieldLabel}>
+            Category
+            <input name="group" defaultValue={group || 'Community'} maxLength={30} className={fieldControl} />
+          </label>
+          <label className={fieldLabel}>
+            Topic
+            <input
+              name="topic"
+              type="text"
+              defaultValue={topic || ''}
+              maxLength={150}
+              placeholder="What is this channel about?"
+              className={fieldControl}
+            />
+          </label>
+          <label className={fieldLabel}>
+            Slow mode
+            <select name="slow" defaultValue={slow == null ? '0' : String(slow)} className={fieldControl}>
+              {[
+                ['0', 'Off'],
+                ['5', '5 seconds'],
+                ['30', '30 seconds'],
+                ['300', '5 minutes'],
+              ].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={fieldLabel}>
+            Who can post
+            <select
+              name="write"
+              value={writeRole}
+              onChange={(e) => setWriteRole(e.target.value)}
+              className={fieldControl}
+            >
+              <option value="">All eligible members</option>
+              {roles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-sm font-normal leading-content text-sub">
+            Restricted channels use a separate key. Changes apply to future messages. Channel names and roles are
+            visible within the community.
+          </p>
+          {existing ? (
+            <div className="flex flex-wrap gap-8">
+              <ActionButton act="page" label="Add a history page" icon="Plus" id={id} />
+              {id !== 'general' ? (
+                <ActionButton act="remove-channel" label="Remove channel" icon="Trash2" id={id} className="danger" />
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </details>
+    </div>
+  )
+}
+
+export const channelDialog = (props: {
+  existing: boolean
+  id: string
+  name?: string
+  group?: string
+  topic?: string
+  type?: string
+  slow?: string | number
+  write?: string
+  read?: string
+  roles: { id: string; name: string }[]
+}): ReactNode => <ChannelForm {...props} />
 
 export const communityMenuForm = (items: string[][]): ReactNode => <IconList items={menuItems(items)} />
 

@@ -80,6 +80,7 @@ type Screen = { kind: 'loading'; text: string } | { kind: 'welcome'; message: st
 interface ModalState {
   id: number
   title: string
+  description?: string
   body: ReactNode
   callback: ModalCallback | null
   submit: string
@@ -88,6 +89,8 @@ interface ModalState {
   submitText: string
   busy: boolean
   wide: boolean
+  splitFooter?: boolean
+  dialogClass?: string
 }
 interface Pref { theme: string; density: boolean; alerts: boolean; presence?: boolean; private?: boolean }
 interface LocalState {
@@ -380,10 +383,12 @@ export class FreecordController {
     callback: ModalCallback | null = null,
     submit = 'Save',
     wide = false,
+    options: { description?: string; splitFooter?: boolean; dialogClass?: string } = {},
   ): void {
     this.modal = {
       id: ++this.nextModalId,
       title,
+      ...(options.description ? { description: options.description } : {}),
       body,
       callback,
       submit,
@@ -392,6 +397,8 @@ export class FreecordController {
       submitText: '',
       busy: false,
       wide,
+      ...(options.splitFooter ? { splitFooter: true } : {}),
+      ...(options.dialogClass ? { dialogClass: options.dialogClass } : {}),
     }
     this.selectModalText = false
     this.emit()
@@ -1476,8 +1483,9 @@ export class FreecordController {
       group: group || 'Community',
       topic: '',
     }
+    const community = m.space.name || this.rooms.find((x: any) => x.owner_key === this.room)?.name || 'Community'
     this.dialog(
-      existing ? 'Edit channel' : 'Create channel',
+      existing ? 'Edit Channel' : 'Create Channel',
       channelDialog({
         existing: !!existing,
         id: c.id,
@@ -1491,14 +1499,39 @@ export class FreecordController {
         roles: m.space.roles,
       }),
       async (v: any) => {
-        await this.manifest('Updated channel ' + v.name, (s: any) => {
+        const name = String(v.name || '').trim()
+        if (!name) throw Error('Enter a channel name.')
+        const type = ['text', 'voice', 'forum', 'announcement', 'stage'].includes(v.type) ? v.type : 'text'
+        const privateChannel = c.id !== 'general' && !!v.private
+        const roles: any[] = m.space.roles
+        const roleId = (value: any): string => {
+          const id = String(value || '')
+          return roles.some((r) => r.id === id) ? id : ''
+        }
+        let read = privateChannel ? roleId(v.read) : ''
+        if (privateChannel && !read) throw Error('Choose a role that can view this private channel.')
+        const write = roleId(v.write)
+        await this.manifest(existing ? 'Updated channel ' + name : 'Created channel ' + name, (s: any) => {
           s.channels = s.channels.filter((x: any) => x.id !== c.id)
           s.channels.splice(existing ? m.space.channels.indexOf(c) : s.channels.length, 0, {
             ...c,
-            ...v,
+            name,
+            group: String(v.group || '').trim() || c.group || 'Community',
+            topic: String(v.topic || '').trim(),
+            type: c.id === 'general' ? 'text' : type,
+            slow: ['0', '5', '30', '300'].includes(String(v.slow)) ? String(v.slow) : '0',
+            write,
+            read,
           })
         })
         this.selectDest(c.id)
+      },
+      existing ? 'Save' : 'Create Channel',
+      false,
+      {
+        description: 'in ' + community,
+        splitFooter: true,
+        dialogClass: 'w-[min(calc(100vw_-_32px),600px)]!',
       },
     )
   }
