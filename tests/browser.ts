@@ -155,6 +155,7 @@ try {
     .locator('#upload')
     .setInputFiles({ name: 'hello.txt', mimeType: 'text/plain', buffer: Buffer.alloc(70000, 42) });
   await a.locator('#context').getByText('hello.txt').waitFor();
+  await a.locator('#context').getByText('68 KiB').waitFor();
   await click(a, 'send');
   const card = (page) => page.locator('button.file').filter({ hasText: 'hello.txt' }).first();
   await card(a).waitFor({ timeout: 40000 });

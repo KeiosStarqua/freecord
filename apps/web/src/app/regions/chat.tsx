@@ -11,6 +11,7 @@ import {
 } from '@freecord/ui/freecord/chat'
 import { Results } from '@freecord/ui/freecord/panel'
 import { Screen } from '../../features/welcome/Screen.tsx'
+import { formatFileSize } from '../../format.ts'
 import { canPost } from '../../model.ts'
 import { avatarIndex, cIcon, day, hue, nick, rich, role, time } from '../../view.ts'
 import type { FreecordController } from '../controller.ts'
@@ -136,21 +137,54 @@ export function ContextRegion({ controller }: { controller: FreecordController }
   const c = controller.current()
   const outdated = controller.compat().blockSend
   const locked = !controller.isDM() && !canPost(m.space, c, m.self, m.owner)
-  const context = outdated
-    ? 'Update required to keep sending messages'
-    : controller.reply
-      ? 'Replying to ' + nick(m, controller.recordOf(controller.reply)?.key)
-      : controller.edit
-        ? 'Editing message'
-        : controller.file
-          ? controller.file.name
-          : controller.record
-            ? 'Recording a voice note…'
-            : locked
-              ? 'Posting restricted in this channel'
-              : ''
-  if (!context) return null
-  return <ContextBar text={context} cancel={!(locked || outdated)} />
+  const file = controller.file
+  if (outdated)
+    return (
+      <ContextBar
+        icon="TriangleAlert"
+        text="Update required to keep sending messages"
+        tone="danger"
+      />
+    )
+  if (locked)
+    return (
+      <ContextBar
+        icon="Lock"
+        text="Posting restricted in this channel"
+        tone="muted"
+      />
+    )
+  if (controller.reply)
+    return (
+      <ContextBar
+        icon="Reply"
+        text={'Replying to ' + nick(m, controller.recordOf(controller.reply)?.key)}
+        cancel
+        cancelLabel="Cancel reply"
+      />
+    )
+  if (controller.edit)
+    return <ContextBar icon="Pencil" text="Editing message" cancel cancelLabel="Cancel edit" />
+  if (file)
+    return (
+      <ContextBar
+        icon="FileText"
+        text={file.name}
+        meta={formatFileSize(file.size)}
+        cancel
+        cancelLabel="Remove attachment"
+      />
+    )
+  if (controller.record)
+    return (
+      <ContextBar
+        icon="Mic"
+        text="Recording a voice note…"
+        cancel
+        cancelLabel="Cancel recording"
+      />
+    )
+  return null
 }
 
 export function ResultsRegion({ controller }: { controller: FreecordController }) {

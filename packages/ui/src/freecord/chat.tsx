@@ -243,10 +243,45 @@ export function ChatEmpty({ icon, name, topic }: { icon: string; name: string; t
 }
 
 /** Composer context row above the draft box (reply/edit/attachment states). */
-export function ContextBar({ text, cancel }: { text: string; cancel?: boolean }) {
+export function ContextBar({
+  text,
+  icon,
+  meta,
+  cancel,
+  cancelLabel = 'Cancel',
+  tone = 'accent',
+}: {
+  text: string
+  icon: string
+  meta?: string
+  cancel?: boolean
+  cancelLabel?: string
+  tone?: 'accent' | 'muted' | 'danger'
+}) {
+  const iconTone = { accent: 'text-highlight', muted: 'text-sub', danger: 'text-red' }[tone]
   return (
-    <div className="row">
-      {text} {cancel ? <IconButton act="cancel" icon="X" label="Cancel" /> : null}
+    <div className="mb-8 flex min-h-44 items-center gap-10 rounded-7xl border border-border bg-surface py-7 pl-9 pr-7">
+      <span
+        className={`grid h-30 w-30 flex-none place-items-center rounded-2xl bg-field ${iconTone}`}
+        aria-hidden="true"
+      >
+        <Icon name={icon} size={16} />
+      </span>
+      <div role="status" className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-8 gap-y-2">
+        <span className="min-w-0 break-words text-md font-medium leading-content text-text" title={text}>
+          {text}
+        </span>
+        {meta ? <span className="flex-none text-sm tabular-nums text-sub">{meta}</span> : null}
+      </div>
+      {cancel ? (
+        <IconButton
+          act="cancel"
+          icon="X"
+          label={cancelLabel}
+          size={16}
+          className="h-30 w-30 flex-none rounded-xl text-sub hover:bg-field hover:text-text"
+        />
+      ) : null}
     </div>
   )
 }

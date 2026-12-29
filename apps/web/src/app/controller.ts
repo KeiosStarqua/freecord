@@ -1573,7 +1573,7 @@ export class FreecordController {
     if (Number(f.size || 0) > max)
       throw Error('File too large. Maximum ' + Math.floor(max / 1024 / 1024) + ' MiB' + (isImage ? '.' : ' for files.'))
     const key = this.draftKey()
-    this.file = { name, mediaSource: f }
+    this.file = { name, size: Number(f.size || 0), mediaSource: f }
     if (key !== this.draftKey()) return
     this.composerState()
     this.emit()

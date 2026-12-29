@@ -718,13 +718,6 @@ input::placeholder {
   color: var(--sub);
   opacity: 0.88;
 }
-#context .row {
-  padding: 3px 12px;
-  background: var(--surface);
-  font-size: 13px;
-  justify-content: space-between;
-  overflow-wrap: anywhere;
-}
 #panel:not(:empty) {
   position: absolute;
   display: flex;
