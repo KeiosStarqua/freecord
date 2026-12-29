@@ -67,4 +67,40 @@ await spec('Discover page and Public community toggle', async (lab) => {
   await late.locator('#discover-page').getByText('No public communities yet').waitFor({ timeout: 15000 });
   assert.equal(await late.locator('#discover-page article').count(), 0);
   lab.step('turning Public off hides the community from Discover');
+
+  // Owner publishes directly from Discover's "Your communities" panel.
+  await kai.locator('#rail [data-act=discover]').click();
+  await kai.locator('#discover-page').waitFor();
+  const panel = kai.locator('#side [aria-label="Your communities"]');
+  const orbit = panel.locator(`[data-owner="${room}"]`);
+  await orbit.getByText('Orbit Studio').waitFor({ timeout: 15000 });
+  assert.match(await orbit.innerText(), /Private/);
+  await orbit.locator('[data-act=discover-publish]').click();
+  await kai.locator('[role="dialog"] [name=description]').fill('Published from the Discover page.');
+  await kai.locator('[role="dialog"] [name=category]').selectOption('music');
+  await kai.locator('[role="dialog"] [name=tags]').fill('freenet, music');
+  await kai.locator('[role="dialog"] [name=language]').fill('en');
+  await kai.locator('[role="dialog"] [type=submit]').click();
+  await kai.locator('[role="dialog"]').waitFor({ state: 'hidden', timeout: 30000 });
+  await orbit.getByText('Public', { exact: true }).waitFor({ timeout: 15000 });
+  assert.match(await orbit.innerText(), /Edit listing/);
+  lab.step('owner makes community public from the Discover panel');
+
+  await late.locator('#top [data-act=discover-refresh]').click();
+  const published = late.locator('#discover-page article').filter({ hasText: 'Orbit Studio' }).first();
+  await published.waitFor({ timeout: 15000 });
+  assert.match(await published.innerText(), /Published from the Discover page\./);
+  lab.step('community published from Discover appears to other visitors');
+
+  // Owner hides it again through the listing dialog, after the edit form's secondary action.
+  await orbit.locator('[data-act=discover-publish]').click();
+  await kai.locator('[role="dialog"] [name=description]').waitFor();
+  await kai.locator('[role="dialog"] [data-act=discover-hide]').click();
+  await kai.locator('[role="dialog"]').getByText('will no longer be listed in Discover').waitFor();
+  await kai.locator('[role="dialog"] [type=submit]').click();
+  await kai.locator('[role="dialog"]').waitFor({ state: 'hidden', timeout: 30000 });
+  await orbit.getByText('Private', { exact: true }).waitFor({ timeout: 15000 });
+  await late.locator('#top [data-act=discover-refresh]').click();
+  await late.locator('#discover-page').getByText('No public communities yet').waitFor({ timeout: 15000 });
+  lab.step('owner hides the community again from its Discover listing');
 });

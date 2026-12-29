@@ -19,6 +19,7 @@ import {
   type HomeView,
 } from '../features/home/model.ts'
 import { homeProfileForm } from '../features/home/ProfileForm.tsx'
+import { discoverPublishForm, hideDiscoverForm } from '../features/discover/PublishForm.tsx'
 import {
   addCommunityForm,
   applyCommunityForm,
@@ -44,7 +45,6 @@ import {
   peerForm, removeChannelForm, removeMessageForm,
 } from './dialogs/moderation.tsx'
 import {
-  addToMessageForm,
   channelDialog,
   communityMenuForm,
   copyManuallyForm,
@@ -73,6 +73,24 @@ const idOf = (): string => crypto.randomUUID().slice(0, 12)
 const nativeGlobal = (): any => (globalThis as any).freecordClient
 const DISCOVER_CATEGORIES = ['gaming', 'music', 'entertainment', 'tech', 'education', 'student', 'art', 'social', 'sports', 'other']
 const DISCOVER_OWNER_RE = /^[A-Za-z0-9_-]{43}$/
+const discoverMeta = (v: any): { description: string; category: string; tags: string[]; language: string } => {
+  const description = String(v.description || '').trim()
+  if (/[\u0000-\u001F\u007F-\u009F]/.test(description))
+    throw Error('Description contains invalid control characters.')
+  if (bytesLength(description) > 280)
+    throw Error('Description must be at most 280 bytes. Shorten it (about 140 Vietnamese characters).')
+  const tags = String(v.tags || '')
+    .split(',')
+    .map((t: string) => t.trim().toLowerCase().replace(/\s+/g, '-'))
+    .filter((t: string) => /^[a-z0-9-]+$/.test(t))
+    .filter((t: string, i: number, a: string[]) => a.indexOf(t) === i)
+    .slice(0, 10)
+  const language = String(v.language || '').trim().toLowerCase()
+  if (language && !/^[a-z]{2,8}$/.test(language))
+    throw Error('Language code must be 2–8 lowercase letters (e.g. en, vi).')
+  const category = DISCOVER_CATEGORIES.includes(v.category) ? v.category : 'other'
+  return { description, category, tags, language }
+}
 
 type ModalCallback = (fields: any) => any
 interface ModalProgress { done: number | null; total?: number; text: string }
@@ -1114,6 +1132,56 @@ export class FreecordController {
       this.emit()
     }
   }
+  async discoverPublish(owner: string): Promise<void> {
+    const room = this.rooms.find((r: any) => r.owner_key === owner)
+    if (!room || !room.owner) throw Error('Only the community owner can publish it.')
+    const info = await this.api('discover-info', { owner })
+    const open = !!info.openJoin
+    this.dialog(
+      open ? 'Discover listing' : 'Make community public',
+      discoverPublishForm({
+        owner,
+        name: info.name || room.name || 'Community',
+        description: info.description || '',
+        category: info.category || 'other',
+        tags: Array.isArray(info.tags) ? info.tags.join(', ') : '',
+        language: info.language || '',
+        open,
+      }),
+      async (v: any) => {
+        const meta = discoverMeta(v)
+        await this.api('discover-set', { owner, open: true, ...meta })
+        if (this.room === owner && this.m) await this.refresh(true).catch(() => {})
+        if (this.discover) await this.refreshDiscover(true)
+        this.notice(open ? 'Discover listing updated' : 'Community is now public on Discover')
+      },
+      open ? 'Save listing' : 'Make public',
+      false,
+      {
+        description: open
+          ? 'Update how your community appears in Discover.'
+          : 'Everyone will be able to find and join it from Discover.',
+      },
+    )
+  }
+  confirmHideDiscover(owner: string): void {
+    const name = this.rooms.find((r: any) => r.owner_key === owner)?.name || 'this community'
+    if (!this.rooms.some((r: any) => r.owner_key === owner && r.owner))
+      throw Error('Only the community owner can hide it.')
+    this.dialog(
+      'Hide from Discover',
+      hideDiscoverForm(),
+      async () => {
+        await this.api('discover-set', { owner, open: false })
+        if (this.room === owner && this.m) await this.refresh(true).catch(() => {})
+        if (this.discover) await this.refreshDiscover(true)
+        this.notice('Hidden from Discover')
+      },
+      'Hide',
+      false,
+      { description: name + ' will no longer be listed in Discover.' },
+    )
+  }
   markRead(peer: string): void {
     if (!peer) return
     let at = Date.now()
@@ -1968,6 +2036,8 @@ export class FreecordController {
       return
     }
     if (op === 'discover-join') return this.joinPublic(id)
+    if (op === 'discover-publish') return this.discoverPublish(id)
+    if (op === 'discover-hide') return this.confirmHideDiscover(id)
     if (op === 'unlock' && this.native) {
       if (this.native.vaultToken && !this.native.vaultSalt)
         return this.native.openAutoVault(this.native.vaultToken).then(() => this.boot())
@@ -2325,27 +2395,18 @@ export class FreecordController {
         }),
         async (v: any) => {
           if (+v.size < 1000 || +v.size > 64000) throw Error('Use 1,000 to 64,000 bytes')
-          const tags = String(v.tags || '')
-            .split(',')
-            .map((t: string) => t.trim().toLowerCase().replace(/\s+/g, '-'))
-            .filter((t: string) => /^[a-z0-9-]+$/.test(t))
-            .filter((t: string, i: number, a: string[]) => a.indexOf(t) === i)
-            .slice(0, 10)
-          const language = String(v.language || '').trim().toLowerCase()
-          if (language && !/^[a-z]{2,8}$/.test(language))
-            throw Error('Language code must be 2–8 lowercase letters (e.g. en, vi).')
-          const category = DISCOVER_CATEGORIES.includes(v.category) ? v.category : 'other'
+          const meta = discoverMeta(v)
           await this.manifest('Changed community settings', (s: any) => {
             s.listed = !!v.listed
             s.openRequests = !!v.requests
-            s.description = String(v.description || '')
+            s.description = meta.description
             s.size = +v.size
             s.rules = v.rules
             s.name = v.name
             s.openJoin = !!v.openJoin
-            s.discoverCategory = category
-            s.discoverTags = tags
-            s.discoverLanguage = language
+            s.discoverCategory = meta.category
+            s.discoverTags = meta.tags
+            s.discoverLanguage = meta.language
           })
           this.rooms = await this.api('rooms')
           if (this.discover) await this.refreshDiscover(true)
@@ -2605,21 +2666,6 @@ export class FreecordController {
         { id, emoji: emojiVal },
       )
     }
-    if (op === 'add')
-      return this.dialog(
-        'Add to message',
-        addToMessageForm([
-          ['upload', 'Attach file · up to 20 MiB image / 100 MiB file', 'Paperclip'],
-          ['record', 'Voice note', 'Mic'],
-          ...(!this.isDM()
-            ? [
-                ['poll', 'Create poll', 'ChartNoAxesColumn'],
-                ['event', 'Schedule event', 'CalendarDays'],
-              ]
-            : []),
-          ['help', 'Commands & formatting', 'Keyboard'],
-        ]),
-      )
     if (op === 'upload') {
       if (this.edit) throw Error('Finish editing first')
       document.querySelector<HTMLElement>('#upload')?.click()

@@ -5,7 +5,7 @@ import {VaultDelegate} from './delegate.mjs'
 import {b64,raw,secret,pub,sign,verify,ident,encrypt,decrypt,pair,scope,policy,row,opRow} from '@freecord/crypto'
 import {defaults,pack,unpack,validId,canPost,memberUid} from '@freecord/web/model'
 import {FreenetMediaTransport,openFreenetWs,WASM_CODE_HASH,b64uEncode,b64uDecode,validateRefShape} from '@freecord/media'
-import {DISCOVER_SCOPE,DISCOVER_CATEGORIES,makeDiscoverEntry,validDiscoverEntry,openDiscoverEntries} from './discover.mjs'
+import {DISCOVER_SCOPE,DISCOVER_CATEGORIES,discoverBody,makeDiscoverEntry,validDiscoverEntry,openDiscoverEntries} from './discover.mjs'
 import {PAGE_SOFT_ENTRIES,PAGE_HARD_ENTRIES,PAGE_CONTRACT_ROWS,PAGE_SOFT_BYTES,PAGE_HARD_BYTES,HEAD_ID,JOURNAL_HEAD_ID,JOURNAL_ROWS,pageSlot,parsePageSlot,parsePage,formatPage,nextPage,headRecord,parseHeadRecord,mergeHeadHints,journalSlot,parseJournalSlot,journalHeadRecord,parseJournalHeadRecord} from './pagination.ts'
 import {snapshotManifest,verifyManifest,repairManifest} from './retention.ts'
 export const check=(ok,why='Invalid request')=>{if(!ok)throw Error(why)}
@@ -186,7 +186,7 @@ export class Native {
    }).catch(e=>{this.vaultError=e})
    return this.vaultTail
  }
- rooms(){return Object.entries(this.users).map(([owner_key,u])=>({owner_key,name:u.name,contract_key:this.net.describe(scope(owner_key,'guild')).id,self_member_id:pub(u.seed)}))}
+ rooms(){return Object.entries(this.users).map(([owner_key,u])=>({owner_key,name:u.name,contract_key:this.net.describe(scope(owner_key,'guild')).id,self_member_id:pub(u.seed),owner:pub(u.seed)===owner_key}))}
  async read(s,force=false){
    const {id}=this.net.describe(s),cached=this.cache.get(id)
    if(cached&&!force&&now()-cached.time<45000)return cached.doc
@@ -1561,6 +1561,32 @@ export class Native {
    if(!this.discoverWasm)return {entries:[]}
    return {entries:openDiscoverEntries(await this.discoverReadDoc(true))}
  }
+ async discoverInfo(p){
+   const owner=p.owner
+   check(isKey(owner)&&Object.hasOwn(this.users,owner),'Unknown community')
+   const u=this.users[owner]
+   check(pub(u.seed)===owner,'Only the community owner can manage its Discover listing')
+   const space=await this.layout(owner,u)
+   return {name:space.name||'',description:space.description||'',category:space.discoverCategory||'other',tags:Array.isArray(space.discoverTags)?space.discoverTags:[],language:space.discoverLanguage||'',openJoin:!!space.openJoin}
+ }
+ // Publish/hide one owned community without switching the UI's current room.
+ async discoverSet(p){
+   const owner=p.owner
+   check(isKey(owner)&&Object.hasOwn(this.users,owner),'Unknown community')
+   const u=this.users[owner]
+   check(pub(u.seed)===owner,'Only the community owner can manage its Discover listing')
+   const space=await this.layout(owner,u)
+   const open=!!p.open
+   const fields=open?{
+     description:typeof p.description==='string'?p.description.trim():'',
+     discoverCategory:DISCOVER_CATEGORIES.includes(p.category)?p.category:'other',
+     discoverTags:Array.isArray(p.tags)?p.tags:[],
+     discoverLanguage:typeof p.language==='string'?p.language.trim().toLowerCase():'',
+   }:{}
+   if(open)discoverBody({v:1,owner,updated:now(),name:space.name||'',description:fields.description,category:fields.discoverCategory,tags:fields.discoverTags,language:fields.discoverLanguage,members:1,open:true,invite:'FC2.A'})
+   await this.saveLayout(owner,u,{...space,...fields,openJoin:open,log:open?'Published community on Discover':'Hid community from Discover',v:space.v+1})
+   return {room:owner,openJoin:open}
+ }
  async joinPublic(p){
    check(this.discoverWasm,'Discover contract artifact is missing')
    check(isKey(p.owner),'Invalid community')
@@ -1607,6 +1633,8 @@ export class Native {
      return this.loadHistory(room,u,p)
    }
    if(op==='discover-list')return this.discoverList()
+   if(op==='discover-info')return this.discoverInfo(p)
+   if(op==='discover-set')return this.discoverSet(p)
    if(op==='join-public')return this.joinPublic(p)
    if(op==='rooms')return this.rooms()
    if(op==='g-init')return this.gInit(p)

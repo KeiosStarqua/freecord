@@ -122,6 +122,66 @@ try {
   assert.equal(mine.length, 2)
   assert.ok(mine.every((e) => e.open))
   console.log('✓ multiple public communities appear in the shared Discover directory')
+
+  // Discover UI ops: the owner can inspect, update and hide a listing by owner key
+  // without switching the current room; non-owners and invalid metadata are rejected.
+  const info = await a.call('discover-info', { owner: room })
+  assert.equal(info.openJoin, true)
+  assert.equal(info.description, 'Open again.')
+  assert.equal(info.category, 'social')
+  await assert.rejects(b.call('discover-info', { owner: room }), /owner/i)
+  await assert.rejects(
+    b.call('discover-set', { owner: room, open: true, description: 'x', category: 'social', tags: [], language: '' }),
+    /owner/i,
+  )
+  await assert.rejects(
+    a.call('discover-set', {
+      owner: room,
+      open: true,
+      description: 'x'.repeat(281),
+      category: 'social',
+      tags: [],
+      language: '',
+    }),
+    /description/i,
+  )
+  await assert.rejects(
+    a.call('discover-set', { owner: room, open: true, description: 'ok', category: 'social', tags: ['Bad_Tag'], language: '' }),
+    /tag/i,
+  )
+  const updated = await a.call('discover-set', {
+    owner: room,
+    open: true,
+    description: 'Edited from Discover.',
+    category: 'education',
+    tags: ['learn', 'freenet'],
+    language: 'vi',
+  })
+  assert.equal(updated.openJoin, true)
+  const edited = await entryOf(c)
+  assert.equal(edited.description, 'Edited from Discover.')
+  assert.equal(edited.category, 'education')
+  assert.deepEqual(edited.tags, ['learn', 'freenet'])
+  assert.equal(edited.language, 'vi')
+  const editedInvite = edited.invite
+  await a.call('discover-set', { owner: room, open: false })
+  assert.equal(await entryOf(c), undefined)
+  await assert.rejects(d.call('accept', { code: editedInvite, nick: 'Late4' }), /out of date|revoked|invalid|keys/i)
+  assert.equal((await a.call('discover-info', { owner: room })).openJoin, false)
+  await a.call('discover-set', {
+    owner: room,
+    open: true,
+    description: 'Back again.',
+    category: 'social',
+    tags: [],
+    language: '',
+  })
+  const republished = await entryOf(d)
+  assert.ok(republished)
+  assert.notEqual(republished.invite, editedInvite)
+  assert.equal(a.rooms().find((r) => r.owner_key === room).owner, true)
+  assert.equal(b.rooms().find((r) => r.owner_key === room).owner, false)
+  console.log('✓ owner-only Discover ops update, hide and republish a listing without changing room')
 } finally {
   for (const client of clients) client.close()
   proc.kill()
