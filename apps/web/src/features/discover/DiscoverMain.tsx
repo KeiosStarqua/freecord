@@ -1,4 +1,5 @@
 import { useAct } from '@freecord/ui/freecord/primitives'
+import { CommunityAvatar } from '@freecord/ui/freecord/avatar'
 import { Icon } from '../../shared/Icon.tsx'
 import { useController } from '../../shared/controller-context.tsx'
 import {
@@ -86,16 +87,13 @@ function DiscoverCard({ entry }: { entry: DiscoverEntry }) {
   const joining = !!c.discoverJoining?.[entry.owner]
   const joinAction = bind('discover-join', entry.owner)
   const busy = joining || !!joinAction['data-loading']
-  const initial = (entry.name || '?').trim().charAt(0).toUpperCase() || '?'
   const visibleTags = entry.tags.slice(0, 4)
   const extraTags = entry.tags.length - visibleTags.length
   return (
     <article className="flex flex-col overflow-hidden rounded-4xl border border-border bg-surface">
       <div className={`h-80 bg-linear-to-r ${BANNER[category]}`} aria-hidden="true" />
       <div className="-mt-24 flex flex-1 flex-col gap-10 px-16 pb-16">
-        <span className="flex h-55 w-55 flex-none items-center justify-center rounded-3xl border-2 border-surface bg-purple text-xl font-bold text-white">
-          {initial}
-        </span>
+        <CommunityAvatar seed={entry.owner} size={55} className="rounded-3xl border-2 border-surface" />
         <div className="flex items-center gap-6">
           <span
             className="flex h-18 w-18 flex-none items-center justify-center rounded-full bg-green text-bg"

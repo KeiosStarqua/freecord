@@ -1,5 +1,6 @@
 import { Avatar, Style } from '@dicebear/core'
 import lorelei from '@dicebear/styles/lorelei.json' with { type: 'json' }
+import shapes from '@dicebear/styles/shapes.json' with { type: 'json' }
 
 export const color = [
   '#b5a0fc',
@@ -13,6 +14,8 @@ export const color = [
 ];
 const style = new Style(lorelei)
 const cache = new Map<string, string>()
+const communityStyle = new Style(shapes)
+const communityCache = new Map<string, string>()
 
 // 0..7 feminine, 8..15 masculine (DiceBear tags presets).
 const presets = [
@@ -36,6 +39,23 @@ export const face = (i: number, seed = ''): string => {
     }).toString()
     if (cache.size >= 512) cache.clear()
     cache.set(key, svg)
+  }
+  return svg
+}
+
+// Abstract shapes (no face) seeded by the community owner key.
+export const communityFace = (seed = ''): string => {
+  let svg = communityCache.get(seed)
+  if (!svg) {
+    const hash = [...seed].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 0)
+    svg = new Avatar(communityStyle, {
+      seed,
+      backgroundColor: [color[hash % color.length]],
+    })
+      .toString()
+      .replace('<svg ', '<svg width="100%" height="100%" ')
+    if (communityCache.size >= 256) communityCache.clear()
+    communityCache.set(seed, svg)
   }
   return svg
 }

@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { ActionButton, Empty, Icon, IconButton, useAct } from './primitives'
-import { Avatar } from './avatar'
+import { Avatar, CommunityAvatar } from './avatar'
 import { face } from './avatar-art'
 
 /** Avatar circle with face art and optional online dot (non-interactive badge). */
@@ -34,8 +34,6 @@ export function AvatarBadge({
 export interface RailRoom {
   key: string
   name: string
-  icon: string
-  hue: number
   chosen: boolean
 }
 
@@ -51,12 +49,11 @@ export function RailView({ rooms, discover = false }: { rooms: RailRoom[]; disco
         <button
           key={r.key}
           className={`server ${r.chosen ? 'chosen' : ''}`}
-          style={{ '--h': String(r.hue) } as CSSProperties}
           title={r.name}
           aria-label={r.name}
           {...bind('room', r.key)}
         >
-          <Icon name={r.icon} size={24} />
+          <CommunityAvatar seed={r.key} size={44} style={{ borderRadius: 15 }} />
         </button>
       ))}
       <IconButton act="add-room" icon="Plus" label="Add a community" className="server add" size={23} />

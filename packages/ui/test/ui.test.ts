@@ -56,3 +56,14 @@ test('avatars are generated deterministically from the person key', async () => 
   assert.notEqual(face(8, 'alice'), face(9, 'alice'))
   assert.doesNotMatch(alice, /<script/i)
 })
+
+test('community avatars are generated deterministically from the owner key', async () => {
+  const { communityFace } = await import('../src/freecord/avatar-art.ts')
+  const orbit = communityFace('orbit-owner')
+  assert.match(orbit, /^<svg /)
+  assert.match(orbit, /width="100%" height="100%"/)
+  assert.equal(orbit, communityFace('orbit-owner'))
+  assert.notEqual(orbit, communityFace('garden-owner'))
+  assert.notEqual(orbit, communityFace(''))
+  assert.doesNotMatch(orbit, /<script/i)
+})

@@ -11,16 +11,10 @@ import {
 import { avatarIndex, cIcon, hue, nick, role } from '../../view.ts'
 import type { FreecordController } from '../controller.ts'
 
-const HUES = [265, 160, 24, 212, 339]
-const ROOM_ICONS: Record<string, string> = { 'Orbit Studio': 'Orbit', 'Dev Garden': 'Leaf', 'Night Shift': 'Moon' }
-const FALLBACK_ICONS = ['Orbit', 'Leaf', 'Moon', 'Code2', 'Rocket']
-
 export function RailRegion({ controller }: { controller: FreecordController }) {
-  const rooms: RailRoom[] = controller.rooms.map((r: any, i: number) => ({
+  const rooms: RailRoom[] = controller.rooms.map((r: any) => ({
     key: r.owner_key,
     name: r.name,
-    icon: ROOM_ICONS[r.name] || FALLBACK_ICONS[i % 5],
-    hue: HUES[i % 5],
     chosen: !controller.home && !controller.discover && controller.room === r.owner_key,
   }))
   return <RailView rooms={rooms} discover={!!controller.discover} />
