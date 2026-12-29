@@ -19,7 +19,7 @@ import { Results } from '@freecord/ui/freecord/panel'
 import { Screen } from '../../features/welcome/Screen.tsx'
 import { formatFileSize } from '../../format.ts'
 import { canPost } from '../../model.ts'
-import { avatarIndex, cIcon, day, hue, nick, rich, role, time } from '../../view.ts'
+import { avatarIndex, cIcon, day, face, hue, nick, rich, role, time } from '../../view.ts'
 import type { FreecordController } from '../controller.ts'
 
 function pollData(p: any, self: string): PollData | undefined {
@@ -106,6 +106,12 @@ export function DraftInput({ controller }: { controller: FreecordController }) {
         id: u.verifying_key,
         name: nick(m, u.verifying_key),
         role: u.verifying_key === m.owner ? 'Owner' : role(m, u.verifying_key)?.name,
+        avatarNode: (
+          <span
+            className="block h-full w-full"
+            dangerouslySetInnerHTML={{ __html: face(avatarIndex(m, u.verifying_key), u.verifying_key) }}
+          />
+        ),
       }))
     : []
 

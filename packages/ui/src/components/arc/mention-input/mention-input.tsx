@@ -19,6 +19,8 @@ export interface MentionPerson {
   role?: string;
   /** Portrait URL. Initials show when it is missing. */
   avatar?: string;
+  /** Local avatar art to render in place of `avatar`, for apps that cannot load remote images. */
+  avatarNode?: ReactNode;
 }
 
 export interface MentionChannel {
@@ -508,8 +510,10 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
             >
               {suggestion.kind === "person"
                 ? <span className={styles.avatar} aria-hidden="true">
-                  {/* oxlint-disable-next-line next/no-img-element -- registry components stay framework agnostic */}
-                  <img src={suggestion.item.avatar || v2Avatar(suggestion.item.id)} alt="" width={24} height={24} loading="lazy" /></span>
+                  {suggestion.item.avatarNode ?? <>
+                    {/* oxlint-disable-next-line next/no-img-element -- registry components stay framework agnostic */}
+                    <img src={suggestion.item.avatar || v2Avatar(suggestion.item.id)} alt="" width={24} height={24} loading="lazy" />
+                  </>}</span>
                 : <span className={styles.glyph} aria-hidden="true"><Icon icon={Hash} size={16} /></span>}
               <span className={styles.optionText}>
                 <span className={styles.optionLabel}><Highlight text={suggestion.item.name} query={trigger?.query.trim() ?? ""} /></span>
