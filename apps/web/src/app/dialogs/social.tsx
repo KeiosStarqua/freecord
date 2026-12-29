@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import {
   ActionButton,
   AreaField,
@@ -125,16 +125,27 @@ export const profileForm = ({
   seed: string
 }): ReactNode => (
   <>
-    <div className="faces">
-      {color.map((_, i) => (
-        <label
-          key={i}
-          dangerouslySetInnerHTML={{
-            __html: `<input type="radio" name="avatar" value="${i}"${avatar === i ? ' checked' : ''}>${face(i, seed)}`,
-          }}
-        />
-      ))}
-    </div>
+    {[
+      { label: 'Female', offset: 0 },
+      { label: 'Male', offset: color.length },
+    ].map(({ label, offset }) => (
+      <Fragment key={label}>
+        <small>{label}</small>
+        <div className="faces">
+          {color.map((_, i) => {
+            const value = offset + i
+            return (
+              <label
+                key={value}
+                dangerouslySetInnerHTML={{
+                  __html: `<input type="radio" name="avatar" value="${value}" aria-label="${label} avatar ${i + 1}"${avatar === value ? ' checked' : ''}>${face(value, seed)}`,
+                }}
+              />
+            )
+          })}
+        </div>
+      </Fragment>
+    ))}
     <TextField label="Nickname" name="nick" value={nickname} max={30} />
     <TextField label="About me" name="bio" value={bio} max={100} type="text" required={false} />
     <SelectField
@@ -143,7 +154,7 @@ export const profileForm = ({
       options={['Available', 'Away', 'Busy', 'Invisible'].map((t): [string, string] => [t, t])}
       value={status}
     />
-    <small>Saved as a Freecord profile message visible to members. Avatars are generated from your identity. Status is manual.</small>
+    <small>Saved as a Freecord profile message visible to members. Avatars are generated from your identity; pick a female or male style. Status is manual.</small>
   </>
 )
 

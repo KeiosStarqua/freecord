@@ -14,15 +14,25 @@ export const color = [
 const style = new Style(lorelei)
 const cache = new Map<string, string>()
 
-// DiceBear avatar derived from the person's stable key; `i` picks a variation.
+// 0..7 feminine, 8..15 masculine (DiceBear tags presets).
+const presets = [
+  { tags: ['hairLength:long', 'hairLength:medium', '!facialHair'] },
+  { tags: ['hairLength:short', 'hairLength:bald', '!accessory', '!headwear'], beardProbability: 50 },
+] as const
+const count = color.length * presets.length
+
+// DiceBear avatar derived from the person's stable key; `i` picks style and variation.
 export const face = (i: number, seed = ''): string => {
-  const index = ((Math.trunc(i) || 0) % color.length + color.length) % color.length
-  const key = `${index}:${seed}`
+  const value = ((Math.trunc(i) || 0) % count + count) % count
+  const index = value % color.length
+  const preset = presets[Math.floor(value / color.length)]
+  const key = `${value}:${seed}`
   let svg = cache.get(key)
   if (!svg) {
     svg = new Avatar(style, {
-      seed: `${seed}:${index}`,
+      seed: `${seed}:${value}`,
       backgroundColor: [color[index]],
+      ...preset,
     }).toString()
     if (cache.size >= 512) cache.clear()
     cache.set(key, svg)

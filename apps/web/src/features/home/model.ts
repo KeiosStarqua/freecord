@@ -64,7 +64,11 @@ export function normalizeTime(v: unknown): number {
 
 export const shortKey = (key: string): string => (key ? key.slice(0, 8) : '')
 
-export const avatarIndexFor = (key: string): number => (key ? (key.charCodeAt(0) || 0) % 8 : 0)
+export const avatarIndexFor = (key: string): number => {
+  let h = 0
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0
+  return h % 16
+}
 
 export const bytesLength = (s: string): number => new TextEncoder().encode(s).length
 

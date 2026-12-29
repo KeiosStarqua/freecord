@@ -52,5 +52,7 @@ test('avatars are generated deterministically from the person key', async () => 
   assert.equal(alice, face(0, 'alice'))
   assert.notEqual(alice, face(0, 'bob'))
   assert.notEqual(alice, face(1, 'alice'))
+  assert.notEqual(alice, face(8, 'alice'))
+  assert.notEqual(face(8, 'alice'), face(9, 'alice'))
   assert.doesNotMatch(alice, /<script/i)
 })

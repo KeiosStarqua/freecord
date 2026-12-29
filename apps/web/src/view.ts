@@ -65,11 +65,14 @@ import { color, face } from '@freecord/ui/freecord/avatar-art';
 export { color, face };
 export const avatarIndex = (m: any, k: string | undefined): number => {
   const i = m.statuses.get(k)?.avatar;
-  return Number.isInteger(i) && i >= 0 && i < 8 ? i : (k?.charCodeAt(0) || 0) % 8;
+  if (Number.isInteger(i) && i >= 0 && i < 16) return i;
+  let h = 0;
+  for (let j = 0; j < (k?.length || 0); j++) h = (h * 31 + k!.charCodeAt(j)) >>> 0;
+  return h % 16;
 };
 export const nick = (m: any, k?: string): string => m.byKey.get(k)?.nickname || k?.slice(0, 8) || 'Former member';
 export const role = (m: any, k: string): any => m.space.roles.find((r: any) => r.id === m.space.assign[k]);
-export const hue = (m: any, k: string): string => role(m, k)?.color || color[avatarIndex(m, k)];
+export const hue = (m: any, k: string): string => role(m, k)?.color || color[avatarIndex(m, k) % color.length];
 export function rich(s: unknown, m: any): string {
   const segments = String(s).split(
     /(```[\s\S]{1,10000}?```|`[^`\n]{1,1000}`|\*\*[^*\n]{1,1000}\*\*|~~[^~\n]{1,1000}~~|\|\|[^|\n]{1,1000}\|\||https?:\/\/[^\s<>"']+|[@#][\p{L}\p{N}_-]+|:[a-zA-Z0-9_-]+:|\*[^*\n]{1,1000}\*)/gu,
