@@ -1,4 +1,5 @@
 import { attachment } from './model.ts';
+import { resolveFreenetUrl } from './freenet-links.ts';
 export const esc = (s: unknown): string =>
   String(s ?? '').replace(
     /[&<>"']/g,
@@ -75,14 +76,16 @@ export const role = (m: any, k: string): any => m.space.roles.find((r: any) => r
 export const hue = (m: any, k: string): string => role(m, k)?.color || color[avatarIndex(m, k) % color.length];
 export function rich(s: unknown, m: any): string {
   const segments = String(s).split(
-    /(```[\s\S]{1,10000}?```|`[^`\n]{1,1000}`|\*\*[^*\n]{1,1000}\*\*|~~[^~\n]{1,1000}~~|\|\|[^|\n]{1,1000}\|\||https?:\/\/[^\s<>"']+|[@#][\p{L}\p{N}_-]+|:[a-zA-Z0-9_-]+:|\*[^*\n]{1,1000}\*)/gu,
+    /(```[\s\S]{1,10000}?```|`[^`\n]{1,1000}`|\*\*[^*\n]{1,1000}\*\*|~~[^~\n]{1,1000}~~|\|\|[^|\n]{1,1000}\|\||https?:\/\/[^\s<>"']+|freenet:(?:\/\/)?[^\s<>"']+|[@#][\p{L}\p{N}_-]+|:[a-zA-Z0-9_-]+:|\*[^*\n]{1,1000}\*)/gu,
   );
   return segments
     .map((t, i) => {
       const x = esc(t);
       if (i % 2 === 0) return x;
-      if (t.startsWith('http'))
-        return '<a rel="noopener noreferrer nofollow" target="_blank" href="' + x + '">' + x + '</a>';
+      if (t.startsWith('http') || /^freenet:/i.test(t)) {
+        const href = resolveFreenetUrl(t) ?? t;
+        return '<a rel="noopener noreferrer nofollow" target="_blank" href="' + esc(href) + '">' + x + '</a>';
+      }
       if (t[0] === '@') return '<span class="mention">' + x + '</span>';
       if (t[0] === '#') {
         const c = m.space.channels.find((v: any) => v.name === t.slice(1));
