@@ -2,7 +2,41 @@ import { ident, pub, scope, verify } from '@freecord/crypto'
 import { memberUid, pack, unpack } from '@freecord/web/model'
 import { allScopes, direct, mid, pageChannel, stamp } from '../helpers.ts'
 import type { Native } from '../native.ts'
+import { markMissingPeek } from './paging.ts'
 import type { Scope, User } from '../types.ts'
+
+const SCOPE_READ_TIMEOUT_MS = 4000
+
+// One slow/missing optional scope (e.g. moderation absent on an older
+// community) must not block the whole snapshot or fail opening the app.
+export async function readSnapshotScope(host: Native, s: Scope, timeoutMs = SCOPE_READ_TIMEOUT_MS): Promise<any | null> {
+  const key = s.join('/')
+  const t = Date.now()
+  if ((host.missingPeek.get(key) || 0) > t) return null
+  if (s[2] === 'activity') return host.snapshotPeek(s)
+  const pending = host.read(s)
+  pending.catch(() => {})
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const doc = await Promise.race([
+      pending,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs)
+      }),
+    ])
+    if (doc) {
+      host.missingPeek.delete(key)
+      return doc
+    }
+    markMissingPeek(host, key, t)
+    return null
+  } catch {
+    markMissingPeek(host, key, t)
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 export async function snapshot(host: Native, room: string, u: User): Promise<any> {
   const layout = await host.layout(room, u), me = pub(u.seed)
@@ -11,14 +45,10 @@ export async function snapshot(host: Native, room: string, u: User): Promise<any
   const decisions = new Map<string, any>(), indexes = new Map<string, any>(), reactions: any[] = [], purged = new Set<string>(), docs = new Map<string, any>(), profileFixes: any[] = [], soft: any[] = []
   let save = false
   const scopes = allScopes(room, layout).filter((s) => (!['requests', 'admissions'].includes(s[2]) || me === room))
-  for (let i = 0; i < scopes.length; i += 5) {
-    await Promise.all(scopes.slice(i, i + 5).map(async (s) => {
-      // Legacy activity scopes only hold game moves/head hints; a missing or
-      // timed-out one (common on old channels) must not block opening the community.
-      const doc = s[2] === 'activity' ? await host.snapshotPeek(s) : await host.read(s)
-      if (doc) docs.set(s.join('/'), doc)
-    }))
-  }
+  await Promise.all(scopes.map(async (s) => {
+    const doc = await readSnapshotScope(host, s)
+    if (doc) docs.set(s.join('/'), doc)
+  }))
   // ---- v3 dynamic page discovery (legacy layout pages were already loaded) --
   const historyTarget = Number(layout.history) || 500
   const pageMemo = new Map<string, any>()

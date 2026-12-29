@@ -211,15 +211,14 @@ export class Transport {
     try {
       const c = await this.open()
       const { key, id } = this.describe(scope, hash)
-      // Subscribe before the single Get so the first read is two round trips
-      // instead of get -> subscribe -> get.
-      if (!hash && !this.live.has(id)) {
-        try {
-          await c.subscribe(new F.SubscribeRequest(key, []))
-          this.live.add(id)
-        } catch {}
-      }
       const out = await c.get(new F.GetRequest(key, false, false))
+      // Subscribe after the first successful Get: reading a missing contract
+      // must fail fast instead of waiting on a subscribe probe, and live
+      // updates start from the next change (polls cover the tiny race).
+      if (!hash && !this.live.has(id)) {
+        await c.subscribe(new F.SubscribeRequest(key, []))
+        this.live.add(id)
+      }
       return out.state
     } catch (e) {
       throw withScope('read', scope, e)
@@ -297,20 +296,25 @@ export class Transport {
   }
 
   async copyLegacy(scope: Scope, id: string): Promise<boolean> {
-    // Probe all generations at once: a missing legacy key costs seconds on a real
-    // peer, and order is still newest-first (a non-not-found error still aborts).
-    const results = await Promise.allSettled(this.legacy.map((hash) => this.fetch(scope, hash)))
-    for (const r of results) {
-      if (r.status === 'rejected') {
-        if (NOT_FOUND.test(r.reason?.message)) continue
-        throw r.reason
-      }
-      await this.put(scope, r.value)
+    // Probe all generations at once and migrate as soon as the first one
+    // answers: a missing legacy key can hang for 5–30s on a real peer, and
+    // waiting for every probe delayed even scopes found in a newer generation.
+    // Background reconcile still merges any later/older rows into current.
+    const probes = this.legacy.map((hash) => this.fetch(scope, hash))
+    for (const p of probes) p.catch(() => {})
+    try {
+      const state = await Promise.any(probes)
+      await this.put(scope, state)
       this.migrated?.(id)
       return true
+    } catch (e: any) {
+      const errors: any[] = Array.isArray(e?.errors) ? e.errors : [e]
+      if (errors.every((x) => NOT_FOUND.test(x?.message || ''))) {
+        this.absent.set(id, Date.now())
+        return false
+      }
+      throw errors.find((x) => !NOT_FOUND.test(x?.message || '')) || errors[0]
     }
-    this.absent.set(id, Date.now())
-    return false
   }
 
   // Reconcile legacy generations into the current key. Runs at most once per

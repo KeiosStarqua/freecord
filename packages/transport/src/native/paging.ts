@@ -92,22 +92,39 @@ export async function peekDoc(host: Native, s: Scope): Promise<Doc | null> {
 // Snapshot probing is best-effort: a missing/unavailable optional contract must
 // never fail the whole channel view. Remember failures briefly so a timed-out
 // journal/page candidate is not re-probed on every poll.
+const PEEK_TIMEOUT_MS = 3000
+
 export async function snapshotPeek(host: Native, s: Scope): Promise<Doc | null> {
   const key = s.join('/')
   const t = Date.now()
   if ((host.missingPeek.get(key) || 0) > t) return null
+  const pending = host.peekDoc(s)
+  pending.catch(() => {})
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const doc = await host.peekDoc(s)
-    host.missingPeek.delete(key)
+    const doc = await Promise.race([
+      pending,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), PEEK_TIMEOUT_MS)
+      }),
+    ])
+    if (doc) host.missingPeek.delete(key)
+    else markMissingPeek(host, key, t)
     return doc
-  } catch (e: any) {
-    if (host.missingPeek.size >= 512) {
-      const oldest = host.missingPeek.keys().next().value
-      if (oldest !== undefined) host.missingPeek.delete(oldest)
-    }
-    host.missingPeek.set(key, t + 30000)
+  } catch {
+    markMissingPeek(host, key, t)
     return null
+  } finally {
+    clearTimeout(timer)
   }
+}
+
+export function markMissingPeek(host: Native, key: string, t = Date.now()): void {
+  if (host.missingPeek.size >= 512) {
+    const oldest = host.missingPeek.keys().next().value
+    if (oldest !== undefined) host.missingPeek.delete(oldest)
+  }
+  host.missingPeek.set(key, t + 30000)
 }
 
 export function headFromDoc(
