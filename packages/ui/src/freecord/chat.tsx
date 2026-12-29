@@ -179,6 +179,7 @@ export function ChatBubble({
   reactions,
   thread,
   dm,
+  flash,
 }: {
   id: string
   pinned: boolean
@@ -199,10 +200,11 @@ export function ChatBubble({
   reactions?: ChatReaction[]
   thread?: { label: string }
   dm: boolean
+  flash?: boolean
 }) {
   const bind = useAct()
   return (
-    <article id={`p${id}`} className={`post ${pinned ? 'pinned' : ''}`}>
+    <article id={`p${id}`} className={`post ${pinned ? 'pinned' : ''} ${flash ? 'flash' : ''}`}>
       {quote ? (
         <button {...bind('jump', quote.id)} className="quote">
           <Icon name="Reply" size={13} />

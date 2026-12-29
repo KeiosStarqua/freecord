@@ -135,6 +135,7 @@ export class FreecordController {
   drawer = ''
   mode = 'chat'
   scroll = true
+  jump = ''
   online = false
   search = ''
   friendTab: HomeTab = 'online'
@@ -232,6 +233,7 @@ export class FreecordController {
     this.drawer = ''
     this.mode = 'chat'
     this.scroll = true
+    this.jump = ''
     this.online = false
     this.search = ''
     this.pendingInvite = ''
@@ -1587,12 +1589,8 @@ export class FreecordController {
   go(id: string): void {
     const p = this.recordOf(id)
     if (!p) return this.notice('Message outside current history')
+    this.jump = p.id
     this.selectDest(p.channel, p.root || '')
-    requestAnimationFrame(() => {
-      const el = document.getElementById('p' + p.id)
-      el?.scrollIntoView({ block: 'center' })
-      el?.classList.add('flash')
-    })
   }
   async copy(t: string): Promise<void> {
     try {

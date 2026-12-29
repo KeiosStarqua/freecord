@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   ChatBubble,
   ChatDate,
@@ -138,8 +139,25 @@ export function DraftInput({ controller }: { controller: FreecordController }) {
   )
 }
 
-export function ChatRegion({ controller }: { controller: FreecordController }) {
-  if (controller.screen || !controller.m) return controller.screen ? <Screen /> : null
+const MESSAGE_PAGE = 50
+const LOAD_EARLIER_DISTANCE = 160
+
+type ChatRow =
+  | { key: string; kind: 'post'; post: any; date?: string }
+  | { key: string; kind: 'empty'; icon: string; name: string; topic: string }
+
+function estimateRow(row: ChatRow | undefined): number {
+  if (row?.kind === 'post') return row.date ? 132 : 96
+  return 180
+}
+
+function ChatList({
+  controller,
+  scrollRef,
+}: {
+  controller: FreecordController
+  scrollRef: RefObject<HTMLElement | null>
+}) {
   const m = controller.m
   const c = controller.current()
   const call = ['voice', 'stage'].includes(c.type)
@@ -149,42 +167,178 @@ export function ChatRegion({ controller }: { controller: FreecordController }) {
       p.channel === controller.dest &&
       (controller.thread ? p.id === controller.thread || p.root === controller.thread : !p.root),
   )
-  const nodes: ReactNode[] = []
-  let last = ''
-  for (const p of list) {
-    const today = day(p.timestamp)
-    if (last !== today) {
-      nodes.push(<ChatDate key={`d${today}-${p.id}`}>{today === day(Date.now()) ? 'Today' : today}</ChatDate>)
-      last = today
+  const [visibleStart, setVisibleStart] = useState(() => Math.max(0, list.length - MESSAGE_PAGE))
+  const [flashId, setFlashId] = useState('')
+  const [headerHeight, setHeaderHeight] = useState(0)
+  const headerObserver = useRef<ResizeObserver | null>(null)
+  const headerRef = useCallback((node: HTMLDivElement | null) => {
+    headerObserver.current?.disconnect()
+    headerObserver.current = null
+    if (!node) {
+      setHeaderHeight(0)
+      return
     }
-    nodes.push(<ChatBubble key={p.id} {...bubbleProps(controller, p)} />)
-  }
+    const update = () => setHeaderHeight(node.offsetHeight)
+    update()
+    headerObserver.current = new ResizeObserver(update)
+    headerObserver.current.observe(node)
+  }, [])
+  useEffect(() => () => headerObserver.current?.disconnect(), [])
+  const start = Math.min(visibleStart, Math.max(0, list.length - MESSAGE_PAGE))
+  const hasEarlier = start > 0
   const inCall = !!(controller.voice?.sid && controller.voice.c === controller.dest)
   const listen = c.type === 'stage' && !m.admin && !role(m, m.self)?.speak
+  const header = controller.thread ? (
+    <ChatRibbon channelName={c.name} />
+  ) : call ? (
+    <ChatJoin
+      icon={cIcon(c.type)}
+      name={c.name}
+      action={
+        inCall
+          ? { act: 'hangup', label: 'Disconnect', icon: 'PhoneOff', id: '', className: 'danger' }
+          : {
+              act: 'voice',
+              label: listen ? 'Listen' : 'Join voice',
+              icon: 'Headphones',
+              id: c.id,
+              className: 'primary',
+            }
+      }
+    />
+  ) : null
+
+  const rows: ChatRow[] = []
+  let last = ''
+  for (const p of list.slice(start)) {
+    const today = day(p.timestamp)
+    const date = last !== today ? (today === day(Date.now()) ? 'Today' : today) : undefined
+    last = today
+    rows.push({ key: 'post:' + p.id, kind: 'post', post: p, date })
+  }
+  if (!list.length)
+    rows.push({ key: 'empty', kind: 'empty', icon: cIcon(c.type), name: c.name, topic: c.topic })
+
+  const rowsRef = useRef(rows)
+  rowsRef.current = rows
+  const keyAt = useCallback((index: number) => rowsRef.current[index]?.key ?? String(index), [])
+  const virtualizer = useVirtualizer<HTMLElement, HTMLDivElement>({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (index) => estimateRow(rowsRef.current[index]),
+    getItemKey: keyAt,
+    overscan: 6,
+    paddingStart: headerHeight,
+    anchorTo: 'end',
+    followOnAppend: true,
+    scrollEndThreshold: 80,
+    useFlushSync: false,
+  })
+
+  const loadEarlier = useCallback(() => {
+    setVisibleStart((value) => Math.max(0, value - MESSAGE_PAGE))
+  }, [])
+
+  useLayoutEffect(() => {
+    virtualizer.scrollToEnd()
+  }, [virtualizer, headerHeight])
+
+  useLayoutEffect(() => {
+    if (hasEarlier) {
+      const el = scrollRef.current
+      if (el && virtualizer.getTotalSize() <= el.clientHeight) loadEarlier()
+    }
+  }, [hasEarlier, loadEarlier, rows.length, scrollRef, virtualizer])
+
+  useEffect(() => {
+    if (!hasEarlier) return
+    const el = scrollRef.current
+    if (!el) return
+    const onScroll = () => {
+      if (el.scrollTop < LOAD_EARLIER_DISTANCE) loadEarlier()
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [hasEarlier, loadEarlier, scrollRef])
+
+  useLayoutEffect(() => {
+    if (controller.jump) {
+      const jumpId = controller.jump
+      const listIndex = list.findIndex((p: any) => p.id === jumpId)
+      if (listIndex < 0) {
+        controller.jump = ''
+        return
+      }
+      if (listIndex < start) {
+        setVisibleStart(listIndex)
+        return
+      }
+      const rowIndex = rows.findIndex((row) => row.kind === 'post' && row.post.id === jumpId)
+      if (rowIndex < 0) return
+      controller.jump = ''
+      controller.scroll = false
+      setFlashId(jumpId)
+      virtualizer.scrollToIndex(rowIndex, { align: 'center' })
+      return
+    }
+    if (controller.scroll) {
+      controller.scroll = false
+      virtualizer.scrollToEnd()
+    }
+  })
+
+  const renderRow = (row: ChatRow): ReactNode => {
+    if (row.kind === 'empty') return <ChatEmpty icon={row.icon} name={row.name} topic={row.topic} />
+    return (
+      <>
+        {row.date ? <ChatDate>{row.date}</ChatDate> : null}
+        <ChatBubble {...bubbleProps(controller, row.post)} flash={row.post.id === flashId} />
+      </>
+    )
+  }
+
   return (
-    <>
-      {controller.thread ? (
-        <ChatRibbon channelName={c.name} />
-      ) : call ? (
-        <ChatJoin
-          icon={cIcon(c.type)}
-          name={c.name}
-          action={
-            inCall
-              ? { act: 'hangup', label: 'Disconnect', icon: 'PhoneOff', id: '', className: 'danger' }
-              : {
-                  act: 'voice',
-                  label: listen ? 'Listen' : 'Join voice',
-                  icon: 'Headphones',
-                  id: c.id,
-                  className: 'primary',
-                }
-          }
-        />
+    <div style={{ position: 'relative', width: '100%', height: virtualizer.getTotalSize() }}>
+      {header ? (
+        <div ref={headerRef} style={{ position: 'absolute', top: 0, left: 0, width: '100%' }}>
+          {header}
+        </div>
       ) : null}
-      {list.length ? nodes : <ChatEmpty icon={cIcon(c.type)} name={c.name} topic={c.topic} />}
-    </>
+      {virtualizer.getVirtualItems().map((virtualRow) => {
+        const row = rows[virtualRow.index]
+        if (!row) return null
+        return (
+          <div
+            key={virtualRow.key}
+            ref={virtualizer.measureElement}
+            data-index={virtualRow.index}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              transform: `translateY(${virtualRow.start}px)`,
+              display: 'flow-root',
+            }}
+          >
+            {renderRow(row)}
+          </div>
+        )
+      })}
+    </div>
   )
+}
+
+export function ChatRegion({
+  controller,
+  scrollRef,
+}: {
+  controller: FreecordController
+  scrollRef: RefObject<HTMLElement | null>
+}) {
+  if (controller.screen || !controller.m) return controller.screen ? <Screen /> : null
+  const viewKey = [controller.room, controller.dest, controller.thread].join(':')
+  return <ChatList key={viewKey} controller={controller} scrollRef={scrollRef} />
 }
 
 export function ContextRegion({ controller }: { controller: FreecordController }) {

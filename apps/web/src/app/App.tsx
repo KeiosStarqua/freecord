@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ButtonHTMLAttributes } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { Icon } from '../shared/Icon.tsx'
@@ -84,7 +84,6 @@ export function FreecordApp() {
     () => controller.version,
   )
   const chatRef = useRef<HTMLElement>(null)
-  const chatScroll = useRef<{ top: number; height: number; client: number } | null>(null)
 
   useEffect(() => {
     controller.applyRoute(route)
@@ -100,23 +99,6 @@ export function FreecordApp() {
   useEffect(() => {
     document.title = controller.pageTitle
   }, [controller.pageTitle, controller])
-
-  useLayoutEffect(() => {
-    const el = chatRef.current
-    if (!el) return
-    const prev = chatScroll.current
-    if (prev) {
-      const wasBottom = prev.height - prev.client - prev.top < 70
-      if (controller.scroll || wasBottom) el.scrollTop = el.scrollHeight
-      else el.scrollTop = prev.top
-    } else el.scrollTop = el.scrollHeight
-    controller.scroll = false
-    chatScroll.current = {
-      top: el.scrollTop,
-      height: el.scrollHeight,
-      client: el.clientHeight,
-    }
-  }, [controller, controller.screen, controller.version])
 
   const c = controller
   const layoutClass = [
@@ -167,17 +149,8 @@ export function FreecordApp() {
               aria-label="Conversation"
               ref={chatRef}
               className={c.home || c.discover ? 'overflow-hidden p-0' : ''}
-              onScroll={() => {
-                const el = chatRef.current
-                if (el)
-                  chatScroll.current = {
-                    top: el.scrollTop,
-                    height: el.scrollHeight,
-                    client: el.clientHeight,
-                  }
-              }}
             >
-              {c.discover ? <DiscoverMain /> : c.home ? <HomeMain /> : <ChatRegion controller={c} />}
+              {c.discover ? <DiscoverMain /> : c.home ? <HomeMain /> : <ChatRegion controller={c} scrollRef={chatRef} />}
             </section>
             {c.drawer ? (
               <aside id="panel">
