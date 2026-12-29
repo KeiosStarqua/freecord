@@ -113,7 +113,7 @@ export function FreecordApp() {
       height: el.scrollHeight,
       client: el.clientHeight,
     }
-  }, [controller.screen, controller])
+  }, [controller, controller.screen, controller.version])
 
   const c = controller
   const layoutClass = [
