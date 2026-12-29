@@ -1,6 +1,7 @@
 import { AvatarBadge } from '@freecord/ui/freecord/shell'
 import { useAct } from '@freecord/ui/freecord/primitives'
 import { Icon } from '../../shared/Icon.tsx'
+import { DebugToggle } from '../../shared/DebugToggle.tsx'
 import { useController } from '../../shared/controller-context.tsx'
 import { avatarIndexFor, type HomeTab } from './model.ts'
 
@@ -42,6 +43,7 @@ export function HomeTop() {
         <div className="title">
           <h2>{name}</h2>
         </div>
+        <DebugToggle className="ml-auto" />
       </>
     )
   }
@@ -81,6 +83,7 @@ export function HomeTop() {
           )
         })}
       </div>
+      <DebugToggle />
     </>
   )
 }

@@ -1,5 +1,6 @@
 import { IconButton } from '@freecord/ui/freecord/primitives'
 import { Icon } from '../../shared/Icon.tsx'
+import { DebugToggle } from '../../shared/DebugToggle.tsx'
 import { useController } from '../../shared/controller-context.tsx'
 
 /** #top content for the Discover page: title, search box and refresh. */
@@ -25,6 +26,7 @@ export function DiscoverTop() {
         />
       </div>
       <div className="toolbar">
+        <DebugToggle />
         <IconButton act="discover-refresh" icon="RefreshCw" label="Refresh Discover" />
       </div>
     </>

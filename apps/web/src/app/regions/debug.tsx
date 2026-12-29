@@ -1,18 +1,45 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { IconButton } from '@freecord/ui/freecord/primitives'
 import { DebugPanel } from '../dialogs/debug.tsx'
 import type { FreecordController } from '../controller.ts'
 
+function snapshotTime(value: string): string {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleTimeString()
+}
+
 export function DebugRegion({ controller }: { controller: FreecordController }): ReactNode {
   const info = controller.debugInfo()
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = panel.current
+    if (!el) return
+    if (!el.contains(document.activeElement)) el.focus({ preventScroll: true })
+    return () => {
+      if (el.contains(document.activeElement))
+        document.querySelector<HTMLElement>('#top [data-act="debug-panel"]')?.focus()
+    }
+  }, [])
+  const active = info.channels.find((channel) => channel.id === info.activeChannel)
+  const where = info.community
+    ? [info.community.name, active ? `#${active.name}` : ''].filter(Boolean).join(' · ')
+    : controller.home
+      ? 'Home'
+      : controller.discover
+        ? 'Discover'
+        : '' // controller.community is null on Home/Discover; header only needs route context then.
+  const time = snapshotTime(info.capturedAt)
   return (
     <aside
       id="debug-drawer"
+      ref={panel}
+      tabIndex={-1}
       aria-label="Debug panel"
       className="absolute inset-y-0 right-0 z-panel flex w-[min(440px,100%)] flex-col border-l border-border bg-side shadow-panel"
     >
       <div className="flex flex-none items-start justify-between gap-10 border-b border-border px-14 py-10">
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
             <h2 className="m-0 text-lg font-semibold leading-base text-text">Debug details</h2>
             {info.build ? (
@@ -21,13 +48,20 @@ export function DebugRegion({ controller }: { controller: FreecordController }):
               </span>
             ) : null}
           </div>
-          <p className="m-0 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm leading-base text-sub">
-            <span className="flex items-center gap-5">
-              <span aria-hidden="true" className="h-6 w-6 flex-none rounded-full bg-green" />
-              Live snapshot
+          <div className="flex flex-wrap items-center gap-x-10 gap-y-2 text-sm leading-base">
+            {where ? <span className="min-w-0 truncate font-medium text-body">{where}</span> : null}
+            <span
+              className="flex items-center gap-5 text-sub"
+              title={info.community ? info.capturedAt || undefined : undefined}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-6 w-6 flex-none rounded-full ${info.community ? 'bg-green' : 'bg-sub'}`}
+              />
+              {info.community ? 'Live snapshot' : 'No community loaded'}
+              {info.community && time ? ` · ${time}` : ''}
             </span>
-            {info.capturedAt ? <span>· {info.capturedAt}</span> : null}
-          </p>
+          </div>
         </div>
         <IconButton
           act="debug-panel"

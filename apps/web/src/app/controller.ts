@@ -327,7 +327,7 @@ export class FreecordController {
     this.apply()
   }
   debugInfo() {
-    return buildDebugInfo(this.m, {
+    return buildDebugInfo(this.home || this.discover ? null : this.m, {
       build: typeof __FREECORD_VERSION__ === 'string' ? __FREECORD_VERSION__ : '',
       capturedAt: this.lastSnapshot ? new Date(this.lastSnapshot).toLocaleString() : '',
       activeChannel: this.m && !this.isDM() ? this.dest : '',
@@ -2299,6 +2299,13 @@ export class FreecordController {
         { dialogClass: 'w-[min(calc(100vw_-_32px),720px)]!' },
       )
     }
+    if (op === 'debug-panel') {
+      this.debugOpen = !this.debugOpen
+      this.drawer = ''
+      this.panelState()
+      this.emit()
+      return
+    }
     if (!m) return
     if (op === 'contracts')
       return this.dialog('Native Freenet contracts', contractsForm(m.topics))
@@ -2360,13 +2367,6 @@ export class FreecordController {
       return this.dialog('Soundboard', soundboardForm())
     if (op === 'tone') return this.voice?.tone(id)
     if (['ptt', 'hand', 'mic', 'deaf', 'share', 'camera', 'hangup'].includes(op)) return this.voice?.control(op)
-    if (op === 'debug-panel') {
-      this.debugOpen = !this.debugOpen
-      this.drawer = ''
-      this.panelState()
-      this.emit()
-      return
-    }
     if (['search', 'saved', 'events', 'pins', 'inbox', 'close-drawer'].includes(op)) {
       this.drawer = op === 'close-drawer' || op === this.drawer ? '' : op
       if (this.drawer) this.debugOpen = false
@@ -2819,7 +2819,14 @@ export class FreecordController {
       !this.modal
     )
       this.voice.talk(true)
-    if (this.modal || !this.m) return
+    if (this.modal) return
+    if (e.key === 'Escape' && !this.m) {
+      if (!this.debugOpen) return
+      this.debugOpen = false
+      this.emit()
+      return
+    }
+    if (!this.m) return
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault()
       this.handle('search').catch(this.error.bind(this))

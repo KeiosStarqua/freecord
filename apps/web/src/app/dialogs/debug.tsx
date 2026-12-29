@@ -82,7 +82,7 @@ function KeyField({ label, value }: { label: string; value: string }): ReactNode
     <div className="flex flex-col gap-4">
       <span className="text-sm text-sub">{label}</span>
       <div className="flex items-start gap-8 rounded-xl bg-field/40 px-10 py-6">
-        <code className="min-w-0 flex-1 select-all break-all rounded-none bg-transparent px-0 pt-4 pb-0 font-mono text-xs leading-code text-body">
+        <code className="min-w-0 flex-1 select-all break-all text-balance rounded-none bg-transparent px-0 pt-4 pb-0 font-mono text-xs leading-code text-body">
           {value || '—'}
         </code>
         {value ? <CopyButton value={value} label={label} /> : null}
@@ -103,16 +103,19 @@ function Metric({ label, value }: { label: string; value: ReactNode }): ReactNod
 function Section({
   title,
   meta,
+  heading = 'h4',
   children,
 }: {
   title: string
   meta?: ReactNode
+  heading?: 'h3' | 'h4'
   children: ReactNode
 }): ReactNode {
+  const Heading = heading
   return (
     <section aria-label={title} className="flex flex-col gap-8">
       <div className="flex items-baseline justify-between gap-12 border-b border-border pb-6">
-        <h4 className="m-0 text-md font-semibold leading-base text-text">{title}</h4>
+        <Heading className="m-0 text-md font-semibold leading-base text-text">{title}</Heading>
         {meta ? (
           <span className="shrink-0 font-mono text-xs leading-base text-sub tabular-nums">{meta}</span>
         ) : null}
@@ -149,7 +152,7 @@ function ContractRow({ contract }: { contract: DebugContract }): ReactNode {
           <span className="text-sub">
             {contract.kind} / {contract.slot}
           </span>
-          <code className="min-w-0 select-all break-all rounded-none bg-transparent p-0 text-body">
+          <code className="min-w-0 select-all break-all text-balance rounded-none bg-transparent p-0 font-mono text-xs leading-code text-body">
             {contract.key}
           </code>
         </div>
@@ -241,7 +244,7 @@ function MessageGroupRow({ group }: { group: DebugMessageGroup }): ReactNode {
         {group.first ? <span>{timeRange(group)}</span> : null}
       </div>
       <div className="flex items-center gap-8">
-        <code className="min-w-0 flex-1 select-all break-all rounded-none bg-transparent p-0 font-mono text-xs leading-code text-body">
+        <code className="min-w-0 flex-1 select-all break-all text-balance rounded-none bg-transparent p-0 font-mono text-xs leading-code text-body">
           {group.contract}
         </code>
         <CopyButton value={group.contract} label="Message storage contract ID" />
@@ -258,6 +261,7 @@ export function DebugPanel({
   embedded?: boolean
 }): ReactNode {
   const community = info.community
+  const heading = embedded ? 'h3' : 'h4'
   const shell = embedded
     ? 'flex flex-col gap-14'
     : 'flex flex-col gap-14 rounded-2xl border border-border bg-rail/40 p-14 max-mobile:p-10'
@@ -297,7 +301,7 @@ export function DebugPanel({
         </div>
       )}
 
-      <Section title="Community">
+      <Section title="Community" heading={heading}>
         <dl className={`m-0 grid gap-x-16 gap-y-10 ${metrics}`}>
           <Metric label="Name" value={community.name || '—'} />
           <Metric label="Layout version" value={`v${community.layoutVersion}`} />
@@ -316,12 +320,13 @@ export function DebugPanel({
 
       <Section
         title="Community contracts"
+        heading={heading}
         meta={`${plural(info.communityContracts.length, 'contract')} loaded`}
       >
         <ContractList contracts={info.communityContracts} />
       </Section>
 
-      <Section title="Channels" meta={plural(info.channels.length, 'channel')}>
+      <Section title="Channels" heading={heading} meta={plural(info.channels.length, 'channel')}>
         {info.channels.length ? (
           <div className="flex flex-col">
             {info.channels.map((channel) => (
@@ -342,6 +347,7 @@ export function DebugPanel({
 
       <Section
         title="Message storage"
+        heading={heading}
         meta={`${plural(info.messageGroups.length, 'contract')} · ${plural(community.loadedRecords, 'record')}`}
       >
         {info.messageGroups.length ? (

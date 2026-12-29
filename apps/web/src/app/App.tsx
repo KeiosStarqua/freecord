@@ -176,9 +176,7 @@ export function FreecordApp() {
                 </div>
               </aside>
             ) : null}
-            {c.debugOpen && c.pref.debug && !c.home && !c.discover && !c.splash && c.m ? (
-              <DebugRegion controller={c} />
-            ) : null}
+            {c.debugOpen && c.pref.debug && !c.splash ? <DebugRegion controller={c} /> : null}
           </div>
           {c.home || c.discover ? null : (
             <ChatComposer
