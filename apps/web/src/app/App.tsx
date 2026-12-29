@@ -5,7 +5,7 @@ import { Icon } from '../shared/Icon.tsx'
 import { ControllerContext } from '../shared/controller-context.tsx'
 import { Modal } from '../features/modal/Modal.tsx'
 import { RailRegion, SideRegion, TopRegion, PeopleRegion } from './regions/shell.tsx'
-import { ChatRegion, ContextRegion, ResultsRegion } from './regions/chat.tsx'
+import { ChatRegion, ContextRegion, DraftInput, ResultsRegion } from './regions/chat.tsx'
 import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
 import { ActionProvider, useAct } from '@freecord/ui/freecord/primitives'
@@ -80,7 +80,6 @@ export function FreecordApp() {
     () => controller.version,
     () => controller.version,
   )
-  const draftRef = useRef<HTMLTextAreaElement>(null)
   const chatRef = useRef<HTMLElement>(null)
   const chatScroll = useRef<{ top: number; height: number; client: number } | null>(null)
 
@@ -94,14 +93,6 @@ export function FreecordApp() {
       controller.unmounted = true
     }
   }, [controller])
-
-  useLayoutEffect(() => {
-    controller.draftEl = draftRef.current
-    if (draftRef.current) {
-      draftRef.current.style.height = 'auto'
-      draftRef.current.style.height = Math.min(145, draftRef.current.scrollHeight) + 'px'
-    }
-  })
 
   useEffect(() => {
     document.title = controller.pageTitle
@@ -221,19 +212,7 @@ export function FreecordApp() {
               >
                 <Icon name="CirclePlus" size={22} />
               </ActButton>
-              <textarea
-                id="draft"
-                ref={draftRef}
-                rows={1}
-                maxLength={10000}
-                placeholder={c.draftPlaceholder}
-                aria-label="Message"
-                value={c.draftValue}
-                disabled={c.draftDisabled}
-                onChange={(e) => c.draftInput(e.target.value)}
-                onKeyDown={(e) => c.draftKeyDown(e)}
-                onPaste={(e) => c.draftPaste(e)}
-              />
+              <DraftInput controller={c} />
               <ActButton act="emoji" aria-label="Emoji" title="Emoji" disabled={c.draftDisabled}>
                 <Icon name="Smile" size={19} />
               </ActButton>

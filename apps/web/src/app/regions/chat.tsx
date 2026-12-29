@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   ChatBubble,
@@ -9,6 +10,10 @@ import {
   type ChatReaction,
   type PollData,
 } from '@freecord/ui/freecord/chat'
+import MentionInput, {
+  type MentionInputHandle,
+  type MentionValue,
+} from '@freecord/ui/components/arc/mention-input/mention-input'
 import { Results } from '@freecord/ui/freecord/panel'
 import { Screen } from '../../features/welcome/Screen.tsx'
 import { formatFileSize } from '../../format.ts'
@@ -80,6 +85,57 @@ function bubbleProps(controller: FreecordController, p: any) {
     thread: showThreadLink ? { label: count ? `${count} replies` : 'Start discussion' } : undefined,
     dm: !!p.dm,
   }
+}
+
+export function DraftInput({ controller }: { controller: FreecordController }) {
+  const input = useRef<MentionInputHandle>(null)
+  const [value, setValue] = useState<MentionValue>(() => ({ text: controller.draftValue, mentions: [] }))
+  if (value.text !== controller.draftValue) setValue({ text: controller.draftValue, mentions: [] })
+
+  useLayoutEffect(() => {
+    controller.draftEl = input.current?.textarea ?? null
+    return () => {
+      controller.draftEl = null
+    }
+  }, [controller])
+
+  const m = controller.m
+  const people = m
+    ? m.members.map((u: any) => ({
+        id: u.verifying_key,
+        name: nick(m, u.verifying_key),
+        role: u.verifying_key === m.owner ? 'Owner' : role(m, u.verifying_key)?.name,
+      }))
+    : []
+
+  return (
+    <div
+      className="min-w-0 flex-1"
+      onKeyDown={(e) => {
+        if (!e.nativeEvent.defaultPrevented) controller.draftKeyDown(e.nativeEvent as any)
+      }}
+      onPaste={(e) => {
+        controller.draftPaste(e.nativeEvent).catch((err: unknown) => controller.error(err))
+      }}
+    >
+      <MentionInput
+        ref={input}
+        id="draft"
+        bare
+        maxLength={10000}
+        maxRows={6}
+        aria-label="Message"
+        placeholder={controller.draftPlaceholder}
+        disabled={controller.draftDisabled}
+        value={value}
+        people={people}
+        onChange={(next) => {
+          setValue(next)
+          controller.draftInput(next.text)
+        }}
+      />
+    </div>
+  )
 }
 
 export function ChatRegion({ controller }: { controller: FreecordController }) {

@@ -72,6 +72,9 @@ export interface MentionInputProps {
   /** Where suggestions open. `auto` flips above when there is no room below. */
   placement?: "auto" | "top" | "bottom";
   maxSuggestions?: number;
+  /** Removes the field chrome so it can sit inside an existing composer surface. */
+  bare?: boolean;
+  maxLength?: number;
   disabled?: boolean;
   name?: string;
   id?: string;
@@ -165,7 +168,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
  */
 export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(function MentionInput({
   value: valueProp, defaultValue, onChange, people, channels, onMentionAdd, onSubmit, submitOnEnter = false,
-  placeholder, minRows = 1, maxRows = 8, placement = "auto", maxSuggestions = 6, disabled, name, id,
+  placeholder, minRows = 1, maxRows = 8, placement = "auto", maxSuggestions = 6, bare, maxLength, disabled, name, id,
   "aria-label": ariaLabel, "aria-describedby": describedBy, className,
 }, ref) {
   const reduced = !!useReducedMotion();
@@ -448,7 +451,7 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
   const popIn = reduced ? { opacity: 0 } : { opacity: 0, scale: .96, y: anchor?.above ? 4 : -4 };
   const countLabel = open ? (suggestions.length ? `${suggestions.length} ${trigger?.kind === "person" ? (suggestions.length === 1 ? "person" : "people") : (suggestions.length === 1 ? "channel" : "channels")}` : "No matches") : "";
 
-  return <div ref={rootRef} className={[styles.root, className].filter(Boolean).join(" ")} data-disabled={disabled || undefined}>
+  return <div ref={rootRef} className={[styles.root, className].filter(Boolean).join(" ")} data-bare={bare || undefined} data-disabled={disabled || undefined}>
     <motion.div ref={fieldRef} className={styles.field} style={{ height }} data-focused={focused || undefined}>
       <div ref={backdropRef} className={styles.backdrop} aria-hidden="true">{mirror}{"\u200b"}</div>
       <textarea
@@ -458,6 +461,7 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
         className={styles.textarea}
         value={value.text}
         placeholder={placeholder}
+        maxLength={maxLength}
         disabled={disabled}
         rows={minRows}
         spellCheck

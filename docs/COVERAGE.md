@@ -9,7 +9,7 @@
 | Mời thành viên | Một phần | Mã mời River và liên kết Freenet `http://freenet.localhost/v1/contract/web/<contract-key>/#join=...` và `https://freenet.org/open#<contract-key>/?join=...` điền sẵn mã (vẫn đọc `?invitation=`/`#invite=` cũ), mỗi lần tham gia tạo danh tính riêng, lời mời qua DM. Chưa có URL tùy chỉnh, giới hạn lượt dùng theo chính sách hoặc thống kê người mời |
 | Kênh | Một phần | Danh mục, thu gọn, tạo, sửa, xóa khỏi bố cục, text, forum, announcement, voice và stage. Chưa có quyền đọc từng kênh, sắp xếp kéo thả hay follow announcement liên server |
 | Nhắn tin | Có | Đăng tin, trả lời, sửa, xóa tin của mình, phản ứng, bỏ phản ứng, ghim bởi chủ phòng, lưu cục bộ, sao chép, liên kết trên máy |
-| Định dạng | Một phần | Đậm, nghiêng, gạch ngang, spoiler, liên kết, code, nhắc tên bằng văn bản và liên kết kênh. Thiếu Markdown đầy đủ, xem trước URL và mention role |
+| Định dạng | Một phần | Đậm, nghiêng, gạch ngang, spoiler, liên kết, code, nhắc tên bằng văn bản và liên kết kênh; composer gợi ý thành viên khi gõ `@`. Thiếu Markdown đầy đủ, xem trước URL và mention role |
 | Thảo luận | Một phần | Thread một cấp, forum theo bài và số phản hồi. Chưa có thread riêng, tag forum, khóa bài hoặc tự lưu trữ |
 | Phương tiện | Một phần | FreeMedia v1: ảnh ≤ 20 MiB (WebP re-encode + thumbnail), tệp ≤ 100 MiB, object contract bất biến, RS 8+2, mã hóa AES-256-GCM cho community private/DM trong cộng đồng, probe/repair/custodian CLI; legacy data URL/part vẫn đọc. Thiếu: browser store bền qua reload, UI pin/probe/custodian, DM trang Home đính kèm, control offer qua Freenet, 3+ peer offline proof, audit độc lập, quét malware |
 | Emoji | Một phần | Emoji Unicode, reaction và emoji ảnh do chủ phòng thêm. Thiếu cửa hàng sticker và tìm GIF trực tuyến |

@@ -7,6 +7,10 @@
 }
 .root[data-disabled] { opacity: .55; }
 
+.root[data-bare] .field { border: 0; border-radius: 0; background: transparent; }
+.root[data-bare] .backdrop,
+.root[data-bare] .textarea { padding: 2px 5px; font-size: inherit; line-height: inherit; }
+
 /* The field's height springs to its text. The mirror and the textarea share every metric so tokens sit exactly under their characters. */
 .field {
   position: relative;
