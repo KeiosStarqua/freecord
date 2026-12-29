@@ -84,4 +84,18 @@ await spec('attachment review shows size and removes cleanly', async (lab) => {
   const box = await preview.boundingBox();
   assert.ok(box && box.width > 480 && box.width <= 560 && box.height <= 421, JSON.stringify(box));
   lab.step('image preview swaps the 512 px thumbnail for the full-resolution image');
+
+  await preview.click();
+  const dialog = page.locator('[role="dialog"]');
+  const modalImg = dialog.locator('img');
+  await modalImg.waitFor({ timeout: 40000 });
+  await page.waitForFunction(() => {
+    const img = document.querySelector('[role="dialog"] img');
+    return img instanceof HTMLImageElement && img.complete && img.naturalWidth === 1024;
+  });
+  const modalBox = await dialog.boundingBox();
+  assert.ok(modalBox && modalBox.width >= 800, `media preview dialog is wide (${modalBox?.width})`);
+  await dialog.locator('a[download="scene.webp"]').waitFor();
+  await dialog.locator('button[aria-label="Close dialog"]').click();
+  lab.step('media preview opens in a wide lightbox with download action');
 });

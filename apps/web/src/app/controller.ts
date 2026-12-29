@@ -87,6 +87,7 @@ interface ModalState {
   progress: ModalProgress | null
   submitText: string
   busy: boolean
+  wide: boolean
 }
 interface Pref { theme: string; density: boolean; alerts: boolean; presence?: boolean; private?: boolean }
 interface LocalState {
@@ -378,6 +379,7 @@ export class FreecordController {
     body: ReactNode,
     callback: ModalCallback | null = null,
     submit = 'Save',
+    wide = false,
   ): void {
     this.modal = {
       id: ++this.nextModalId,
@@ -389,6 +391,7 @@ export class FreecordController {
       progress: null,
       submitText: '',
       busy: false,
+      wide,
     }
     this.selectModalText = false
     this.emit()
@@ -644,7 +647,18 @@ export class FreecordController {
       const blob = new Blob([out.bytes], { type: out.manifest.mime })
       const url = URL.createObjectURL(blob)
       this.mediaUrls.add(url)
-      this.dialog(out.manifest.name, mediaPreviewForm({ url, name: out.manifest.name, mime: out.manifest.mime }))
+      this.dialog(
+        out.manifest.name,
+        mediaPreviewForm({
+          url,
+          name: out.manifest.name,
+          mime: out.manifest.mime,
+          size: formatFileSize(out.manifest.originalSize),
+        }),
+        null,
+        'Save',
+        true,
+      )
     } catch (e: any) {
       this.error(e)
     }
@@ -2513,7 +2527,13 @@ export class FreecordController {
         this.notice('Attachment unavailable right now', true)
         return
       }
-      return this.dialog(p.file?.name || 'Twilight', previewForm({ url, name: p.file?.name || 'Twilight.svg' }))
+      return this.dialog(
+        p.file?.name || 'Twilight',
+        previewForm({ url, name: p.file?.name || 'Twilight.svg', size: p.file?.sizeLabel }),
+        null,
+        'Save',
+        true,
+      )
     }
     if (op === 'reply' || op === 'edit') {
       if (this.record) throw Error('Finish recording first.')

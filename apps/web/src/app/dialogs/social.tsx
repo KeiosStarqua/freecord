@@ -3,6 +3,7 @@ import {
   ActionButton,
   AreaField,
   CheckField,
+  Icon,
   IconList,
   SelectField,
   TextField,
@@ -282,28 +283,86 @@ export const sendInvitationForm = (options: [string, string][]): ReactNode => (
   <SelectField label="Community" name="other" options={options} />
 )
 
-export const previewForm = ({ url, name }: { url: string; name: string }): ReactNode => (
-  <>
-    <img className="full" alt="Preview" src={url} />
-    <a href={url} download={name}>
-      Save image
+const PreviewFooter = ({ url, name, detail }: { url: string; name: string; detail?: string }): ReactNode => (
+  <div className="flex items-center justify-between gap-12">
+    <span className="min-w-0 truncate text-sm text-sub" title={name}>
+      {name}
+      {detail ? ` · ${detail}` : ''}
+    </span>
+    <a
+      href={url}
+      download={name}
+      aria-label={`Download ${name}`}
+      className="inline-flex flex-none items-center gap-8 rounded-3xl bg-purple px-14 py-9 text-md font-medium text-white transition-colors hover:bg-accent hover:text-bg"
+    >
+      <Icon name="Download" size={16} />
+      Download
     </a>
-  </>
+  </div>
 )
 
-export const mediaPreviewForm = ({ url, name, mime }: { url: string; name: string; mime: string }): ReactNode => (
-  <>
+export const previewForm = ({
+  url,
+  name,
+  size,
+}: {
+  url: string
+  name: string
+  size?: string
+}): ReactNode => (
+  <div className="flex flex-col gap-12">
+    <div className="grid max-h-[72dvh] place-items-center overflow-hidden rounded-2xl bg-field">
+      <img className="max-h-[72dvh] w-full object-contain" alt={name} src={url} />
+    </div>
+    <PreviewFooter url={url} name={name} detail={size} />
+  </div>
+)
+
+export const mediaPreviewForm = ({
+  url,
+  name,
+  mime,
+  size,
+}: {
+  url: string
+  name: string
+  mime: string
+  size?: string
+}): ReactNode => (
+  <div className="flex flex-col gap-12">
     {mime.startsWith('image/') ? (
-      <img className="full" alt="Preview" src={url} />
-    ) : mime.startsWith('audio/') ? (
-      <audio controls preload="metadata" src={url} />
+      <div className="grid max-h-[72dvh] place-items-center overflow-hidden rounded-2xl bg-field">
+        <img className="max-h-[72dvh] w-full object-contain" alt={name} src={url} />
+      </div>
     ) : mime.startsWith('video/') ? (
-      <video controls preload="metadata" src={url} />
-    ) : null}
-    <a href={url} download={name}>
-      Download {name}
-    </a>
-  </>
+      <video controls preload="metadata" src={url} className="max-h-[68dvh] w-full rounded-2xl bg-field" />
+    ) : mime.startsWith('audio/') ? (
+      <div className="flex flex-col gap-10 rounded-2xl bg-field p-14">
+        <div className="flex items-center gap-10">
+          <span className="grid h-36 w-36 flex-none place-items-center rounded-xl bg-surface text-highlight" aria-hidden="true">
+            <Icon name="AudioLines" size={18} />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-md font-medium text-text" title={name}>
+            {name}
+          </span>
+        </div>
+        <audio controls preload="metadata" src={url} className="w-full" />
+      </div>
+    ) : (
+      <div className="flex items-center gap-12 rounded-2xl bg-field p-14">
+        <span className="grid h-48 w-48 flex-none place-items-center rounded-xl bg-surface text-highlight" aria-hidden="true">
+          <Icon name="FileText" size={22} />
+        </span>
+        <div className="min-w-0">
+          <div className="truncate text-md font-medium text-text" title={name}>
+            {name}
+          </div>
+          <div className="mt-2 text-sm text-sub">{mime || 'File'}{size ? ` · ${size}` : ''}</div>
+        </div>
+      </div>
+    )}
+    <PreviewFooter url={url} name={name} detail={size} />
+  </div>
 )
 
 export const addToMessageForm = (items: string[][]): ReactNode => <IconList items={menuItems(items)} />

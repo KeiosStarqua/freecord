@@ -29,7 +29,10 @@ export function Modal() {
       }}
     >
       {shown ? (
-        <DialogContent title={shown.title}>
+        <DialogContent
+          title={shown.title}
+          {...(shown.wide ? { className: 'w-[min(calc(100vw_-_32px),1100px)]!' } : {})}
+        >
           <form key={shown.id} ref={formRef} onSubmit={onSubmit} className="form p-0">
             {shown.body}
             {shown.progress && (
