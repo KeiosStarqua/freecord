@@ -325,6 +325,48 @@ export function ChatEmpty({ icon, name, topic }: { icon: string; name: string; t
   return <Empty icon={icon} head={`Welcome to ${name}`} info={topic} />
 }
 
+/** Floating pill shown when a message list is scrolled away from the newest message. */
+export function JumpToLatest({
+  visible,
+  unread,
+  onJump,
+}: {
+  visible: boolean
+  unread: number
+  onJump: () => void
+}) {
+  const label = unread > 0 ? `${unread} new message${unread === 1 ? '' : 's'}` : 'Jump to latest'
+  return (
+    <div className="pointer-events-none sticky bottom-16 z-10 h-0" aria-hidden={!visible}>
+      <div className="absolute inset-x-0 bottom-0 flex justify-center px-12">
+        <button
+          type="button"
+          data-act="jump-latest"
+          data-react="true"
+          tabIndex={visible ? 0 : -1}
+          onClick={onJump}
+          aria-label={unread > 0 ? `Jump to latest, ${label}` : 'Jump to latest'}
+          className={`inline-flex items-center gap-8 rounded-full border px-14 py-8 text-md font-medium shadow-floating transition-[opacity,translate,background-color,border-color,color] duration-200 ease-standard motion-reduce:transition-none ${
+            visible
+              ? 'pointer-events-auto translate-y-0 opacity-100'
+              : 'pointer-events-none translate-y-4 opacity-0'
+          } ${
+            unread > 0
+              ? 'border-purple bg-purple text-white hover:bg-accent hover:text-bg'
+              : 'border-border bg-surface text-text hover:border-purple'
+          }`}
+        >
+          <Icon name="ArrowDown" size={16} />
+          <span className="tabular-nums">{label}</span>
+        </button>
+      </div>
+      <span role="status" aria-live="polite" className="sr-only">
+        {visible && unread > 0 ? label : ''}
+      </span>
+    </div>
+  )
+}
+
 /** Pending attachment card shown above the draft box, with thumbnail and upload progress. */
 export function AttachmentCard({
   name,

@@ -1,5 +1,5 @@
-import { Fragment, useLayoutEffect, useRef } from 'react'
-import { ChatBubble, ChatComposer, ChatDate } from '@freecord/ui/freecord/chat'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ChatBubble, ChatComposer, ChatDate, JumpToLatest } from '@freecord/ui/freecord/chat'
 import { Empty } from '@freecord/ui/freecord/primitives'
 import { useController } from '../../shared/controller-context.tsx'
 import { color, day, esc, time } from '../../view.ts'
@@ -25,14 +25,59 @@ export function Conversation() {
   const disabled = c.gSending || blocked || tooLong
   const listRef = useRef<HTMLDivElement>(null)
   const lastId = messages.at(-1)?.id || ''
-  const lastT = messages.at(-1)?.t || 0
   const selfKey = g?.selfKey || ''
   const selfName = g?.displayName?.trim() || 'You'
+  const [atEnd, setAtEnd] = useState(true)
+  const [unread, setUnread] = useState(0)
+  const prevListRef = useRef({ peer, length: messages.length, lastId })
+
+  useEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    const read = () => {
+      const end = el.scrollHeight - el.scrollTop - el.clientHeight <= 80
+      setAtEnd((prev) => (prev === end ? prev : end))
+      if (end) setUnread((n) => (n === 0 ? n : 0))
+    }
+    read()
+    el.addEventListener('scroll', read, { passive: true })
+    return () => el.removeEventListener('scroll', read)
+  }, [peer])
 
   useLayoutEffect(() => {
     const el = listRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [peer, lastId, lastT])
+    if (!el) return
+    const prev = prevListRef.current
+    if (prev.peer !== peer) {
+      prevListRef.current = { peer, length: messages.length, lastId }
+      el.scrollTop = el.scrollHeight
+      setAtEnd(true)
+      setUnread(0)
+      return
+    }
+    if (messages.length === prev.length) return
+    const appended =
+      messages.length > prev.length &&
+      (prev.length === 0 || messages[prev.length - 1]?.id === prev.lastId)
+    prevListRef.current = { peer, length: messages.length, lastId }
+    if (!appended) return
+    const added = messages.slice(prev.length)
+    const own = added.some((message) => message.dir === 'out')
+    if (prev.length === 0 || own || atEnd) {
+      el.scrollTop = el.scrollHeight
+      if (own) setUnread(0)
+    } else {
+      setUnread((n) => n + added.filter((message) => message.dir === 'in').length)
+    }
+  }, [messages, peer, atEnd, lastId])
+
+  const jumpToLatest = () => {
+    const el = listRef.current
+    if (!el) return
+    const reduce =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollTo({ top: el.scrollHeight, behavior: reduce ? 'auto' : 'smooth' })
+  }
 
   const submit = () => {
     if (disabled || !c.gDraft.trim()) return
@@ -101,6 +146,7 @@ export function Conversation() {
             info={blocked ? 'You blocked this user.' : 'Send the first message to ' + name + '.'}
           />
         )}
+        <JumpToLatest visible={!atEnd} unread={unread} onJump={jumpToLatest} />
       </div>
       <ChatComposer
         note={

@@ -9,6 +9,7 @@ import {
   ChatJoin,
   ChatRibbon,
   ContextBar,
+  JumpToLatest,
   type ChatReaction,
   type PollData,
 } from '@freecord/ui/freecord/chat'
@@ -148,6 +149,7 @@ export function DraftInput({ controller }: { controller: FreecordController }) {
 
 const MESSAGE_PAGE = 50
 const LOAD_EARLIER_DISTANCE = 160
+const END_THRESHOLD = 80
 
 type ChatRow =
   | { key: string; kind: 'post'; post: any; date?: string }
@@ -178,10 +180,14 @@ function ChatList({
   const [view, setView] = useState(viewKey)
   const [visibleStart, setVisibleStart] = useState(() => Math.max(0, list.length - MESSAGE_PAGE))
   const [flashId, setFlashId] = useState('')
+  const [atEnd, setAtEnd] = useState(true)
+  const [unread, setUnread] = useState(0)
   if (view !== viewKey) {
     setView(viewKey)
     setVisibleStart(Math.max(0, list.length - MESSAGE_PAGE))
     setFlashId('')
+    setAtEnd(true)
+    setUnread(0)
   }
   const [headerHeight, setHeaderHeight] = useState(0)
   const headerObserver = useRef<ResizeObserver | null>(null)
@@ -252,6 +258,48 @@ function ChatList({
     setVisibleStart((value) => Math.max(0, value - MESSAGE_PAGE))
   }, [])
 
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const read = () => {
+      const end = el.scrollHeight - el.scrollTop - el.clientHeight <= END_THRESHOLD
+      setAtEnd((prev) => (prev === end ? prev : end))
+      if (end) setUnread((n) => (n === 0 ? n : 0))
+    }
+    read()
+    el.addEventListener('scroll', read, { passive: true })
+    return () => el.removeEventListener('scroll', read)
+  }, [scrollRef, viewKey])
+
+  useLayoutEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const el = scrollRef.current
+      if (!el) return
+      const end = el.scrollHeight - el.scrollTop - el.clientHeight <= END_THRESHOLD
+      setAtEnd(end)
+      if (end) setUnread(0)
+    })
+    return () => cancelAnimationFrame(id)
+  })
+
+  const lastId = list[list.length - 1]?.id || ''
+  const listLength = list.length
+  const prevListRef = useRef({ view: viewKey, length: listLength, lastId })
+  useEffect(() => {
+    const prev = prevListRef.current
+    prevListRef.current = { view: viewKey, length: listLength, lastId }
+    if (prev.view !== viewKey || atEnd) return
+    if (listLength > prev.length && prev.length > 0 && list[prev.length - 1]?.id === prev.lastId) {
+      setUnread((n) => n + (listLength - prev.length))
+    }
+  }, [viewKey, list, listLength, lastId, atEnd])
+
+  const jumpToLatest = useCallback(() => {
+    const reduce =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    virtualizer.scrollToEnd({ behavior: reduce ? 'auto' : 'smooth' })
+  }, [virtualizer])
+
   useLayoutEffect(() => {
     virtualizer.scrollToEnd()
   }, [virtualizer, headerHeight])
@@ -311,34 +359,37 @@ function ChatList({
   }
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: virtualizer.getTotalSize() }}>
-      {header ? (
-        <div ref={headerRef} style={{ position: 'absolute', top: 0, left: 0, width: '100%' }}>
-          {header}
-        </div>
-      ) : null}
-      {virtualizer.getVirtualItems().map((virtualRow) => {
-        const row = rows[virtualRow.index]
-        if (!row) return null
-        return (
-          <div
-            key={virtualRow.key}
-            ref={virtualizer.measureElement}
-            data-index={virtualRow.index}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              transform: `translateY(${virtualRow.start}px)`,
-              display: 'flow-root',
-            }}
-          >
-            {renderRow(row)}
+    <>
+      <div style={{ position: 'relative', width: '100%', height: virtualizer.getTotalSize() }}>
+        {header ? (
+          <div ref={headerRef} style={{ position: 'absolute', top: 0, left: 0, width: '100%' }}>
+            {header}
           </div>
-        )
-      })}
-    </div>
+        ) : null}
+        {virtualizer.getVirtualItems().map((virtualRow) => {
+          const row = rows[virtualRow.index]
+          if (!row) return null
+          return (
+            <div
+              key={virtualRow.key}
+              ref={virtualizer.measureElement}
+              data-index={virtualRow.index}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${virtualRow.start}px)`,
+                display: 'flow-root',
+              }}
+            >
+              {renderRow(row)}
+            </div>
+          )
+        })}
+      </div>
+      <JumpToLatest visible={!atEnd} unread={unread} onJump={jumpToLatest} />
+    </>
   )
 }
 
