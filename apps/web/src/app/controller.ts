@@ -263,6 +263,8 @@ export class FreecordController {
   mediaHydrating = new Set<string>()
   mediaUrls = new Set<string>()
   initialized = false
+  ready = false
+  pendingRoute: AppRoute | null = null
   migratedPhrase = ''
   nextModalId = 0
   onClick!: (e: MouseEvent) => void
@@ -1205,7 +1207,8 @@ export class FreecordController {
     )
       return
     this.route = target
-    if (!this.initialized) {
+    if (!this.ready) {
+      this.pendingRoute = target
       this.home = target.home
       this.discover = target.discover
       this.settings = target.settings
@@ -1214,6 +1217,9 @@ export class FreecordController {
       this.gPeer = target.peer
       return
     }
+    this.syncRoute(target)
+  }
+  private syncRoute(target: AppRoute): void {
     if (target.about) {
       this.openAbout(false)
       return
@@ -3368,6 +3374,12 @@ export class FreecordController {
     const startOnDiscover = this.route.discover
     const startOnAbout = this.route.about
     await this.boot(undefined, false, this.route.home || this.route.discover)
+    this.ready = true
+    if (this.pendingRoute) {
+      const pending = this.pendingRoute
+      this.pendingRoute = null
+      this.syncRoute(pending)
+    }
     // Ensure this user's global mailbox/identity exists even if Home is never opened (others may DM them).
     // Native clients without an identity yet must not create one before the vault exists.
     if (!this.native || this.native.vaultCtx) this.api('g-init', {}).catch(() => {})
