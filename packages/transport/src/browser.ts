@@ -51,7 +51,8 @@ client.onVaultToken = (token) => {
   client.vaultToken = token
   client.vaultSalt = ''
   client.rememberVaultToken(token)
-  if (isFreenetShell()) setShellVault('#vault=k.' + token)
+  // The node delegate keeps the token; never leave it in the visible URL.
+  if (isFreenetShell()) setShellVault('')
 }
 client.onVaultSalt = (salt) => {
   client.vaultSalt = salt
