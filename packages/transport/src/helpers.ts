@@ -81,6 +81,7 @@ export const RECONCILE_KEY = 'reconcile'
 export const GLOBAL_KEY = 'global'
 export const OUTBOX_KEY = '_outbox'
 export const RETENTION_KEY = '_retention'
+export const PRESERVE_KEY = '_preserve'
 
 export const cleanSpace = (x: any): Space => {
   check(x?.k === 'space' && Number.isSafeInteger(x.v) && x.v >= 1, 'Invalid layout version')

@@ -5,7 +5,7 @@
 import { Transport } from './transport.ts'
 import { Registry, compat } from './resolver.ts'
 import { refreshRegistry } from './release.ts'
-import type { RegistryState, NativeStore, Scope, User, Policy, Row, Doc, Space, VaultContext, OutboxRecord, Draft, CachedDoc } from './types.ts'
+import type { RegistryState, NativeStore, Scope, User, Policy, Row, Doc, Space, VaultContext, OutboxRecord, Draft, CachedDoc, PreserveRoomState } from './types.ts'
 import {
   check,
   isKey,
@@ -14,6 +14,7 @@ import {
   GLOBAL_KEY,
   OUTBOX_KEY,
   RETENTION_KEY,
+  PRESERVE_KEY,
 } from './helpers.ts'
 import { PAGE_SOFT_ENTRIES, PAGE_HARD_ENTRIES } from './pagination.ts'
 import * as records from './native/records.ts'
@@ -40,6 +41,7 @@ export interface NativeOptions {
   registry?: unknown
   releaseWasm?: Uint8Array | null
   delegateWasm?: Uint8Array | null
+  preserveWasm?: Uint8Array | null
   mediaWasm?: Uint8Array | null
   discoverWasm?: Uint8Array | null
   opts?: any
@@ -75,6 +77,7 @@ export class Native {
   url: string
   releaseWasm: Uint8Array | null
   delegateWasm: Uint8Array | null
+  preserveWasm: Uint8Array | null
   mediaWasm: Uint8Array | null
   discoverWasm: Uint8Array | null
   mediaTransport: any
@@ -93,6 +96,7 @@ export class Native {
   delivering: Map<string, Promise<any>>
   outbox: Map<string, OutboxRecord>
   retention: Record<string, any>
+  preserve: Record<string, PreserveRoomState>
   pageSoft = PAGE_SOFT_ENTRIES
   pageHard = PAGE_HARD_ENTRIES
   maxLoadPages = 8
@@ -107,6 +111,7 @@ export class Native {
   vaultTail?: Promise<void>
   vaultError?: any
   vaultDelegate?: any
+  preserveDelegate?: any
   retryDelay = 1000
   draft?: Draft | null
   onVaultToken?: (token: string) => void
@@ -120,6 +125,7 @@ export class Native {
     registry = null,
     releaseWasm = null,
     delegateWasm = null,
+    preserveWasm = null,
     mediaWasm = null,
     discoverWasm = null,
     opts = null,
@@ -127,6 +133,7 @@ export class Native {
     this.url = url
     this.releaseWasm = releaseWasm
     this.delegateWasm = delegateWasm
+    this.preserveWasm = preserveWasm
     this.mediaWasm = mediaWasm
     this.discoverWasm = discoverWasm
     this.mediaTransport = null
@@ -137,7 +144,8 @@ export class Native {
     const doc: any = loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded : {}
     const users: Record<string, User> = {}
     for (const k of Object.keys(doc))
-      if (k !== RECONCILE_KEY && k !== GLOBAL_KEY && k !== OUTBOX_KEY && k !== RETENTION_KEY) users[k] = doc[k]
+      if (k !== RECONCILE_KEY && k !== GLOBAL_KEY && k !== OUTBOX_KEY && k !== RETENTION_KEY && k !== PRESERVE_KEY)
+        users[k] = doc[k]
     this.storage = store ?? null
     this.users = users
     this.reconcile = doc[RECONCILE_KEY]
@@ -154,6 +162,10 @@ export class Native {
     this.retention =
       doc[RETENTION_KEY] && typeof doc[RETENTION_KEY] === 'object' && !Array.isArray(doc[RETENTION_KEY])
         ? doc[RETENTION_KEY]
+        : {}
+    this.preserve =
+      doc[PRESERVE_KEY] && typeof doc[PRESERVE_KEY] === 'object' && !Array.isArray(doc[PRESERVE_KEY])
+        ? doc[PRESERVE_KEY]
         : {}
     this.tails = new Map()
     this.journalTails = new Map()
@@ -240,6 +252,7 @@ export class Native {
       [RECONCILE_KEY]: this.reconcile,
       [OUTBOX_KEY]: [...(this.outbox?.values() || [])],
       [RETENTION_KEY]: this.retention,
+      [PRESERVE_KEY]: this.preserve,
       ...(this.global ? { [GLOBAL_KEY]: this.global } : {}),
     })
   }
@@ -434,6 +447,18 @@ export class Native {
   }
   loadHistory(room: string, u: User, p: any = {}) {
     return retentionOps.loadHistory(this, room, u, p)
+  }
+  preserveStatus(room: string, u?: User) {
+    return retentionOps.preserveStatus(this, room, u)
+  }
+  preserveEnable(room: string, u: User, channels?: unknown) {
+    return retentionOps.preserveEnable(this, room, u, channels)
+  }
+  preserveDisable(room: string, u?: User) {
+    return retentionOps.preserveDisable(this, room, u)
+  }
+  preserveRefresh(room: string, u: User) {
+    return retentionOps.preserveRefresh(this, room, u)
   }
   makePolicy(u: User, s: Scope, space: Space, members: string[], d?: Doc | null) {
     return community.makePolicy(this, u, s, space, members, d)

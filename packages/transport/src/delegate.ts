@@ -14,10 +14,12 @@ const dec = new TextDecoder()
 const CIPHER = Array.from(blake3(enc.encode('freecord.vault.cipher.v1')))
 const NONCE = Array.from(blake3(enc.encode('freecord.vault.nonce.v1')).slice(0, 24))
 
-export class VaultDelegate {
+// Shared registration + JSON ApplicationMessages wire for wasm delegates.
+export class DelegateClient {
   net: Transport
   wasm: Uint8Array
   timeout: number
+  label: string
   codeHash: Uint8Array
   params: Uint8Array
   key: any
@@ -25,10 +27,11 @@ export class VaultDelegate {
   registered: { net: unknown } | null = null
 
   // `net` is a Transport; `wasm` the delegate bytes.
-  constructor(net: Transport, wasm: Uint8Array, timeout = 8000) {
+  constructor(net: Transport, wasm: Uint8Array, timeout = 8000, label = 'Delegate') {
     this.net = net
     this.wasm = wasm
     this.timeout = timeout
+    this.label = label
     this.codeHash = blake3(wasm)
     this.params = new Uint8Array(0)
     this.key = new CR.DelegateKeyT(
@@ -69,7 +72,13 @@ export class VaultDelegate {
         return JSON.parse(dec.decode(Uint8Array.from(p)))
       } catch {}
     }
-    throw Error('Vault delegate returned no reply')
+    throw Error(this.label + ' returned no reply')
+  }
+}
+
+export class VaultDelegate extends DelegateClient {
+  constructor(net: Transport, wasm: Uint8Array, timeout = 8000) {
+    super(net, wasm, timeout, 'Vault delegate')
   }
 
   async recall(): Promise<string> {

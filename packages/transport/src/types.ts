@@ -149,6 +149,25 @@ export interface CachedDoc {
   kind?: string
 }
 
+export interface PreserveCheck {
+  at: number
+  total: number
+  available: number
+  missing: number
+  corrupt: number
+  changed: number
+  repaired: string[]
+  skipped_changed: string[]
+  failed: { logical_id: string; error: string }[]
+}
+
+export interface PreserveRoomState {
+  enabled: boolean
+  channels: string[] | null
+  updated_at: number | null
+  last_check: PreserveCheck | null
+}
+
 export interface NativeMessages {
   message_id: string
   author: string

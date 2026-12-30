@@ -31,6 +31,15 @@ export async function dispatch(host: Native, op: string, p: any): Promise<any> {
     if (op === 'retention-repair') return host.retentionRepair(room, u)
     return host.loadHistory(room, u, p)
   }
+  if (['preserve-status', 'preserve-enable', 'preserve-disable', 'preserve-refresh'].includes(op)) {
+    const { room } = p
+    check(isKey(room) && Object.hasOwn(host.users, room), 'Unknown community')
+    const u = host.users[room]
+    if (op === 'preserve-status') return host.preserveStatus(room, u)
+    if (op === 'preserve-enable') return host.preserveEnable(room, u, p.channels)
+    if (op === 'preserve-disable') return host.preserveDisable(room, u)
+    return host.preserveRefresh(room, u)
+  }
   if (op === 'discover-list') return host.discoverList()
   if (op === 'discover-info') return host.discoverInfo(p)
   if (op === 'discover-set') return host.discoverSet(p)

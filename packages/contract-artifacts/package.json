@@ -11,6 +11,7 @@
     "./freecord.wasm": "./dist/freecord.wasm",
     "./freecord-registry.wasm": "./dist/freecord-registry.wasm",
     "./freecord-vault-delegate.wasm": "./dist/freecord-vault-delegate.wasm",
+    "./freecord-preserve-delegate.wasm": "./dist/freecord-preserve-delegate.wasm",
     "./contracts.json": "./contracts.json",
     "./freecord-media-object.wasm": "./dist/freecord-media-object.wasm",
     "./freecord-discover.wasm": "./dist/freecord-discover.wasm"

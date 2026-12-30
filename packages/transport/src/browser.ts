@@ -5,6 +5,7 @@
 import wasm from '../../contract-artifacts/dist/freecord.wasm'
 import releaseWasm from '../../contract-artifacts/dist/freecord-registry.wasm'
 import delegateWasm from '../../contract-artifacts/dist/freecord-vault-delegate.wasm'
+import preserveWasm from '../../contract-artifacts/dist/freecord-preserve-delegate.wasm'
 import mediaWasm from '../../contract-artifacts/dist/freecord-media-object.wasm'
 import discoverWasm from '../../contract-artifacts/dist/freecord-discover.wasm'
 import contracts from '../../contract-artifacts/contracts.json'
@@ -30,6 +31,7 @@ const client = new Native({
   wasm,
   releaseWasm,
   delegateWasm,
+  preserveWasm,
   mediaWasm,
   discoverWasm,
   url,
