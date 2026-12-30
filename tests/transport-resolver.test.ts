@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Registry, logicalId, keys, verifyPointer, compat, adopt } from '@freecord/transport/resolver';
 import { Transport, reconcilePlan } from '@freecord/transport/transport';
+import { readSnapshotScope } from '../packages/transport/src/native/snapshot.ts';
 import { secret, pub, sign } from '@freecord/crypto';
-import { enc } from '@freecord/crypto/codec';
+import { dec, enc } from '@freecord/crypto/codec';
 
 const A = 'a'.repeat(43);
 const B = 'b'.repeat(43);
@@ -177,6 +178,35 @@ test('reconcile probes legacy generations sequentially and reuses the loaded doc
   await t.reconcile(scope, current);
   assert.equal(currentFetches, 0);
   assert.equal(maxActive, 1);
+});
+
+test('copyLegacy migrates from the first legacy generation that answers without waiting for slow probes', async () => {
+  const h1 = 'a'.repeat(64), h2 = 'b'.repeat(64);
+  const legacy = { p: { v: 1, sig: 'p' }, rows: [row(A, 'm1', 1, 's1')] };
+  const t = new Transport('ws://127.0.0.1:1', new Uint8Array(8), () => {}, [h1, h2]);
+  let putState = null;
+  t.fetch = (s, h) => {
+    if (h && h[0] === 0xaa) return new Promise(() => {});
+    return Promise.resolve(enc(legacy));
+  };
+  t.put = async (s, state) => { putState = state; return 'id'; };
+  const starts = Date.now();
+  assert.equal(await t.migrate(scope), true);
+  assert.ok(Date.now() - starts < 200, 'must not wait for the hanging probe');
+  assert.deepEqual(dec(putState), legacy);
+});
+
+test('snapshot scope reads time out and cool down instead of blocking the community', async () => {
+  const missingPeek = new Map();
+  const host = { missingPeek, read: () => new Promise(() => {}) };
+  const started = Date.now();
+  assert.equal(await readSnapshotScope(host, scope, 30), null);
+  assert.ok(Date.now() - started < 200);
+  assert.ok((missingPeek.get(scope.join('/')) || 0) > Date.now());
+  let calls = 0;
+  host.read = async () => { calls++; return { p: { v: 1, sig: 'p' }, rows: [] }; };
+  await readSnapshotScope(host, scope, 30);
+  assert.equal(calls, 0, 'cooldown skips the scope on the next snapshot');
 });
 
 test('checkpoints round-trip through a store and mark generations done', async () => {
