@@ -69,8 +69,8 @@ export function HomeSide() {
         <button
           type="button"
           className="ic"
-          title="Preferences"
-          aria-label="Preferences"
+          title="App preferences"
+          aria-label="App preferences"
           {...bind('prefs')}
         >
           <Icon name="Settings" size={17} />

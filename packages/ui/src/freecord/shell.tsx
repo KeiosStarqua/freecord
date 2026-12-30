@@ -255,19 +255,30 @@ export function SideView({ name, showBackup, canSettings = false, dm, dmSidebar,
       <div className="brandline">
         <b>Freecord</b>
         <IconButton act="inbox" icon="Inbox" label="Inbox" />
-        <IconButton act="prefs" icon="Settings" label="Preferences" />
+        <IconButton act="prefs" icon="Settings" label="App preferences" />
       </div>
       <div className="navscroll">
-        <button className="hero" {...bind('manage')}>
-          <span>
-            {name} <Icon name="ChevronDown" size={18} />
-          </span>
-        </button>
+        <div className="relative">
+          <button className="hero" {...bind('manage')}>
+            <span>
+              {name} <Icon name="ChevronDown" size={18} />
+            </span>
+          </button>
+          {canSettings ? (
+            <button
+              type="button"
+              {...bind('settings')}
+              title="Community settings"
+              aria-label="Community settings"
+              className="absolute right-8 top-8 z-10 flex items-center gap-5 rounded-lg border border-border bg-side/90 px-8 py-5 text-sm font-medium text-body transition-colors hover:bg-surface hover:text-text"
+            >
+              <Icon name="SlidersHorizontal" size={13} />
+              Community settings
+            </button>
+          ) : null}
+        </div>
         {showBackup ? <ActionButton act="backup" label="Save identity before closing" icon="KeyRound" className="wide" /> : null}
         <div className="shorts">
-          {canSettings ? (
-            <ActionButton act="settings" label="Community settings" icon="SlidersHorizontal" className="" />
-          ) : null}
           <ActionButton act="invite" label="Invite people" icon="UserRoundPlus" className="" />
           <ActionButton act="events" label="Events" icon="CalendarDays" className="" />
         </div>
@@ -299,7 +310,7 @@ export function SideView({ name, showBackup, canSettings = false, dm, dmSidebar,
           <strong>{self.name}</strong>
           <small>{self.status}</small>
         </button>
-        <IconButton act="profile" icon="SlidersHorizontal" label="Edit profile" />
+        <IconButton act="profile" icon="Pencil" label="Edit profile" />
       </div>
     </>
   )

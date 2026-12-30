@@ -14,7 +14,7 @@ export function DiscoverSide() {
     <div className="flex h-full min-h-0 flex-col">
       <div className="brandline">
         <b>Discover</b>
-        <button type="button" className="ic" title="Preferences" aria-label="Preferences" {...bind('prefs')}>
+        <button type="button" className="ic" title="App preferences" aria-label="App preferences" {...bind('prefs')}>
           <Icon name="Settings" size={17} />
         </button>
       </div>

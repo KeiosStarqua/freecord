@@ -23,9 +23,6 @@ export function SettingsSide() {
     <div className="flex h-full min-h-0 flex-col">
       <div className="brandline">
         <b>Settings</b>
-        <button type="button" className="ic" title="Preferences" aria-label="Preferences" {...bind('prefs')}>
-          <Icon name="Settings" size={17} />
-        </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-12 overflow-y-auto px-12 py-12">
         <div className="flex items-center gap-10 rounded-3xl border border-border bg-surface px-12 py-10">

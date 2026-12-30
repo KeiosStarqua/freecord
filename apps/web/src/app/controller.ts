@@ -2606,7 +2606,10 @@ export class FreecordController {
         },
         'Save',
         false,
-        { dialogClass: 'w-[min(calc(100vw_-_32px),720px)]!' },
+        {
+          description: 'Personal settings saved on this device. They do not change your community.',
+          dialogClass: 'w-[min(calc(100vw_-_32px),720px)]!',
+        },
       )
     }
     if (op === 'debug-panel') {
