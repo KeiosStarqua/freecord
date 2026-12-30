@@ -1,6 +1,7 @@
-// Public Native facade: owns the identity/room store, serializes calls and
-// composes the domain modules under ./native/. Domain logic lives in those
-// modules; this class keeps state, lifecycle and thin method delegates.
+// Public Native facade: owns the identity/room store, runs independent calls
+// concurrently (serializing writes per resource) and composes the domain
+// modules under ./native/. Domain logic lives in those modules; this class
+// keeps state, lifecycle and thin method delegates.
 import { Transport } from './transport.ts'
 import { Registry, compat } from './resolver.ts'
 import { refreshRegistry } from './release.ts'
@@ -43,6 +44,31 @@ export interface NativeOptions {
   opts?: any
 }
 
+// Snapshot/read-only ops must never wait behind a slow missing-contract probe.
+// Writes serialize only per room/global/state resource, so different rooms run
+// in parallel and reads/snapshots stay responsive.
+const CONCURRENT_OPS = new Set([
+  'snapshot',
+  'g-snapshot',
+  'g-lookup',
+  'rooms',
+  'lookup',
+  'history',
+  'discover-list',
+  'discover-info',
+  'invite',
+  'bans',
+])
+
+function callLock(op: string, p: any): string | null {
+  if (CONCURRENT_OPS.has(op)) return null
+  if (op.startsWith('g-')) return 'global'
+  if (['create', 'accept', 'claim', 'join-public'].includes(op)) return 'state'
+  if (op === 'discover-set' || op === 'apply') return p?.owner ? 'room:' + p.owner : 'state'
+  if (p?.room) return 'room:' + p.room
+  return 'state'
+}
+
 export class Native {
   url: string
   releaseWasm: Uint8Array | null
@@ -59,7 +85,8 @@ export class Native {
   listeners: Set<(id: string | null) => void>
   cache: Map<string, CachedDoc>
   changes: Map<string, number>
-  tail: Promise<any>
+  locks: Map<string, Promise<void>>
+  gEnsureTask: Promise<{ seed: string; owner: string }> | null
   bgTail: Promise<any>
   delivering: Map<string, Promise<any>>
   outbox: Map<string, OutboxRecord>
@@ -116,7 +143,8 @@ export class Native {
     this.listeners = new Set()
     this.cache = new Map()
     this.changes = new Map()
-    this.tail = Promise.resolve()
+    this.locks = new Map()
+    this.gEnsureTask = null
     this.bgTail = Promise.resolve()
     this.delivering = new Map()
     const outboxRecords = doc[OUTBOX_KEY]
@@ -192,8 +220,16 @@ export class Native {
     this.discoverNet?.close()
   }
   call(op: string, p: Record<string, any> = {}): Promise<any> {
-    const task = this.tail.then(() => this.dispatch(op, p))
-    this.tail = task.catch(() => {})
+    const run = (): Promise<any> => this.dispatch(op, p)
+    const key = callLock(op, p)
+    if (!key) return Promise.resolve().then(run)
+    const prev = this.locks.get(key) || Promise.resolve()
+    const task = prev.then(run)
+    const tail = task.catch(() => {})
+    this.locks.set(key, tail)
+    void tail.then(() => {
+      if (this.locks.get(key) === tail) this.locks.delete(key)
+    })
     return task
   }
   saveStore(): void {
@@ -433,8 +469,8 @@ export class Native {
   readAbsent(s: Scope, force = false) {
     return records.readAbsent(this, s, force)
   }
-  mailboxPeek(s: Scope) {
-    return globalOps.mailboxPeek(this, s)
+  mailboxPeek(s: Scope, timeoutMs = 0) {
+    return globalOps.mailboxPeek(this, s, timeoutMs)
   }
   roomMemberMap(room: string, u: User, doc: Doc | null) {
     return globalOps.roomMemberMap(this, room, u, doc)

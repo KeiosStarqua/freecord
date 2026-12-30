@@ -4,6 +4,7 @@ import { decrypt, encrypt, pair, policy, pub, row, scope, secret, sign, verify }
 import { memberUid } from '@freecord/web/model'
 import { bytes, check, isKey, mid, newId, now, validNick } from '../helpers.ts'
 import { dec } from '../transport.ts'
+import { markMissingPeek } from './paging.ts'
 
 // Global (room-independent) identity, contacts and mailbox.
 export function globalKey(host: Native): string {
@@ -22,10 +23,23 @@ export function linkFor(host: Native, room: string, memberKey: string): { uid: s
 
 // Current-generation only: avoids legacy probe migrations when a missing
 // mailbox should fall back to a shared community instead of waiting.
-export async function mailboxPeek(host: Native, s: Scope): Promise<Doc | null> {
+export async function mailboxPeek(host: Native, s: Scope, timeoutMs = 0): Promise<Doc | null> {
   const { id } = host.net.describe(s), cached = host.cache.get(id)
   if (cached && now() - cached.time < 45000) return cached.doc
-  const bytes = await host.net.peek(s)
+  let bytes
+  if (timeoutMs > 0) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      bytes = await Promise.race([
+        host.net.peek(s),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(Error('Profile lookup timed out')), timeoutMs)
+        }),
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
+  } else bytes = await host.net.peek(s)
   if (!bytes) return null
   const doc = dec(bytes)
   host.cache.set(id, { doc, time: now(), kind: s[2] })
@@ -100,7 +114,7 @@ export async function ensureRoomLink(host: Native, room: string, u: User): Promi
   )
 }
 
-export async function gEnsure(host: Native, nick?: string): Promise<{ seed: string; owner: string }> {
+async function ensureGlobal(host: Native, nick?: string): Promise<{ seed: string; owner: string }> {
   const seed = host.globalKey(), owner = pub(seed), u = { seed }
   const ids = scope(owner, 'identity')
   let idDoc = await host.readAbsent(ids)
@@ -113,14 +127,6 @@ export async function gEnsure(host: Native, nick?: string): Promise<{ seed: stri
     const doc = { p: pol, rows: [row(u, ids, pol, 'set', 'identity', data, t, t)] }
     await host.net.create(ids, doc)
     host.cache.set(host.net.describe(ids).id, { doc, time: now(), kind: ids[2] })
-    idDoc = doc
-  } else if (nick !== undefined) {
-    const cur = idDoc.rows.find((r) => r.who === owner && r.id === 'identity')
-    let old: any = {}
-    try {
-      old = JSON.parse(cur?.data || '{}')
-    } catch {}
-    if (old.display_name !== validNick(nick)) await host.gProfile({ display_name: validNick(nick) })
   }
   for (const kind of ['mailbox', 'contacts']) {
     const s = scope(owner, kind)
@@ -131,6 +137,28 @@ export async function gEnsure(host: Native, nick?: string): Promise<{ seed: stri
     host.cache.set(host.net.describe(s).id, { doc, time: now(), kind: s[2] })
   }
   return { seed, owner }
+}
+
+export function gEnsure(host: Native, nick?: string): Promise<{ seed: string; owner: string }> {
+  if (!host.gEnsureTask) {
+    const task = ensureGlobal(host, nick).finally(() => {
+      if (host.gEnsureTask === task) host.gEnsureTask = null
+    })
+    host.gEnsureTask = task
+    return task
+  }
+  const pending = host.gEnsureTask
+  if (nick === undefined) return pending
+  return pending.then(async (res) => {
+    const s = scope(res.owner, 'identity'), d = await host.readAbsent(s)
+    const cur = d?.rows.find((r) => r.who === res.owner && r.id === 'identity')
+    let old: any = {}
+    try {
+      old = JSON.parse(cur?.data || '{}')
+    } catch {}
+    if (old.display_name !== validNick(nick)) await host.gProfile({ display_name: validNick(nick) })
+    return res
+  })
 }
 
 export async function gMail(
@@ -217,13 +245,24 @@ export async function gProfile(host: Native, p: any = {}): Promise<{ display_nam
   return { display_name: obj.display_name, bio: obj.bio }
 }
 
+const LOOKUP_TIMEOUT_MS = 6000
+
 export async function gLookup(
   host: Native,
   p: any = {},
+  timeoutMs = LOOKUP_TIMEOUT_MS,
 ): Promise<{ key: string; profile: { display_name: string; bio: string } | null }> {
   check(isKey(p.key), 'Invalid key')
-  const s = scope(p.key, 'identity'), d = await host.readAbsent(s)
-  if (!d) return { key: p.key, profile: null }
+  const s = scope(p.key, 'identity'), key = s.join('/'), t = Date.now()
+  if ((host.missingPeek.get(key) || 0) > t) return { key: p.key, profile: null }
+  // Current-generation peek with a short bound: looking up an unknown User ID
+  // must not wait minutes for missing-contract GETs + legacy migration probes.
+  const d = await host.mailboxPeek(s, timeoutMs)
+  if (!d) {
+    markMissingPeek(host, key, t)
+    return { key: p.key, profile: null }
+  }
+  host.missingPeek.delete(key)
   const r = d.rows
     .filter((x) => x.who === p.key && x.id === 'identity')
     .sort((a, b) => b.rev - a.rev || b.sig.localeCompare(a.sig))[0]
