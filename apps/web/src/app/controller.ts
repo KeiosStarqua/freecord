@@ -10,6 +10,7 @@ import { formatFileSize } from '../format.ts'
 import { consumeIncomingUrl } from '../shell-url.ts'
 import { Voice } from '../voice.ts'
 import { onShellMessage } from 'freenet-shell-bridge'
+import { parseShellHash } from '@freecord/transport/shell-hash'
 import type { ReactNode } from 'react'
 import {
   MAX_DM_BYTES,
@@ -2175,7 +2176,8 @@ export class FreecordController {
       this.pendingInvite = invite
       return this.handle('join')
     }
-    const [r, , id] = location.hash.slice(1).split('/')
+    const legacy = location.hash.startsWith('#vault=') ? '' : location.hash.slice(1)
+    const [r, , id] = legacy.split('/')
     if (id && this.rooms.some((x: any) => x.owner_key === r)) {
       if (r !== this.room) await this.boot(r)
       this.go(id)
@@ -3044,6 +3046,7 @@ export class FreecordController {
     window.addEventListener('hashchange', this.onHashChange)
     onShellMessage((msg) => {
       if (msg.type !== 'hash' || !msg.hash.startsWith('#')) return
+      if (parseShellHash(msg.hash).route) return
       try {
         history.replaceState(null, '', location.pathname + location.search + msg.hash)
       } catch {}

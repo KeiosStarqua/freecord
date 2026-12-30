@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { consumeIncomingUrl, stripGatewayParams } from '../apps/web/src/shell-url.ts'
+import { buildShellHash, parseShellHash } from '../packages/transport/src/shell-hash.ts'
 
 test('stripGatewayParams drops gateway-only query params and keeps app state', () => {
   assert.equal(stripGatewayParams('/web/site/?__sandbox=1'), '/web/site/')
@@ -39,4 +40,15 @@ test('consumeIncomingUrl reads legacy invite hashes and strips bare gateway para
     invite: '',
     href: '/web/site/#room/channel',
   })
+})
+
+test('shell hash keeps vault token and app route in one fragment', () => {
+  assert.deepEqual(parseShellHash('#vault=k.abc'), { vault: '#vault=k.abc', route: '' })
+  assert.deepEqual(parseShellHash('#vault=k.abc&r=/dm/uid'), { vault: '#vault=k.abc', route: '/dm/uid' })
+  assert.deepEqual(parseShellHash('#/discover'), { vault: '', route: '/discover' })
+  assert.deepEqual(parseShellHash('#join=FC2.x'), { vault: '', route: '' })
+  assert.equal(buildShellHash('#vault=k.abc', '/'), '#vault=k.abc')
+  assert.equal(buildShellHash('#vault=k.abc', '/dm/uid'), '#vault=k.abc&r=/dm/uid')
+  assert.equal(buildShellHash('', '/discover'), '#/discover')
+  assert.equal(buildShellHash('', '/'), '')
 })

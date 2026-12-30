@@ -9,7 +9,8 @@ import preserveWasm from '../../contract-artifacts/dist/freecord-preserve-delega
 import mediaWasm from '../../contract-artifacts/dist/freecord-media-object.wasm'
 import discoverWasm from '../../contract-artifacts/dist/freecord-discover.wasm'
 import contracts from '../../contract-artifacts/contracts.json'
-import { isFreenetShell, setFavicon, setHash } from 'freenet-shell-bridge'
+import { isFreenetShell, setFavicon } from 'freenet-shell-bridge'
+import { initShellVault, setShellVault } from './shell-hash.ts'
 import { Native } from './native.ts'
 
 const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/v1/contract/command'
@@ -18,12 +19,13 @@ const b64ToBytes = (s: string): Uint8Array => {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0))
 }
 let data: Record<string, unknown> = {}
-const auto = location.hash.match(/^#vault=k\.([A-Za-z0-9_-]{43})$/)
-const salt = location.hash.match(/^#vault=([A-Za-z0-9_-]{16,64})$/)
-if (location.hash.startsWith('#vault=') && !auto && !salt) {
+const shellHash = initShellVault(location.hash)
+const auto = shellHash.vault.match(/^#vault=k\.([A-Za-z0-9_-]{43})$/)
+const salt = shellHash.vault.match(/^#vault=([A-Za-z0-9_-]{16,64})$/)
+if (shellHash.vault.startsWith('#vault=') && !auto && !salt) {
   // Migrate the pre-contract fragment that stored the identity JSON directly.
   try {
-    const out = JSON.parse(new TextDecoder().decode(b64ToBytes(location.hash.slice(7))))
+    const out = JSON.parse(new TextDecoder().decode(b64ToBytes(shellHash.vault.slice(7))))
     if (out && typeof out === 'object' && !Array.isArray(out)) data = out
   } catch {}
 }
@@ -49,12 +51,12 @@ client.onVaultToken = (token) => {
   client.vaultToken = token
   client.vaultSalt = ''
   client.rememberVaultToken(token)
-  if (isFreenetShell()) setHash('#vault=k.' + token)
+  if (isFreenetShell()) setShellVault('#vault=k.' + token)
 }
 client.onVaultSalt = (salt) => {
   client.vaultSalt = salt
   client.vaultToken = ''
-  if (isFreenetShell()) setHash('#vault=' + salt)
+  if (isFreenetShell()) setShellVault('#vault=' + salt)
 }
 if (isFreenetShell()) {
   // The Freenet gateway shell cannot see the iframe's <link rel="icon">, so

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ButtonHTMLAttributes } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
+import { isFreenetShell, onShellMessage } from 'freenet-shell-bridge'
+import { parseShellHash, setShellRoute } from '@freecord/transport/shell-hash'
 import { Icon } from '../shared/Icon.tsx'
 import { ControllerContext } from '../shared/controller-context.tsx'
 import { Modal } from '../features/modal/Modal.tsx'
@@ -70,23 +72,64 @@ function parseRoute(pathname: string): AppRoute {
   return { home: true, peer, discover: false }
 }
 
+function routePath(route: AppRoute): string {
+  if (route.discover) return '/discover'
+  if (!route.home) return '/'
+  return route.peer ? '/dm/' + encodeURIComponent(route.peer) : '/dm'
+}
+
 export function FreecordApp() {
   const pathname = useLocation().pathname
   const navigate = useNavigate()
   const route = parseRoute(pathname)
   const [controller] = useState(() => new FreecordController())
-  controller.navigateTo = (target) => {
-    if (target.discover) navigate({ to: '/discover' })
-    else if (!target.home) navigate({ to: '/' })
-    else if (target.peer) navigate({ to: '/dm/$peer', params: { peer: target.peer } })
-    else navigate({ to: '/dm' })
+  const go = (target: AppRoute, replace = false) => {
+    if (target.discover) navigate({ to: '/discover', replace })
+    else if (!target.home) navigate({ to: '/', replace })
+    else if (target.peer) navigate({ to: '/dm/$peer', params: { peer: target.peer }, replace })
+    else navigate({ to: '/dm', replace })
   }
+  controller.navigateTo = (target) => go(target)
   useSyncExternalStore(
     controller.subscribe,
     () => controller.version,
     () => controller.version,
   )
   const chatRef = useRef<HTMLElement>(null)
+  const shellBooted = useRef(false)
+  const pendingShellRoute = useRef('')
+
+  useEffect(() => {
+    if (!isFreenetShell()) return
+    const fromHash = parseShellHash(window.location.hash).route
+    if (fromHash && fromHash !== pathname) {
+      pendingShellRoute.current = fromHash
+      go(parseRoute(fromHash), true)
+      return
+    }
+    shellBooted.current = true
+    setShellRoute(routePath(route))
+  }, [])
+
+  useEffect(() => {
+    if (!isFreenetShell()) return
+    const path = routePath(route)
+    if (!shellBooted.current) {
+      if (!pendingShellRoute.current || path !== pendingShellRoute.current) return
+      shellBooted.current = true
+    }
+    setShellRoute(path)
+  }, [route.home, route.peer, route.discover])
+
+  useEffect(() => {
+    if (!isFreenetShell()) return
+    return onShellMessage((msg) => {
+      if (msg.type !== 'hash') return
+      const parsed = parseShellHash(msg.hash)
+      if (!parsed.vault && !parsed.route) return
+      go(parseRoute(parsed.route || '/'), true)
+    })
+  }, [])
 
   useEffect(() => {
     controller.applyRoute(route)
