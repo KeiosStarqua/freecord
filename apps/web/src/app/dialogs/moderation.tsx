@@ -132,6 +132,25 @@ export const communityRulesForm = (rules: string): ReactNode => (
   <p className="content">{rules || 'No rules set.'}</p>
 )
 
+export interface PreserveStatus {
+  room?: string
+  enabled: boolean
+  channels?: string[] | null
+  updated_at?: number | null
+  delegate: boolean
+  delegate_scopes?: string[]
+  last_check: {
+    at: number
+    available: number
+    missing: number
+    corrupt: number
+    changed: number
+    repaired: string[]
+    skipped_changed: string[]
+    failed: { logical_id: string; error: string }[]
+  } | null
+}
+
 export const communitySettingsForm = ({
   name,
   rules,
@@ -143,6 +162,8 @@ export const communitySettingsForm = ({
   category,
   tags,
   language,
+  preserve,
+  preserveStatus,
 }: {
   name: string
   rules: string
@@ -154,6 +175,8 @@ export const communitySettingsForm = ({
   category: string
   tags: string
   language: string
+  preserve: boolean
+  preserveStatus: PreserveStatus
 }): ReactNode => (
   <>
     <TextField label="Name" name="name" value={name} />
@@ -188,6 +211,21 @@ export const communitySettingsForm = ({
     <small>
       Listings are public. Applications are encrypted for the owner. The message size setting applies to this client.
     </small>
+    <CheckField label="Preserve channel history on this node (opt-in)" name="preserve" checked={preserve} />
+    <small>
+      Periodically checks and keeps local copies of this community's history while this node is running. Requires
+      Background permission from the node. Does not guarantee data stays on the network forever.
+    </small>
+    {preserve ? (
+      <small>
+        {preserveStatus.last_check
+          ? `Last check ${new Date(preserveStatus.last_check.at).toLocaleString()}: ${preserveStatus.last_check.available} available, ${preserveStatus.last_check.missing} missing, ${preserveStatus.last_check.corrupt} corrupt, ${preserveStatus.last_check.changed} changed, ${preserveStatus.last_check.repaired.length} repaired, ${preserveStatus.last_check.failed.length} failed.`
+          : 'Not checked yet.'}
+      </small>
+    ) : null}
+    {!preserveStatus.delegate ? (
+      <small>Background preservation is unavailable on this node; local backup and manual refresh still work.</small>
+    ) : null}
   </>
 )
 

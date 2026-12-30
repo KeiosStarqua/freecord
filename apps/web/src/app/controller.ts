@@ -47,7 +47,7 @@ import {
   reportForm, memberReportsForm, deputyActionsForm, applicationsForm, communityAccessForm, invitePeopleForm,
   leaveCommunityForm, communityRulesForm, communitySettingsForm, rolesModerationForm, filteredWordsForm, roleForm,
   assignRoleForm, historyPageForm, timeoutForm, memberActionForm, restoreMemberForm, bansForm, communityChangesForm,
-  peerForm, removeChannelForm, removeMessageForm,
+  peerForm, removeChannelForm, removeMessageForm, type PreserveStatus,
 } from './dialogs/moderation.tsx'
 import {
   channelDialog,
@@ -1482,6 +1482,13 @@ export class FreecordController {
       },
     )
   }
+  async preserveStatus(): Promise<PreserveStatus> {
+    try {
+      return await this.api('preserve-status')
+    } catch {
+      return { enabled: false, delegate: false, delegate_scopes: [], last_check: null }
+    }
+  }
   async write(op: string, p: any = {}): Promise<any> {
     const out = await this.api(op, p)
     try {
@@ -2552,7 +2559,8 @@ export class FreecordController {
       )
     if (op === 'rules')
       return this.dialog('Community rules', communityRulesForm(m.space.rules || 'No rules set.'))
-    if (op === 'settings')
+    if (op === 'settings') {
+      const status = await this.preserveStatus()
       return this.dialog(
         'Community settings',
         communitySettingsForm({
@@ -2566,10 +2574,16 @@ export class FreecordController {
           category: m.space.discoverCategory || 'other',
           tags: (m.space.discoverTags || []).join(', '),
           language: m.space.discoverLanguage || '',
+          preserve: status.enabled,
+          preserveStatus: status,
         }),
         async (v: any) => {
           if (+v.size < 1000 || +v.size > 64000) throw Error('Use 1,000 to 64,000 bytes')
           const meta = discoverMeta(v)
+          if (!!v.preserve !== !!status.enabled) {
+            if (v.preserve) await this.api('preserve-enable')
+            else await this.api('preserve-disable')
+          }
           await this.manifest('Changed community settings', (s: any) => {
             s.listed = !!v.listed
             s.openRequests = !!v.requests
@@ -2587,6 +2601,7 @@ export class FreecordController {
           this.update()
         },
       )
+    }
     if (op === 'roles')
       return this.dialog(
         'Roles & moderation',
