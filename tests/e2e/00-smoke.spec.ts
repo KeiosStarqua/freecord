@@ -3,6 +3,15 @@ import { spec, assert, channel, send, click } from './harness.ts';
 await spec('smoke', async (lab) => {
   const { page } = await lab.open(0);
   await page.locator('#side').getByText('Orbit Studio').first().waitFor();
+  const room = page.locator('#rail [data-act="room"]').first();
+  const owner = await room.getAttribute('data-id');
+  assert.ok(owner);
+  await click(page, 'home', '#rail');
+  await page.waitForURL(/\/dm$/);
+  await room.click();
+  await page.waitForFunction((p) => location.pathname === p, '/c/' + encodeURIComponent(owner));
+  await page.locator('#side .hero').getByText('Orbit Studio').first().waitFor();
+  lab.step('clicking a community routes to /c/<owner>');
   await channel(page, 'general');
   await send(page, 'e2e smoke ping');
   assert.ok(await page.locator('#draft').isVisible());

@@ -18,7 +18,8 @@ import { ActionProvider, useAct } from '@freecord/ui/freecord/primitives'
 import { ComposerAddMenu } from '@freecord/ui/freecord/composer-menu'
 import { ChatComposer } from '@freecord/ui/freecord/chat'
 import { compatBanner } from '../compat.ts'
-import { FreecordController, type AppRoute } from './controller.ts'
+import { FreecordController } from './controller.ts'
+import { parseRoute, routePath, type AppRoute } from './route.ts'
 
 function UpgradeBanner({ controller }: { controller: FreecordController }) {
   const banner = compatBanner(controller.compatStatus, controller.compatDismissed)
@@ -61,41 +62,9 @@ function ActButton({
   )
 }
 
-function parseRoute(pathname: string): AppRoute {
-  if (pathname === '/discover' || pathname === '/discover/')
-    return { home: false, peer: '', discover: true, settings: false, settingsSection: '', about: false }
-  const settingsMatch = pathname.match(/^\/settings(?:\/([^/]+))?\/?$/)
-  if (settingsMatch)
-    return {
-      home: false,
-      peer: '',
-      discover: false,
-      settings: true,
-      settingsSection: parseSettingsSection(settingsMatch[1]) || 'general',
-      about: false,
-    }
-  if (pathname === '/about' || pathname === '/about/')
-    return { home: false, peer: '', discover: false, settings: false, settingsSection: '', about: true }
-  const match = pathname.match(/^\/dm(?:\/([^/]+))?\/?$/)
-  if (!match)
-    return { home: false, peer: '', discover: false, settings: false, settingsSection: '', about: false }
-  let peer = match[1] || ''
-  try {
-    peer = decodeURIComponent(peer)
-  } catch {}
-  return { home: true, peer, discover: false, settings: false, settingsSection: '', about: false }
-}
-
-function routePath(route: AppRoute): string {
-  if (route.about) return '/about'
-  if (route.settings) return '/settings/' + (parseSettingsSection(route.settingsSection) || 'general')
-  if (route.discover) return '/discover'
-  if (!route.home) return '/'
-  return route.peer ? '/dm/' + encodeURIComponent(route.peer) : '/dm'
-}
-
 export function FreecordApp() {
-  const pathname = useLocation().pathname
+  const location = useLocation()
+  const pathname = location.pathname
   const navigate = useNavigate()
   const route = parseRoute(pathname)
   const [controller] = useState(() => new FreecordController())
@@ -108,6 +77,7 @@ export function FreecordApp() {
         replace,
       })
     else if (target.discover) navigate({ to: '/discover', replace })
+    else if (target.room) navigate({ to: '/$', params: { _splat: 'c/' + target.room }, replace })
     else if (!target.home) navigate({ to: '/', replace })
     else if (target.peer) navigate({ to: '/dm/$peer', params: { peer: target.peer }, replace })
     else navigate({ to: '/dm', replace })
@@ -131,18 +101,19 @@ export function FreecordApp() {
       return
     }
     shellBooted.current = true
-    setShellRoute(routePath(route))
+    setShellRoute(location.pathname + location.searchStr)
   }, [])
 
+  // Mirror every router location change to the parent Freenet shell URL.
   useEffect(() => {
     if (!isFreenetShell()) return
-    const path = routePath(route)
+    const path = location.pathname + location.searchStr
     if (!shellBooted.current) {
       if (!pendingShellRoute.current || path !== pendingShellRoute.current) return
       shellBooted.current = true
     }
     setShellRoute(path)
-  }, [route.home, route.peer, route.discover, route.settings, route.settingsSection, route.about])
+  }, [location.href])
 
   useEffect(() => {
     if (!route.settings) return
@@ -163,7 +134,7 @@ export function FreecordApp() {
 
   useEffect(() => {
     controller.applyRoute(route)
-  }, [controller, route.home, route.peer, route.discover, route.settings, route.settingsSection, route.about])
+  }, [controller, route.home, route.peer, route.discover, route.settings, route.settingsSection, route.about, route.room])
 
   useEffect(() => {
     controller.init().catch((e) => controller.error(e))

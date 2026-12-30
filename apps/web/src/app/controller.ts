@@ -28,6 +28,7 @@ import {
 import { homeProfileForm } from '../features/home/ProfileForm.tsx'
 import { discoverPublishForm, hideDiscoverForm } from '../features/discover/PublishForm.tsx'
 import { parseSettingsSection, type PreserveStatus } from '../features/settings/model.ts'
+import type { AppRoute } from './route.ts'
 import {
   addCommunityForm,
   applyCommunityForm,
@@ -150,14 +151,7 @@ type KeyLike = {
   preventDefault(): void
 }
 type PasteLike = { clipboardData?: { files?: FileList | null } | null; preventDefault(): void }
-export type AppRoute = {
-  home: boolean
-  peer: string
-  discover: boolean
-  settings: boolean
-  settingsSection: string
-  about: boolean
-}
+export type { AppRoute } from './route.ts'
 
 export class FreecordController {
   version = 0
@@ -210,6 +204,7 @@ export class FreecordController {
     settings: false,
     settingsSection: '',
     about: false,
+    room: '',
   }
   navigateTo: ((route: AppRoute) => void) | null = null
   g: HomeView | null = null
@@ -898,6 +893,7 @@ export class FreecordController {
             settings: false,
             settingsSection: '',
             about: true,
+            room: '',
           })
           this.titleState()
           this.emit()
@@ -919,6 +915,7 @@ export class FreecordController {
             settings: false,
             settingsSection: '',
             about: false,
+            room: '',
           })
           this.titleState()
           this.emit()
@@ -940,6 +937,7 @@ export class FreecordController {
           settings: false,
           settingsSection: '',
           about: false,
+          room: '',
         })
         this.titleState()
         this.emit()
@@ -961,7 +959,7 @@ export class FreecordController {
         return
       }
       const target =
-        [to, this.get('last', ''), this.rooms.find((x: any) => x.name === 'Orbit Studio')?.owner_key].find((id: any) =>
+        [to, this.route.room, this.get('last', ''), this.rooms.find((x: any) => x.name === 'Orbit Studio')?.owner_key].find((id: any) =>
           this.rooms.some((x: any) => x.owner_key === id),
         ) || this.rooms[0].owner_key
       if (target !== this.room || !this.m) {
@@ -979,6 +977,7 @@ export class FreecordController {
             settings: false,
             settingsSection: '',
             about: false,
+            room: target,
           })
         const switching = !!this.room && target !== this.room
         const cached = this.snapshots.get(target)
@@ -1016,6 +1015,7 @@ export class FreecordController {
             settings: false,
             settingsSection: '',
             about: false,
+            room: target,
           })
         await this.refresh(true)
       }
@@ -1030,6 +1030,7 @@ export class FreecordController {
             settings: false,
             settingsSection: '',
             about: false,
+            room: target,
           })
         }
       }
@@ -1206,7 +1207,8 @@ export class FreecordController {
       this.route.discover === target.discover &&
       this.route.settings === target.settings &&
       this.route.settingsSection === target.settingsSection &&
-      this.route.about === target.about
+      this.route.about === target.about &&
+      this.route.room === target.room
     this.route = target
     if (!same) this.navigateTo?.(target)
   }
@@ -1217,7 +1219,8 @@ export class FreecordController {
       target.discover === this.route.discover &&
       target.settings === this.route.settings &&
       target.settingsSection === this.route.settingsSection &&
-      target.about === this.route.about
+      target.about === this.route.about &&
+      target.room === this.route.room
     )
       return
     this.route = target
@@ -1259,6 +1262,25 @@ export class FreecordController {
       this.openHome(target.peer, false)
       return
     }
+    if (target.room) {
+      const wasOverlay = this.discover || this.home || this.settings || this.about
+      this.discover = false
+      this.home = false
+      this.settings = false
+      this.about = false
+      this.gPeer = ''
+      this.showSide = false
+      this.showPeople = false
+      if (this.room !== target.room || !this.m) {
+        this.boot(target.room).catch((e: any) => this.error(e))
+        return
+      }
+      if (wasOverlay) {
+        this.titleState()
+        this.update()
+      }
+      return
+    }
     if (this.discover || this.home || this.settings || this.about) {
       this.discover = false
       this.home = false
@@ -1294,6 +1316,7 @@ export class FreecordController {
         settings: false,
         settingsSection: '',
         about: false,
+        room: '',
       })
     this.gActionError = ''
     this.gActionErrorTitle = ''
@@ -1325,6 +1348,7 @@ export class FreecordController {
         settings: false,
         settingsSection: '',
         about: false,
+        room: '',
       })
     this.titleState()
     this.emit()
@@ -1363,6 +1387,7 @@ export class FreecordController {
         settings: true,
         settingsSection: next,
         about: false,
+        room: '',
       })
     this.titleState()
     this.emit()
@@ -1389,6 +1414,7 @@ export class FreecordController {
         settings: false,
         settingsSection: '',
         about: false,
+        room: this.room,
       })
     this.titleState()
     this.emit()
@@ -1414,6 +1440,7 @@ export class FreecordController {
         settings: false,
         settingsSection: '',
         about: true,
+        room: '',
       })
     this.titleState()
     this.emit()
@@ -1437,6 +1464,7 @@ export class FreecordController {
         settings: false,
         settingsSection: '',
         about: false,
+        room: this.room,
       })
     this.titleState()
     this.emit()
@@ -2717,6 +2745,7 @@ export class FreecordController {
         settings: false,
         settingsSection: '',
         about: false,
+        room: id,
       })
       if (id === this.room && this.m) return this.selectDest('general')
       return this.boot(id)

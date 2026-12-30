@@ -14,7 +14,7 @@ Trang thông tin ứng dụng ở route `/about` (mở trực tiếp bằng `#va
 ## Local Contracts
 
 - Build lấy từ `__FREECORD_VERSION__` do `vite.config.ts` tiêm (`<git short hash> <UTC build time>`); nút Copy gọi `controller.copy(value)` (trả `true` khi clipboard thành công, `false` khi mở dialog copy tay).
-- Route `/about` khai báo ở `src/routes/about.tsx` + `routeTree.gen.ts`; `App.tsx` parse/routePath/go và render About theo `c.about`; controller giữ field `about`, method `openAbout`/`closeAbout`, action `about-page`/`about-back`; `boot()` giữ route khi reload (`keepAbout`) và trang chạy được cả khi chưa có cộng đồng (back về Home) hoặc đã có cộng đồng (back về community).
+- Route `/about` khai báo ở `src/routes/about.tsx` + `routeTree.gen.ts`; `src/app/route.ts` parse/routePath (dùng ở `App.tsx`/`controller.ts`) và `App.tsx` render About theo `c.about`; controller giữ field `about`, method `openAbout`/`closeAbout`, action `about-page`/`about-back`; `boot()` giữ route khi reload (`keepAbout`) và trang chạy được cả khi chưa có cộng đồng (back về Home) hoặc đã có cộng đồng (back về community).
 - Hook: `#about-page`, `#about-build`, `#about-copy-build`, `data-act="about-back"`, `data-act="about-page"` (rail + Preferences).
 - Không còn badge nổi ở góc màn hình; không thêm luật vào `ui.css`, icon dùng bộ nhúng hiện có.
 

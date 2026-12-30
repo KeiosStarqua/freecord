@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { consumeIncomingUrl, stripGatewayParams } from '../apps/web/src/shell-url.ts'
 import { buildShellHash, parseShellHash } from '../packages/transport/src/shell-hash.ts'
+import { parseRoute, routePath } from '../apps/web/src/app/route.ts'
 
 test('stripGatewayParams drops gateway-only query params and keeps app state', () => {
   assert.equal(stripGatewayParams('/web/site/?__sandbox=1'), '/web/site/')
@@ -53,4 +54,18 @@ test('shell hash keeps vault token and app route in one fragment', () => {
   assert.equal(buildShellHash('#vault=k.abc', '/about'), '#vault=k.abc&r=/about')
   assert.equal(buildShellHash('', '/discover'), '#/discover')
   assert.equal(buildShellHash('', '/'), '')
+})
+
+test('community route keeps the selected community in the iframe URL', () => {
+  const route = parseRoute('/c/tun27_owner')
+  assert.equal(route.room, 'tun27_owner')
+  assert.equal(route.home, false)
+  assert.equal(routePath(route), '/c/tun27_owner')
+  assert.equal(routePath(parseRoute('/')), '/')
+  assert.equal(routePath(parseRoute('/dm/u-123')), '/dm/u-123')
+  assert.equal(routePath(parseRoute('/discover')), '/discover')
+  assert.equal(routePath(parseRoute('/about')), '/about')
+  assert.equal(routePath(parseRoute('/settings/access')), '/settings/access')
+  assert.equal(parseRoute('/c/a%20b').room, 'a b')
+  assert.equal(routePath(parseRoute('/c/a%20b')), '/c/a%20b')
 })
