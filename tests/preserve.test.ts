@@ -269,6 +269,27 @@ test('dispatch routes preserve ops and validates the room', async () => {
   await assert.rejects(() => h.n.call('preserve-enable', { room: 'short' }), /Unknown community/)
 })
 
+test('preserve-status does not contact/register the delegate until a room is enabled', async () => {
+  const h = makeHost()
+  let gets = 0
+  h.n.preserveDelegate = {
+    async getScopes() {
+      gets++
+      return []
+    },
+    async setScopes() {},
+    async clear() {},
+  }
+  const status = await h.n.preserveStatus(ROOM)
+  assert.equal(status.enabled, false)
+  assert.equal(status.delegate, true)
+  assert.equal(gets, 0)
+  const off = makeHost({ preserveWasm: null })
+  off.n.preserveDelegate = undefined
+  const statusOff = await off.n.preserveStatus(ROOM)
+  assert.equal(statusOff.delegate, false)
+})
+
 test('PreserveDelegate speaks the get/set/clear JSON protocol and registers once', async () => {
   const requests: any[] = []
   const replies: any[] = []

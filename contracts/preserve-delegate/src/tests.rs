@@ -146,9 +146,12 @@ fn rejects_bad_requests() {
     ] {
         assert_eq!(s(handle(&mut m, app, &set(&[bad]))), r#"{"ok":false,"error":"scope"}"#);
     }
-    // 129 ids exceed MAX_REQUEST (2048 bytes), so size is rejected first.
-    let too_many: Vec<String> = (0..=MAX_SCOPES).map(|_| id(1)).collect();
-    assert_eq!(s(handle(&mut m, app, &set(&too_many))), r#"{"ok":false,"error":"size"}"#);
+    // One id past MAX_SCOPES is rejected by the count check.
+    let too_many: Vec<String> = (0..=MAX_SCOPES)
+        .map(|_| id(1))
+        .chain(std::iter::once(id(2)))
+        .collect();
+    assert_eq!(s(handle(&mut m, app, &set(&too_many))), r#"{"ok":false,"error":"scope"}"#);
     let big = vec![b' '; MAX_REQUEST + 1];
     assert_eq!(s(handle(&mut m, app, &big)), r#"{"ok":false,"error":"size"}"#);
     assert!(m.0.is_empty());
@@ -197,10 +200,10 @@ fn requested_ids(out: &[OutboundDelegateMsg]) -> Vec<String> {
 #[test]
 fn wakeup_collects_requests_bounded_and_deterministic() {
     let mut m = Mem::default();
-    assert!(wakeup_requests(&m).is_empty());
+    assert!(wakeup_requests(&mut m).is_empty());
     handle(&mut m, Some(&[2u8; 32]), &set(&[id(2), id(1)]));
     handle(&mut m, Some(&[1u8; 32]), &set(&[id(1), id(3)]));
-    let out = wakeup_requests(&m);
+    let out = wakeup_requests(&mut m);
     assert_eq!(out.len(), 6);
     let mut ids = requested_ids(&out);
     ids.sort();
@@ -212,31 +215,44 @@ fn wakeup_collects_requests_bounded_and_deterministic() {
         assert!(matches!(pair[0], OutboundDelegateMsg::GetContractRequest(_)));
         assert!(matches!(pair[1], OutboundDelegateMsg::SubscribeContractRequest(_)));
     }
-    // Bounded to MAX_REQUESTS across apps (40 ids per app fits in MAX_REQUEST).
-    for tag in 0..=1u8 {
-        let ids: Vec<String> = (0..40u8)
-            .map(|i| ContractInstanceId::new([tag * 40 + i; 32]).encode())
-            .collect();
-        handle(&mut m, Some(&[9 + tag; 32]), &set(&ids));
-    }
-    let out = wakeup_requests(&m);
-    assert_eq!(out.len(), MAX_REQUESTS * 2);
+    // Bounded to MAX_REQUESTS per wake-up and rotates through the rest.
+    let mut m2 = Mem::default();
+    let many: Vec<String> = (0..200u16)
+        .map(|i| {
+            let mut b = [0u8; 32];
+            b[0] = i as u8;
+            b[1] = (i >> 8) as u8;
+            ContractInstanceId::new(b).encode()
+        })
+        .collect();
+    handle(&mut m2, Some(&[9u8; 32]), &set(&many));
+    let first = requested_ids(&wakeup_requests(&mut m2));
+    assert_eq!(first.len(), MAX_REQUESTS);
+    let second = requested_ids(&wakeup_requests(&mut m2));
+    assert_eq!(second.len(), MAX_REQUESTS);
+    assert!(!second.contains(&first[0]));
+    let third = requested_ids(&wakeup_requests(&mut m2));
+    let fourth = requested_ids(&wakeup_requests(&mut m2));
+    let mut seen: Vec<String> = [first, second, third, fourth].concat();
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), 200);
 }
 
 #[test]
 fn wakeup_ignores_corrupt_secrets() {
     let mut m = Mem::default();
     m.0.insert(APPS_KEY.to_vec(), b"not json".to_vec());
-    assert!(wakeup_requests(&m).is_empty());
+    assert!(wakeup_requests(&mut m).is_empty());
 
     let app = [1u8; 32];
     m.0.insert(APPS_KEY.to_vec(), format!("[\"{}\",\"zz\",\"{}\"]", encode_hex(&app), encode_hex(&[2u8; 32])).into_bytes());
     m.0.insert(secret_key(&app), b"broken".to_vec());
     m.0.insert(secret_key(&[2u8; 32]), br#"["not-an-id","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]"#.to_vec());
-    assert!(wakeup_requests(&m).is_empty());
+    assert!(wakeup_requests(&mut m).is_empty());
 
     m.0.insert(secret_key(&[2u8; 32]), format!("[\"{}\"]", id(5)).into_bytes());
-    assert_eq!(requested_ids(&wakeup_requests(&m)), vec![id(5)]);
+    assert_eq!(requested_ids(&wakeup_requests(&mut m)), vec![id(5)]);
 }
 
 #[test]

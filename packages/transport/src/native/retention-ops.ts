@@ -102,11 +102,19 @@ export async function preserveScopes(
   return { scopes: uniqueScopes(scopes), channels: picked.map((c) => c.id) }
 }
 
+const MAX_DELEGATE_SCOPES = 256
+
 export function preserveClient(host: Native): PreserveDelegate | null {
   return host.preserveWasm ? (host.preserveDelegate ||= new PreserveDelegate(host.net, host.preserveWasm)) : null
 }
 
-async function preserveDelegateState(host: Native): Promise<{ delegate: boolean; delegate_scopes: string[] }> {
+async function preserveDelegateState(
+  host: Native,
+  query: boolean,
+): Promise<{ delegate: boolean; delegate_scopes: string[] }> {
+  if (!host.preserveWasm) return { delegate: false, delegate_scopes: [] }
+  // Do not register the background delegate just because settings were opened.
+  if (!query) return { delegate: true, delegate_scopes: [] }
   const client = preserveClient(host)
   if (!client) return { delegate: false, delegate_scopes: [] }
   try {
@@ -131,7 +139,8 @@ async function syncPreserveDelegate(host: Native, current?: { room: string; scop
       if (Array.isArray(item?.scope) && item.scope.length === 4) ids.add(host.net.describe(item.scope as Scope).id)
     }
   }
-  const list = sorted([...ids])
+  // shortcut: one delegate set is capped at 256 ids; larger rooms need a chunked protocol.
+  const list = sorted([...ids]).slice(0, MAX_DELEGATE_SCOPES)
   const client = preserveClient(host)
   if (!client) return
   try {
@@ -143,7 +152,8 @@ async function syncPreserveDelegate(host: Native, current?: { room: string; scop
 export async function preserveStatus(host: Native, room: string, _u?: User) {
   const st = host.preserve?.[room]
   const active = !!st?.enabled
-  const delegate = await preserveDelegateState(host)
+  const anyEnabled = Object.values(host.preserve || {}).some((x: any) => x?.enabled)
+  const delegate = await preserveDelegateState(host, active || anyEnabled)
   return {
     room,
     enabled: active,

@@ -6,14 +6,15 @@
 use freenet_stdlib::prelude::*;
 use serde::Deserialize;
 
-const MAX_REQUEST: usize = 2048;
-const MAX_SCOPES: usize = 128;
+const MAX_REQUEST: usize = 16384;
+const MAX_SCOPES: usize = 256;
 const MAX_APPS: usize = 64;
 const MAX_REQUESTS: usize = 64;
 const MIN_ID_LEN: usize = 32;
 const MAX_ID_LEN: usize = 44;
 const KEY_PREFIX: &[u8] = b"freecord.preserve.scopes.v1:";
 const APPS_KEY: &[u8] = b"freecord.preserve.apps.v1";
+const CURSOR_KEY: &[u8] = b"freecord.preserve.cursor.v1";
 const WAKEUP_TAG: &[u8] = b"preserve";
 
 #[derive(Deserialize)]
@@ -198,13 +199,12 @@ fn handle(store: &mut impl Secrets, app: Option<&[u8]>, raw: &[u8]) -> Vec<u8> {
 }
 
 /// Collect bounded, deterministic GET+SUBSCRIBE requests from all stored apps.
-fn wakeup_requests(store: &impl Secrets) -> Vec<OutboundDelegateMsg> {
+/// When there are more ids than one wake-up covers, rotate through them across
+/// wake-ups so every preserved contract is visited.
+fn wakeup_requests(store: &mut impl Secrets) -> Vec<OutboundDelegateMsg> {
     let mut ids: Vec<ContractInstanceId> = Vec::new();
     for app in read_apps(store) {
         for scope in read_scopes(store, &app) {
-            if ids.len() >= MAX_REQUESTS {
-                break;
-            }
             let Ok(id) = scope.parse::<ContractInstanceId>() else {
                 continue;
             };
@@ -213,13 +213,28 @@ fn wakeup_requests(store: &impl Secrets) -> Vec<OutboundDelegateMsg> {
             }
             ids.push(id);
         }
-        if ids.len() >= MAX_REQUESTS {
-            break;
-        }
     }
-    ids.truncate(MAX_REQUESTS);
-    let mut out = Vec::with_capacity(ids.len() * 2);
-    for id in ids {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let cursor = store
+        .get(CURSOR_KEY)
+        .and_then(|v| std::str::from_utf8(&v).ok()?.parse::<usize>().ok())
+        .unwrap_or(0)
+        % ids.len();
+    let count = ids.len().min(MAX_REQUESTS);
+    let mut picked = Vec::with_capacity(count);
+    for offset in 0..count {
+        picked.push(ids[(cursor + offset) % ids.len()]);
+    }
+    let next = if ids.len() > MAX_REQUESTS {
+        (cursor + count) % ids.len()
+    } else {
+        0
+    };
+    store.set(CURSOR_KEY, next.to_string().as_bytes());
+    let mut out = Vec::with_capacity(picked.len() * 2);
+    for id in picked {
         out.push(OutboundDelegateMsg::GetContractRequest(
             GetContractRequest::new(id),
         ));
