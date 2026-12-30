@@ -320,7 +320,7 @@ version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-compact",
- "freenet-stdlib",
+ "freenet-stdlib 0.8.5",
  "serde",
  "serde_json",
 ]
@@ -335,7 +335,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-compact",
- "freenet-stdlib",
+ "freenet-stdlib 0.8.5",
  "serde",
  "serde_json",
 ]
@@ -344,8 +344,17 @@ dependencies = [
 name = "freecord-media-object"
 version = "0.1.0"
 dependencies = [
- "freenet-stdlib",
+ "freenet-stdlib 0.8.5",
  "sha2",
+]
+
+[[package]]
+name = "freecord-preserve-delegate"
+version = "0.1.0"
+dependencies = [
+ "freenet-stdlib 0.12.2",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -354,7 +363,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-compact",
- "freenet-stdlib",
+ "freenet-stdlib 0.8.5",
  "serde",
  "serde_json",
 ]
@@ -363,7 +372,7 @@ dependencies = [
 name = "freecord-vault-delegate"
 version = "0.1.0"
 dependencies = [
- "freenet-stdlib",
+ "freenet-stdlib 0.8.5",
  "serde",
  "serde_json",
 ]
@@ -373,6 +382,17 @@ name = "freenet-macros"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d26e5c6bee9ffa0e2683bc8b41a7bd9f1e57e7fd49ac4f6ae433e5a82e9006df"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "freenet-macros"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "033a1d7ad74d3429a7e404ef0a478d5189087dd3fd99d813951776c2923b183e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -392,7 +412,31 @@ dependencies = [
  "bytes",
  "chrono",
  "flatbuffers",
- "freenet-macros",
+ "freenet-macros 0.2.0",
+ "futures",
+ "semver",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "freenet-stdlib"
+version = "0.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d8373521ac2407fbd14502b69da90d54b6e799ac94224c144289bf740c8ed6c0"
+dependencies = [
+ "bincode",
+ "blake3",
+ "bs58",
+ "byteorder",
+ "bytes",
+ "chrono",
+ "flatbuffers",
+ "freenet-macros 0.3.2",
  "futures",
  "semver",
  "serde",
