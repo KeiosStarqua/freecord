@@ -1281,12 +1281,7 @@ export class FreecordController {
     let at = 0
     for (const m of conversation.messages) if (m.dir === 'in') at = Math.max(at, m.t + 1)
     if (!at) return
-    if (at > (this.gRead[peer] || 0)) {
-      this.gRead[peer] = at
-      try {
-        if (this.storage) this.set('gread', this.gRead)
-      } catch {}
-    }
+    if (at > (this.gRead[peer] || 0)) this.gRead[peer] = at
     this.persistRead(peer)
   }
   private persistRead(peer: string): void {
@@ -3003,8 +2998,7 @@ export class FreecordController {
       this.key = 'freecord-' + this.session!.profile
     }
     this.loadStored()
-    const storedRead = this.get('gread', null)
-    this.gRead = storedRead && typeof storedRead === 'object' && !Array.isArray(storedRead) ? storedRead : {}
+    this.gRead = {}
     const storedDrafts = this.get('gdrafts', null)
     this.gDrafts =
       storedDrafts && typeof storedDrafts === 'object' && !Array.isArray(storedDrafts) ? storedDrafts : {}
