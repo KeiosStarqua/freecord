@@ -12,6 +12,7 @@ import { DebugRegion } from './regions/debug.tsx'
 import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
 import { DiscoverSide, DiscoverTop, DiscoverMain } from '../features/discover/index.ts'
+import { SettingsSide, SettingsTop, SettingsMain } from '../features/settings/index.ts'
 import { ActionProvider, useAct } from '@freecord/ui/freecord/primitives'
 import { ComposerAddMenu } from '@freecord/ui/freecord/composer-menu'
 import { ChatComposer } from '@freecord/ui/freecord/chat'
@@ -62,17 +63,21 @@ function ActButton({
 }
 
 function parseRoute(pathname: string): AppRoute {
-  if (pathname === '/discover' || pathname === '/discover/') return { home: false, peer: '', discover: true }
+  if (pathname === '/discover' || pathname === '/discover/')
+    return { home: false, peer: '', discover: true, settings: false }
+  if (pathname === '/settings' || pathname === '/settings/')
+    return { home: false, peer: '', discover: false, settings: true }
   const match = pathname.match(/^\/dm(?:\/([^/]+))?\/?$/)
-  if (!match) return { home: false, peer: '', discover: false }
+  if (!match) return { home: false, peer: '', discover: false, settings: false }
   let peer = match[1] || ''
   try {
     peer = decodeURIComponent(peer)
   } catch {}
-  return { home: true, peer, discover: false }
+  return { home: true, peer, discover: false, settings: false }
 }
 
 function routePath(route: AppRoute): string {
+  if (route.settings) return '/settings'
   if (route.discover) return '/discover'
   if (!route.home) return '/'
   return route.peer ? '/dm/' + encodeURIComponent(route.peer) : '/dm'
@@ -84,7 +89,8 @@ export function FreecordApp() {
   const route = parseRoute(pathname)
   const [controller] = useState(() => new FreecordController())
   const go = (target: AppRoute, replace = false) => {
-    if (target.discover) navigate({ to: '/discover', replace })
+    if (target.settings) navigate({ to: '/settings', replace })
+    else if (target.discover) navigate({ to: '/discover', replace })
     else if (!target.home) navigate({ to: '/', replace })
     else if (target.peer) navigate({ to: '/dm/$peer', params: { peer: target.peer }, replace })
     else navigate({ to: '/dm', replace })
@@ -119,7 +125,7 @@ export function FreecordApp() {
       shellBooted.current = true
     }
     setShellRoute(path)
-  }, [route.home, route.peer, route.discover])
+  }, [route.home, route.peer, route.discover, route.settings])
 
   useEffect(() => {
     if (!isFreenetShell()) return
@@ -133,7 +139,7 @@ export function FreecordApp() {
 
   useEffect(() => {
     controller.applyRoute(route)
-  }, [controller, route.home, route.peer, route.discover])
+  }, [controller, route.home, route.peer, route.discover, route.settings])
 
   useEffect(() => {
     controller.init().catch((e) => controller.error(e))
@@ -152,7 +158,7 @@ export function FreecordApp() {
     c.splash ? 'splash' : '',
     c.showSide ? 'show-side' : '',
     c.showPeople ? 'show-people' : '',
-    c.home || c.discover || c.hidePeople ? 'hide-people' : '',
+    c.home || c.discover || c.settings || c.hidePeople ? 'hide-people' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -180,11 +186,27 @@ export function FreecordApp() {
           <RailRegion controller={c} />
         </nav>
         <aside id="side">
-          {c.discover ? <DiscoverSide /> : c.home ? <HomeSide /> : <SideRegion controller={c} />}
+          {c.discover ? (
+            <DiscoverSide />
+          ) : c.settings ? (
+            <SettingsSide />
+          ) : c.home ? (
+            <HomeSide />
+          ) : (
+            <SideRegion controller={c} />
+          )}
         </aside>
         <main>
           <header id="top">
-            {c.discover ? <DiscoverTop /> : c.home ? <HomeTop /> : <TopRegion controller={c} />}
+            {c.discover ? (
+              <DiscoverTop />
+            ) : c.settings ? (
+              <SettingsTop />
+            ) : c.home ? (
+              <HomeTop />
+            ) : (
+              <TopRegion controller={c} />
+            )}
           </header>
           <div id="call">
             <VoiceRegion controller={c} />
@@ -192,11 +214,23 @@ export function FreecordApp() {
           <div id="flow">
             <section
               id="chat"
-              aria-label="Conversation"
+              aria-label={c.settings ? 'Community settings' : 'Conversation'}
               ref={chatRef}
-              className={c.home || c.discover ? 'overflow-hidden p-0' : ''}
+              className={c.home || c.discover || c.settings ? 'overflow-hidden p-0' : ''}
             >
-              {c.discover ? <DiscoverMain /> : c.home ? <HomeMain /> : <ChatRegion controller={c} scrollRef={chatRef} />}
+              {c.discover ? (
+                <DiscoverMain />
+              ) : c.settings ? (
+                c.m ? (
+                  <SettingsMain />
+                ) : (
+                  <ChatRegion controller={c} scrollRef={chatRef} />
+                )
+              ) : c.home ? (
+                <HomeMain />
+              ) : (
+                <ChatRegion controller={c} scrollRef={chatRef} />
+              )}
             </section>
             {c.drawer ? (
               <aside id="panel">
@@ -221,7 +255,7 @@ export function FreecordApp() {
             ) : null}
             {c.debugOpen && c.pref.debug && !c.splash ? <DebugRegion controller={c} /> : null}
           </div>
-          {c.home || c.discover ? null : (
+          {c.home || c.discover || c.settings ? null : (
             <ChatComposer
               id="composer"
               writeId="write"
@@ -281,7 +315,7 @@ export function FreecordApp() {
           )}
         </main>
         <aside id="people">
-          {c.home || c.discover ? null : <PeopleRegion controller={c} />}
+          {c.home || c.discover || c.settings ? null : <PeopleRegion controller={c} />}
         </aside>
         </div>
       </div>

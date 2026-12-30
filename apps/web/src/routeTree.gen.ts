@@ -16,6 +16,7 @@ import { Route as ChangesRouteImport } from './routes/changes'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as DmRouteImport } from './routes/dm'
 import { Route as SessionRouteImport } from './routes/session'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as DmPeerRouteImport } from './routes/dm.$peer'
 
 const IndexRoute = IndexRouteImport.update({
@@ -53,6 +54,11 @@ const SessionRoute = SessionRouteImport.update({
   path: '/session',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DmPeerRoute = DmPeerRouteImport.update({
   id: '/$peer',
   path: '/$peer',
@@ -67,6 +73,7 @@ export interface FileRoutesByFullPath {
   '/discover': typeof DiscoverRoute
   '/dm': typeof DmRouteWithChildren
   '/session': typeof SessionRoute
+  '/settings': typeof SettingsRoute
   '/dm/$peer': typeof DmPeerRoute
 }
 export interface FileRoutesByTo {
@@ -77,6 +84,7 @@ export interface FileRoutesByTo {
   '/discover': typeof DiscoverRoute
   '/dm': typeof DmRouteWithChildren
   '/session': typeof SessionRoute
+  '/settings': typeof SettingsRoute
   '/dm/$peer': typeof DmPeerRoute
 }
 export interface FileRoutesById {
@@ -88,6 +96,7 @@ export interface FileRoutesById {
   '/discover': typeof DiscoverRoute
   '/dm': typeof DmRouteWithChildren
   '/session': typeof SessionRoute
+  '/settings': typeof SettingsRoute
   '/dm/$peer': typeof DmPeerRoute
 }
 export interface FileRouteTypes {
@@ -100,6 +109,7 @@ export interface FileRouteTypes {
     | '/discover'
     | '/dm'
     | '/session'
+    | '/settings'
     | '/dm/$peer'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -110,6 +120,7 @@ export interface FileRouteTypes {
     | '/discover'
     | '/dm'
     | '/session'
+    | '/settings'
     | '/dm/$peer'
   id:
     | '__root__'
@@ -120,6 +131,7 @@ export interface FileRouteTypes {
     | '/discover'
     | '/dm'
     | '/session'
+    | '/settings'
     | '/dm/$peer'
   fileRoutesById: FileRoutesById
 }
@@ -131,6 +143,7 @@ export interface RootRouteChildren {
   DiscoverRoute: typeof DiscoverRoute
   DmRoute: typeof DmRouteWithChildren
   SessionRoute: typeof SessionRoute
+  SettingsRoute: typeof SettingsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -184,6 +197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dm/$peer': {
       id: '/dm/$peer'
       path: '/$peer'
@@ -212,6 +232,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiscoverRoute: DiscoverRoute,
   DmRoute: DmRouteWithChildren,
   SessionRoute: SessionRoute,
+  SettingsRoute: SettingsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

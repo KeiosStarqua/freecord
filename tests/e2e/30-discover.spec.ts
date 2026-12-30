@@ -1,9 +1,27 @@
 import { spec, assert, click } from './harness.ts';
 
 async function openSettings(page) {
+  if (await page.locator('#settings-page').count()) {
+    await page.locator('#settings-page [name=openJoin]').waitFor();
+    return;
+  }
   await click(page, 'manage', '#top');
   await page.locator('[role="dialog"] [data-act=settings]').click();
-  await page.locator('[role="dialog"] [name=openJoin]').waitFor();
+  await page.locator('#settings-page [name=openJoin]').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/settings');
+}
+
+async function saveSettings(page) {
+  await page.locator('#settings-page button[type=submit]').click();
+  await page.waitForFunction(
+    () => {
+      const b = document.querySelector('#settings-page button[type=submit]');
+      return !!b && !b.hasAttribute('data-loading') && b.disabled;
+    },
+    null,
+    { timeout: 30000 },
+  );
+  await page.locator('#settings-save-state').getByText('All changes saved').waitFor();
 }
 
 await spec('Discover page and Public community toggle', async (lab) => {
@@ -12,13 +30,15 @@ await spec('Discover page and Public community toggle', async (lab) => {
 
   // Owner turns the community Public with Discover metadata.
   await openSettings(kai);
-  await kai.locator('[role="dialog"] [name=openJoin]').check();
-  await kai.locator('[role="dialog"] [name=category]').selectOption('tech');
-  await kai.locator('[role="dialog"] [name=description]').fill('A friendly public community for builders.');
-  await kai.locator('[role="dialog"] [name=tags]').fill('freenet, builders');
-  await kai.locator('[role="dialog"] [name=language]').fill('en');
-  await kai.locator('[role="dialog"] [type=submit]').click();
-  await kai.locator('[role="dialog"]').waitFor({ state: 'hidden', timeout: 30000 });
+  await kai.reload();
+  await kai.locator('#settings-page [name=openJoin]').waitFor();
+  assert.equal(new URL(kai.url()).pathname, '/settings');
+  await kai.locator('#settings-page [name=openJoin]').check();
+  await kai.locator('#settings-page [name=category]').selectOption('tech');
+  await kai.locator('#settings-page [name=description]').fill('A friendly public community for builders.');
+  await kai.locator('#settings-page [name=tags]').fill('freenet, builders');
+  await kai.locator('#settings-page [name=language]').fill('en');
+  await saveSettings(kai);
   lab.step('owner turns community Public from Community settings');
 
   // A brand-new identity discovers it from the Discover page.
@@ -57,9 +77,8 @@ await spec('Discover page and Public community toggle', async (lab) => {
 
   // Owner turns Public off; a later visitor no longer sees it.
   await openSettings(kai);
-  await kai.locator('[role="dialog"] [name=openJoin]').uncheck();
-  await kai.locator('[role="dialog"] [type=submit]').click();
-  await kai.locator('[role="dialog"]').waitFor({ state: 'hidden', timeout: 30000 });
+  await kai.locator('#settings-page [name=openJoin]').uncheck();
+  await saveSettings(kai);
 
   const { page: late } = await lab.fresh('late');
   await late.locator('#rail [data-act=discover]').click();

@@ -23,7 +23,7 @@ export function DebugRegion({ controller }: { controller: FreecordController }):
   }, [])
   const active = info.channels.find((channel) => channel.id === info.activeChannel)
   const where = info.community
-    ? [info.community.name, active ? `#${active.name}` : ''].filter(Boolean).join(' · ')
+    ? [info.community.name, controller.settings ? 'Settings' : active ? `#${active.name}` : ''].filter(Boolean).join(' · ')
     : controller.home
       ? 'Home'
       : controller.discover

@@ -26,6 +26,7 @@ import {
 } from '../features/home/model.ts'
 import { homeProfileForm } from '../features/home/ProfileForm.tsx'
 import { discoverPublishForm, hideDiscoverForm } from '../features/discover/PublishForm.tsx'
+import type { PreserveStatus } from '../features/settings/model.ts'
 import {
   addCommunityForm,
   applyCommunityForm,
@@ -46,9 +47,9 @@ import {
 } from './dialogs/identity.tsx'
 import {
   reportForm, memberReportsForm, deputyActionsForm, applicationsForm, communityAccessForm, invitePeopleForm,
-  leaveCommunityForm, communityRulesForm, communitySettingsForm, rolesModerationForm, filteredWordsForm, roleForm,
+  leaveCommunityForm, communityRulesForm, rolesModerationForm, filteredWordsForm, roleForm,
   assignRoleForm, historyPageForm, timeoutForm, memberActionForm, restoreMemberForm, bansForm, communityChangesForm,
-  peerForm, removeChannelForm, removeMessageForm, type PreserveStatus,
+  peerForm, removeChannelForm, removeMessageForm,
 } from './dialogs/moderation.tsx'
 import {
   channelDialog,
@@ -148,7 +149,7 @@ type KeyLike = {
   preventDefault(): void
 }
 type PasteLike = { clipboardData?: { files?: FileList | null } | null; preventDefault(): void }
-export type AppRoute = { home: boolean; peer: string; discover: boolean }
+export type AppRoute = { home: boolean; peer: string; discover: boolean; settings: boolean }
 
 export class FreecordController {
   version = 0
@@ -180,6 +181,10 @@ export class FreecordController {
   dmQuery = ''
   home = false
   discover = false
+  settings = false
+  settingsSection: string = 'general'
+  settingsPreserveStatus: PreserveStatus | null = null
+  settingsPreserveLoading = false
   discoverEntries: any[] = []
   discoverLoading = false
   discoverLoaded = false
@@ -188,7 +193,7 @@ export class FreecordController {
   discoverQuery = ''
   discoverJoining: Record<string, boolean> = {}
   discoverRefreshing: Promise<void> | null = null
-  route: AppRoute = { home: false, peer: '', discover: false }
+  route: AppRoute = { home: false, peer: '', discover: false, settings: false }
   navigateTo: ((route: AppRoute) => void) | null = null
   g: HomeView | null = null
   gEtag = ''
@@ -825,6 +830,7 @@ export class FreecordController {
   }
   // strict: rethrow after resetting the screen so a calling dialog can show the error inline.
   async boot(to?: string, strict = false, keepHome = false): Promise<void> {
+    const keepSettings = !!this.route.settings && !to && !keepHome
     this.revokeMediaUrls()
     if (!this.m) this.loading('Connecting to your Freenet peer…')
     try {
@@ -844,6 +850,7 @@ export class FreecordController {
         this.room = ''
         this.m = null
         this.etag = ''
+        this.settings = false
         if (this.route.discover) {
           this.home = false
           this.discover = true
@@ -852,7 +859,7 @@ export class FreecordController {
           this.screen = null
           this.splash = false
           this.showSide = false
-          this.goRoute({ home: false, peer: '', discover: true })
+          this.goRoute({ home: false, peer: '', discover: true, settings: false })
           this.titleState()
           this.emit()
           await this.refreshDiscover(true)
@@ -865,7 +872,7 @@ export class FreecordController {
         this.screen = null
         this.splash = false
         this.showSide = false
-        this.goRoute({ home: true, peer: this.gPeer, discover: false })
+        this.goRoute({ home: true, peer: this.gPeer, discover: false, settings: false })
         this.titleState()
         this.emit()
         await this.refreshGlobal(true)
@@ -874,6 +881,7 @@ export class FreecordController {
       if (keepHome) {
         this.home = true
         this.discover = false
+        this.settings = false
         this.splash = false
         this.screen = null
         this.showSide = false
@@ -891,8 +899,9 @@ export class FreecordController {
         if (this.voice?.sid) await this.voice.leave(this.rooms.some((r: any) => r.owner_key === this.room))
         this.home = false
         this.discover = false
+        this.settings = false
         this.gPeer = ''
-        this.goRoute({ home: false, peer: '', discover: false })
+        if (!keepSettings) this.goRoute({ home: false, peer: '', discover: false, settings: false })
         this.room = target
         this.etag = ''
         this.set('last', this.room)
@@ -907,9 +916,17 @@ export class FreecordController {
       } else {
         this.home = false
         this.discover = false
+        this.settings = false
         this.gPeer = ''
-        this.goRoute({ home: false, peer: '', discover: false })
+        if (!keepSettings) this.goRoute({ home: false, peer: '', discover: false, settings: false })
         await this.refresh(true)
+      }
+      if (keepSettings && this.route.settings) {
+        if (this.m?.admin) this.openSettings(false)
+        else {
+          this.settings = false
+          this.goRoute({ home: false, peer: '', discover: false, settings: false })
+        }
       }
     } catch (e: any) {
       if (strict) {
@@ -1074,7 +1091,8 @@ export class FreecordController {
     const same =
       this.route.home === target.home &&
       this.route.peer === target.peer &&
-      this.route.discover === target.discover
+      this.route.discover === target.discover &&
+      this.route.settings === target.settings
     this.route = target
     if (!same) this.navigateTo?.(target)
   }
@@ -1082,14 +1100,29 @@ export class FreecordController {
     if (
       target.home === this.route.home &&
       target.peer === this.route.peer &&
-      target.discover === this.route.discover
+      target.discover === this.route.discover &&
+      target.settings === this.route.settings
     )
       return
     this.route = target
     if (!this.initialized) {
       this.home = target.home
       this.discover = target.discover
+      this.settings = target.settings
       this.gPeer = target.peer
+      return
+    }
+    if (target.settings) {
+      if (!this.m) {
+        this.boot().catch((e: any) => this.error(e))
+        return
+      }
+      if (this.m.admin) {
+        this.openSettings(false)
+        return
+      }
+      this.notice('Only the community owner can change settings')
+      this.closeSettings()
       return
     }
     if (target.discover) {
@@ -1100,9 +1133,10 @@ export class FreecordController {
       this.openHome(target.peer, false)
       return
     }
-    if (this.discover || this.home) {
+    if (this.discover || this.home || this.settings) {
       this.discover = false
       this.home = false
+      this.settings = false
       this.gPeer = ''
       this.showSide = false
       this.showPeople = false
@@ -1120,10 +1154,11 @@ export class FreecordController {
     this.reset()
     this.home = true
     this.discover = false
+    this.settings = false
     this.showSide = false
     this.showPeople = false
     this.gPeer = peer
-    if (sync) this.goRoute({ home: true, peer, discover: false })
+    if (sync) this.goRoute({ home: true, peer, discover: false, settings: false })
     this.gActionError = ''
     this.gActionErrorTitle = ''
     this.gDraft = peer && this.gDrafts[peer] ? this.gDrafts[peer] : ''
@@ -1141,13 +1176,105 @@ export class FreecordController {
     this.reset()
     this.home = false
     this.discover = true
+    this.settings = false
     this.gPeer = ''
     this.showSide = false
     this.showPeople = false
-    if (sync) this.goRoute({ home: false, peer: '', discover: true })
+    if (sync) this.goRoute({ home: false, peer: '', discover: true, settings: false })
     this.titleState()
     this.emit()
     if (!this.discoverLoaded) this.refreshDiscover(true).catch(() => {})
+  }
+  openSettings(sync = true): void {
+    if (!this.m) return
+    if (!this.m.admin) {
+      this.notice('Only the community owner can change settings')
+      this.closeSettings()
+      return
+    }
+    if (this.settings) return
+    if (this.record) {
+      this.record.cancelled = true
+      this.record.stop()
+    }
+    this.reset()
+    this.home = false
+    this.discover = false
+    this.settings = true
+    this.settingsSection = 'general'
+    this.gPeer = ''
+    this.showSide = false
+    this.showPeople = false
+    if (sync) this.goRoute({ home: false, peer: '', discover: false, settings: true })
+    this.titleState()
+    this.emit()
+    this.loadSettingsPreserveStatus().catch(() => {})
+  }
+  async loadSettingsPreserveStatus(): Promise<void> {
+    this.settingsPreserveLoading = true
+    this.settingsPreserveStatus = null
+    this.emit()
+    const status = await this.preserveStatus()
+    if (!this.settings) return
+    this.settingsPreserveStatus = status
+    this.settingsPreserveLoading = false
+    this.emit()
+  }
+  closeSettings(sync = true): void {
+    if (!this.settings && !this.route.settings) return
+    this.settings = false
+    if (sync) this.goRoute({ home: false, peer: '', discover: false, settings: false })
+    this.titleState()
+    this.emit()
+  }
+  setSettingsSection(section: string): void {
+    if (section === this.settingsSection) return
+    this.settingsSection = section
+    this.emit()
+  }
+  async saveCommunitySettings(v: {
+    name: string
+    rules: string
+    description: string
+    openJoin: boolean
+    category: string
+    tags: string
+    language: string
+    listed: boolean
+    requests: boolean
+    size: string | number
+    preserve: boolean | null
+  }): Promise<void> {
+    const m = this.m
+    if (!m?.admin) throw Error('Only the community owner can change settings')
+    const name = String(v.name || '').trim()
+    if (!name) throw Error('Enter a community name.')
+    if (name.length > 48) throw Error('Name must be at most 48 characters.')
+    const size = Number(v.size)
+    if (!Number.isInteger(size) || size < 1000 || size > 64000) throw Error('Use 1,000 to 64,000 bytes')
+    const meta = discoverMeta(v)
+    const current = this.settingsPreserveStatus
+    const preserveChanged = v.preserve != null && !!current && !!v.preserve !== !!current.enabled
+    if (preserveChanged) {
+      if (v.preserve) await this.api('preserve-enable')
+      else await this.api('preserve-disable')
+    }
+    await this.manifest('Changed community settings', (s: any) => {
+      s.listed = !!v.listed
+      s.openRequests = !!v.requests
+      s.description = meta.description
+      s.size = size
+      s.rules = String(v.rules || '')
+      s.name = name
+      s.openJoin = !!v.openJoin
+      s.discoverCategory = meta.category
+      s.discoverTags = meta.tags
+      s.discoverLanguage = meta.language
+    })
+    this.rooms = await this.api('rooms')
+    if (this.discover) await this.refreshDiscover(true)
+    this.update()
+    if (preserveChanged) await this.loadSettingsPreserveStatus()
   }
   async refreshDiscover(force = false): Promise<void> {
     if (this.discoverRefreshing) {
@@ -1564,6 +1691,12 @@ export class FreecordController {
     )
   }
   titleState(): void {
+    if (this.settings) {
+      const r = this.rooms.find((x: any) => x.owner_key === this.room)
+      const name = this.m?.space.name || r?.name || 'Community'
+      this.pageTitle = 'Community settings · ' + name + ' · Freecord'
+      return
+    }
     if (this.discover) {
       this.pageTitle = 'Discover · Freecord'
       return
@@ -2194,6 +2327,17 @@ export class FreecordController {
       return
     if (this.modal && !['reveal', 'copy-key'].includes(op)) this.closeModal()
     if (op === 'close') return
+    if (op === 'settings-back' || op === 'settings-close') return this.closeSettings()
+    if (op === 'settings-section') {
+      const section = ['general', 'discover', 'access', 'history'].includes(id) ? id : ''
+      if (!section) return
+      this.setSettingsSection(section)
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+      document
+        .getElementById('settings-' + section)
+        ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+      return
+    }
     if (op === 'discover') return this.openDiscover()
     if (op === 'discover-category') return this.setDiscoverCategory(id)
     if (op === 'discover-refresh') return this.refreshDiscover(true)
@@ -2371,8 +2515,9 @@ export class FreecordController {
       this.showSide = false
       this.home = false
       this.discover = false
+      this.settings = false
       this.gPeer = ''
-      this.goRoute({ home: false, peer: '', discover: false })
+      this.goRoute({ home: false, peer: '', discover: false, settings: false })
       if (id === this.room && this.m) return this.selectDest('general')
       return this.boot(id)
     }
@@ -2561,49 +2706,7 @@ export class FreecordController {
       )
     if (op === 'rules')
       return this.dialog('Community rules', communityRulesForm(m.space.rules || 'No rules set.'))
-    if (op === 'settings') {
-      const status = await this.preserveStatus()
-      return this.dialog(
-        'Community settings',
-        communitySettingsForm({
-          name: m.space.name || this.rooms.find((x: any) => x.owner_key === this.room).name,
-          rules: m.space.rules || '',
-          listed: m.space.listed,
-          openRequests: m.space.openRequests,
-          description: m.space.description || '',
-          size: m.config.max_message_size,
-          openJoin: !!m.space.openJoin,
-          category: m.space.discoverCategory || 'other',
-          tags: (m.space.discoverTags || []).join(', '),
-          language: m.space.discoverLanguage || '',
-          preserve: status.enabled,
-          preserveStatus: status,
-        }),
-        async (v: any) => {
-          if (+v.size < 1000 || +v.size > 64000) throw Error('Use 1,000 to 64,000 bytes')
-          const meta = discoverMeta(v)
-          if (!!v.preserve !== !!status.enabled) {
-            if (v.preserve) await this.api('preserve-enable')
-            else await this.api('preserve-disable')
-          }
-          await this.manifest('Changed community settings', (s: any) => {
-            s.listed = !!v.listed
-            s.openRequests = !!v.requests
-            s.description = meta.description
-            s.size = +v.size
-            s.rules = v.rules
-            s.name = v.name
-            s.openJoin = !!v.openJoin
-            s.discoverCategory = meta.category
-            s.discoverTags = meta.tags
-            s.discoverLanguage = meta.language
-          })
-          this.rooms = await this.api('rooms')
-          if (this.discover) await this.refreshDiscover(true)
-          this.update()
-        },
-      )
-    }
+    if (op === 'settings') return this.openSettings()
     if (op === 'roles')
       return this.dialog(
         'Roles & moderation',
