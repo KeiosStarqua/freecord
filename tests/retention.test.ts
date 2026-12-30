@@ -61,6 +61,25 @@ test('retention manifest checksums, detects loss and repairs only missing contra
   assert.deepEqual(data.get(key(a)), newer)
 })
 
+test('manifest backup/repair works without Node Buffer (browser bundle)', async () => {
+  const owner = 'O'.repeat(43)
+  const a = scope(owner, 'chat', 'v3p-0-general')
+  const bytes = new Uint8Array(0x8000 + 7).fill(0xab)
+  const { backend, data, key } = memBackend({ [a.join('|')]: bytes })
+  const saved = (globalThis as any).Buffer
+  ;(globalThis as any).Buffer = undefined
+  try {
+    const manifest = await snapshotManifest(backend, owner, [a], 2)
+    assert.ok(manifest.items[0].state_b64.length > 0)
+    data.delete(key(a))
+    const repaired = await repairManifest(backend, manifest)
+    assert.deepEqual(repaired.repaired, [a.join(':')])
+    assert.deepEqual(data.get(key(a)), bytes)
+  } finally {
+    ;(globalThis as any).Buffer = saved
+  }
+})
+
 test('replication requires independent providers with the same checksum', () => {
   const owner = 'O'.repeat(43)
   const s = scope(owner, 'chat', 'v3p-0-general')

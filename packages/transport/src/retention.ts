@@ -37,6 +37,20 @@ export function checksum(bytes: Uint8Array): string {
   return bytesToHex(blake3(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes as any)))
 }
 
+// Browser-safe base64 (Node's Buffer is not defined in the website bundle).
+function base64Encode(bytes: Uint8Array): string {
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
+
+function base64Decode(value: string): Uint8Array {
+  const bin = atob(value)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
 export function makeManifest(room: string, replication = 2): RetentionManifest {
   return { v: 1, room, created_at: Date.now(), replication, items: [] }
 }
@@ -62,7 +76,7 @@ export async function snapshotManifest(
       kind: scope[2],
       bytes: bytes.length,
       checksum: checksum(bytes),
-      state_b64: Buffer.from(bytes).toString('base64'),
+      state_b64: base64Encode(bytes),
       checked_at: Date.now(),
       status: 'pending',
     })
@@ -132,7 +146,7 @@ export async function repairManifest(backend: RetentionBackend, manifest: Retent
         else item.status = 'available'
         continue
       }
-      const bytes = new Uint8Array(Buffer.from(item.state_b64, 'base64'))
+      const bytes = base64Decode(item.state_b64)
       if (checksum(bytes) !== item.checksum) {
         out.failed.push({ logical_id: item.logical_id, error: 'backup checksum mismatch' })
         continue
