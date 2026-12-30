@@ -1,7 +1,10 @@
 import {
+  PeopleSkeleton,
   PeopleView,
   RailView,
+  SideSkeleton,
   SideView,
+  TopSkeleton,
   TopView,
   type ChannelItemProps,
   type MemberRowProps,
@@ -46,7 +49,11 @@ function channelItem(c: FreecordController, ch: any): ChannelItemProps {
 
 export function SideRegion({ controller }: { controller: FreecordController }) {
   const m = controller.m
-  if (!m) return null
+  if (!m) {
+    if (controller.screen?.kind !== 'loading') return null
+    const room = controller.rooms.find((x: any) => x.owner_key === controller.room)
+    return <SideSkeleton name={room?.name || 'Community'} />
+  }
   const groupNames = [...new Set<string>(m.space.channels.map((x: any) => x.group as string))]
   const room = controller.rooms.find((x: any) => x.owner_key === controller.room)
   const name = m.space.name || room?.name || 'Community'
@@ -83,7 +90,7 @@ export function SideRegion({ controller }: { controller: FreecordController }) {
 }
 
 export function TopRegion({ controller }: { controller: FreecordController }) {
-  if (!controller.m) return null
+  if (!controller.m) return controller.screen?.kind === 'loading' ? <TopSkeleton /> : null
   const c = controller.current()
   return (
     <TopView
@@ -115,7 +122,7 @@ function memberRow(c: FreecordController, k: string): MemberRowProps {
 
 export function PeopleRegion({ controller }: { controller: FreecordController }) {
   const m = controller.m
-  if (!m) return null
+  if (!m) return controller.screen?.kind === 'loading' ? <PeopleSkeleton /> : null
   const nonowners = m.members.filter((x: any) => x.verifying_key !== m.owner)
   const raw: [string, any[]][] = [
     ['Owner', m.members.filter((x: any) => x.verifying_key === m.owner)],

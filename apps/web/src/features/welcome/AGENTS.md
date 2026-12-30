@@ -17,6 +17,7 @@ Màn hình chờ/kết nối và welcome khi chưa có danh tính hoặc lỗi b
   - `recover` — Use recovery phrase, `restore` — Open identity file
   - `reload` — Retry connection (chỉ khi có thông báo lỗi)
 - Toàn bộ style bằng utility Tailwind trên token (`bg-side`, `border-border`, `text-sub`, `rounded-*`, spacing theo px); không thêm luật vào `ui.css`.
+- `Loading` hiển thị `role="status"`/`aria-live="polite"`, spinner tôn trọng reduced motion và đổi hint sau 12 giây; khi không phải splash, card được căn giữa trong `#chat`; `Screen` giữ nguyên flow Welcome khi splash.
 
 ## Local Contracts
 

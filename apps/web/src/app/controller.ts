@@ -7,6 +7,7 @@ import { WebMediaTransport } from '../features/media/media-transport.ts'
 import { compatBanner, SEND_BLOCK_MESSAGE } from '../compat.ts'
 import { esc, cIcon, time, day, emoji, color, avatarIndex, nick, role, hue, rich } from '../view.ts'
 import { formatFileSize } from '../format.ts'
+import { ROOMS_TIMEOUT_MS, SNAPSHOT_TIMEOUT_MS, withTimeout } from '../loading.ts'
 import { consumeIncomingUrl } from '../shell-url.ts'
 import { Voice } from '../voice.ts'
 import { onShellMessage } from 'freenet-shell-bridge'
@@ -844,6 +845,10 @@ export class FreecordController {
   loading(text: string): void {
     this.splash = true
     this.screen = { kind: 'loading', text }
+    if (!this.m) {
+      this.draftDisabled = true
+      this.draftPlaceholder = 'Loading messages…'
+    }
     this.emit()
   }
   // strict: rethrow after resetting the screen so a calling dialog can show the error inline.
@@ -853,7 +858,11 @@ export class FreecordController {
     this.revokeMediaUrls()
     if (!this.m) this.loading('Connecting to your Freenet peer…')
     try {
-      this.rooms = await this.api('rooms')
+      this.rooms = await withTimeout(
+        this.api('rooms'),
+        ROOMS_TIMEOUT_MS,
+        'Timed out reaching your Freenet peer. Check that the node is running, then try again.',
+      )
       this.rooms.sort(
         (a: any, b: any) =>
           Number(b.name === 'Orbit Studio') - Number(a.name === 'Orbit Studio') || a.name.localeCompare(b.name),
@@ -1051,7 +1060,11 @@ export class FreecordController {
     }
     const before = this.room
     this.refreshing = (async () => {
-      const raw = await this.api('snapshot', {}, !force)
+      const raw = await withTimeout(
+        this.api('snapshot', {}, !force),
+        SNAPSHOT_TIMEOUT_MS,
+        'Timed out loading this community. Check that your Freenet peer is running, then try again.',
+      )
       if (this.room !== before) return
       if (!this.online && this.m) {
         this.notice('Peer connected')
@@ -1061,6 +1074,7 @@ export class FreecordController {
       this.statusText = ''
       this.lastSnapshot = Date.now()
       if (!raw) {
+        if (!this.m) throw Error('No community data returned by your Freenet peer.')
         if (this.voice?.sid) this.voice.update(this.m, this.local.blocked)
         this.emit()
         return
@@ -1971,6 +1985,9 @@ export class FreecordController {
   }
   update(): void {
     if (!this.m && !this.home) {
+      this.titleState()
+      this.draftDisabled = true
+      if (this.screen?.kind === 'loading') this.draftPlaceholder = 'Loading messages…'
       this.emit()
       return
     }
@@ -2235,7 +2252,7 @@ export class FreecordController {
       return
     }
     if (this.compat().blockSend) throw Error(SEND_BLOCK_MESSAGE)
-    if (this.working || this.draftDisabled || (!this.draftValue.trim() && !this.file)) return
+    if (!this.m || this.working || this.draftDisabled || (!this.draftValue.trim() && !this.file)) return
     let text = this.draftValue.trim()
     if (!this.edit && !this.file && /^\/(poll|event|help|invite|nick|search)$/.test(text)) {
       this.setDraft('')

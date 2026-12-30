@@ -333,6 +333,92 @@ export function SideView({ name, showBackup, canSettings = false, canModeration 
   )
 }
 
+function Skeleton({ className = '' }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`block animate-pulse rounded-full bg-field motion-reduce:animate-none ${className}`}
+    />
+  )
+}
+
+export function SideSkeleton({ name }: { name: string }) {
+  return (
+    <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col">
+      <div className="brandline">
+        <b>Freecord</b>
+        <Skeleton className="h-26 w-26 rounded-lg" />
+        <Skeleton className="h-26 w-26 rounded-lg" />
+      </div>
+      <div className="navscroll">
+        <div className="hero">
+          <span>{name}</span>
+        </div>
+        <div className="cap">
+          <Skeleton className="h-10 w-1/3" />
+        </div>
+        <div className="flex flex-col gap-2">
+          {['w-4/5', 'w-2/3', 'w-3/4', 'w-1/2', 'w-3/5'].map((w) => (
+            <div key={w} className="flex items-center gap-10 px-10 py-7">
+              <Skeleton className="h-18 w-18 shrink-0 rounded-lg" />
+              <Skeleton className={`h-10 ${w}`} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex items-center gap-8 border-t border-border px-16 py-10">
+        <Skeleton className="h-10 w-1/2" />
+      </div>
+      <div className="me">
+        <Skeleton className="h-36 w-36 shrink-0 rounded-full" />
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          <Skeleton className="h-10 w-2/5" />
+          <Skeleton className="h-10 w-1/4" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function TopSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-12 overflow-hidden">
+      <Skeleton className="h-20 w-20 shrink-0 rounded-lg" />
+      <Skeleton className="h-10 w-1/4" />
+      <Skeleton className="h-10 w-1/3" />
+      <div className="ml-auto flex shrink-0 items-center gap-8">
+        <Skeleton className="h-26 w-26 rounded-lg" />
+        <Skeleton className="h-26 w-26 rounded-lg" />
+        <Skeleton className="h-26 w-28 rounded-lg" />
+      </div>
+    </div>
+  )
+}
+
+export function PeopleSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col">
+      <header>
+        <Skeleton className="h-10 w-1/3" />
+      </header>
+      <div className="roster flex flex-col gap-6">
+        <div className="cap">
+          <Skeleton className="h-10 w-1/4" />
+        </div>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="person">
+            <Skeleton className="h-36 w-36 shrink-0 rounded-full" />
+            <div className="flex min-w-0 flex-1 flex-col gap-5">
+              <Skeleton className="h-10 w-2/5" />
+              <Skeleton className="h-10 w-3/5" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export type FriendTab = 'online' | 'all' | 'pending' | 'add'
 
 export type TopViewProps =

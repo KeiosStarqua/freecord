@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from '../../shared/Icon.tsx'
 import { useController } from '../../shared/controller-context.tsx'
 import { useAct } from '@freecord/ui/freecord/primitives'
+
+const SLOW_AFTER_MS = 12000
 
 const DEFAULT_MESSAGE = 'Your communities on Freenet. Create your identity first, then join or start communities whenever you like.'
 
@@ -40,7 +43,7 @@ function Action({
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="w-[calc(100%-32px)] max-w-welcome overflow-hidden rounded-[18px] border border-border bg-side text-center">
+    <div className="mx-auto w-[calc(100%-32px)] max-w-welcome overflow-hidden rounded-[18px] border border-border bg-side text-center">
       <div className="h-120 overflow-hidden border-b border-border">
         <img src="/field.svg" alt="" className="h-full w-full object-cover" />
       </div>
@@ -59,18 +62,28 @@ function Heading() {
 }
 
 function Loading({ text }: { text: string }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    setSlow(false)
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [text])
   return (
     <Frame>
-      <div className="flex flex-col items-center px-24 pb-24 pt-0">
+      <div aria-busy="true" className="flex flex-col items-center px-24 pb-24 pt-0">
         <Heading />
         <div
-          className="mx-auto mt-18 h-26 w-26 animate-spin rounded-full border-2 border-border border-t-accent"
+          className="mx-auto mt-18 h-26 w-26 animate-spin rounded-full border-2 border-border border-t-accent motion-reduce:animate-none"
           aria-hidden="true"
         />
-        <p className="mt-12 text-md text-body" role="status">
-          {text}
-        </p>
-        <small className="mt-6 max-w-[340px]">A new peer may take a minute to open your identity or community.</small>
+        <div role="status" aria-live="polite" className="mt-12 flex flex-col items-center gap-6">
+          <p className="text-md font-medium text-text">{text}</p>
+          <small className="max-w-[340px] leading-content">
+            {slow
+              ? 'Still working — a new peer can take a minute to reach your identity or community.'
+              : 'A new peer may take a minute to open your identity or community.'}
+          </small>
+        </div>
       </div>
     </Frame>
   )
@@ -131,7 +144,9 @@ function Welcome({ message }: { message: string }) {
 
 // Replaces the chat pane while no room is open (connecting, syncing, or empty/error welcome).
 export function Screen() {
-  const { screen } = useController()
+  const { screen, splash } = useController()
   if (!screen) return null
-  return screen.kind === 'loading' ? <Loading text={screen.text} /> : <Welcome message={screen.message} />
+  const card = screen.kind === 'loading' ? <Loading text={screen.text} /> : <Welcome message={screen.message} />
+  if (splash) return card
+  return <div className="flex min-h-full items-center justify-center px-16 py-20">{card}</div>
 }

@@ -13,7 +13,7 @@
     "build:website": "node scripts/build-website.ts",
     "preview:website": "node scripts/preview-website.ts",
     "dev": "vite dev",
-    "test": "node --test ../../tests/model.test.ts ../../tests/vault.test.ts ../../tests/format.test.ts ../../tests/freenet-links.test.ts ../../tests/debug.test.ts ../../tests/shell-url.test.ts ../../tests/home.test.ts ../../tests/settings.test.ts"
+    "test": "node --test ../../tests/model.test.ts ../../tests/vault.test.ts ../../tests/format.test.ts ../../tests/freenet-links.test.ts ../../tests/debug.test.ts ../../tests/shell-url.test.ts ../../tests/home.test.ts ../../tests/settings.test.ts ../../tests/loading.test.ts"
   },
   "dependencies": {
     "@freecord/design-tokens": "workspace:*",
