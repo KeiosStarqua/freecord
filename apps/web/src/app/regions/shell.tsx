@@ -56,6 +56,7 @@ export function SideRegion({ controller }: { controller: FreecordController }) {
     <SideView
       name={name}
       showBackup={!!controller.native}
+      canSettings={!!m.admin}
       dm={false}
       dmSidebar={null}
       groups={groups}

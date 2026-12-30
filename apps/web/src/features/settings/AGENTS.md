@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Trang cài đặt cộng đồng riêng ở route `/settings` (thay cho hộp thoại Community settings cũ), chỉ chủ phòng dùng: form chia bốn section **General**, **Discover listing**, **Access & limits**, **History preservation**; sidebar điều hướng section, top bar quay lại cộng đồng, save bar dính đáy với các trạng thái dirty/saving/error/saved. Reload giữ route `/settings`; người không phải chủ phòng bị đưa về cộng đồng.
+Trang cài đặt cộng đồng riêng ở route `/settings` (thay cho hộp thoại Community settings cũ), chỉ chủ phòng dùng: form chia bốn section **General**, **Discover listing**, **Access & limits**, **History preservation**; sidebar điều hướng section, top bar quay lại cộng đồng, save bar dính đáy với các trạng thái dirty/saving/error/saved. Reload giữ route `/settings`; người không phải chủ phòng bị đưa về cộng đồng. Entry point: nút **Community settings** (`data-act="settings"`, `SlidersHorizontal`) ngay dưới tên cộng đồng trong sidebar cho chủ phòng (prop `canSettings` của `SideView`) và mục **Community settings** trong menu Community.
 
 ## Ownership
 

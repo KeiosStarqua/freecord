@@ -236,6 +236,7 @@ export interface SideGroup {
 export interface SideViewProps {
   name: string
   showBackup: boolean
+  canSettings?: boolean
   dm: boolean
   dmSidebar: DmSidebarProps | null
   groups: SideGroup[]
@@ -246,7 +247,7 @@ export interface SideViewProps {
   self: { id: string; name: string; avatarIndex: number; status: string }
 }
 
-export function SideView({ name, showBackup, dm, dmSidebar, groups, statusText, online, sessionMode, privateMode, self }: SideViewProps) {
+export function SideView({ name, showBackup, canSettings = false, dm, dmSidebar, groups, statusText, online, sessionMode, privateMode, self }: SideViewProps) {
   const bind = useAct()
   const status = statusText || (online ? 'Freenet · ' + sessionMode : 'Disconnected')
   return (
@@ -264,6 +265,9 @@ export function SideView({ name, showBackup, dm, dmSidebar, groups, statusText, 
         </button>
         {showBackup ? <ActionButton act="backup" label="Save identity before closing" icon="KeyRound" className="wide" /> : null}
         <div className="shorts">
+          {canSettings ? (
+            <ActionButton act="settings" label="Community settings" icon="SlidersHorizontal" className="" />
+          ) : null}
           <ActionButton act="invite" label="Invite people" icon="UserRoundPlus" className="" />
           <ActionButton act="events" label="Events" icon="CalendarDays" className="" />
         </div>
