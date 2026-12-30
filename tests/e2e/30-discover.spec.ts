@@ -5,7 +5,7 @@ async function openSettings(page) {
     await page.locator('#settings-page [name=openJoin]').waitFor();
     return;
   }
-  await click(page, 'manage', '#top');
+  await page.locator('#side .hero[data-act="manage"]').click();
   await page.locator('[role="dialog"] [data-act=settings]').click();
   await page.locator('#settings-page [name=openJoin]').waitFor();
   assert.equal(new URL(page.url()).pathname, '/settings');

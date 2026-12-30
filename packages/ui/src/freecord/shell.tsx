@@ -377,7 +377,6 @@ export function TopView(props: TopViewProps) {
             className={debug.open ? 'bg-tint text-highlight' : ''}
           />
         ) : null}
-        <IconButton act="manage" icon="Ellipsis" label="Community menu" />
       </div>
     </>
   )
