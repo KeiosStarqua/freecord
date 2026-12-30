@@ -575,7 +575,13 @@ export async function journalWriteTarget(
 
 // Per-channel v3 page and journal scopes enumerated from the channel head
 // hints, in page-then-journal order with the same 100000 bound as inventory.
-export async function channelV3Scopes(host: Native, room: string, u: User, channelId: string): Promise<Scope[]> {
+export async function channelV3Scopes(
+  host: Native,
+  room: string,
+  u: User,
+  channelId: string,
+  paged = false,
+): Promise<Scope[]> {
   const scopes: Scope[] = []
   const hs = host.headScope(room, channelId)
   let hd
@@ -597,7 +603,7 @@ export async function channelV3Scopes(host: Native, room: string, u: User, chann
     }
     return d ? { page: p, scope: s, doc: d } : null
   }
-  const pv = await host.discoverTail(verifyP, head?.tailHint ?? null)
+  const pv = head || paged ? await host.discoverTail(verifyP, head?.tailHint ?? null) : null
   if (pv) {
     const tail = BigInt(pv.page)
     if (tail <= 100000n)
@@ -625,7 +631,8 @@ export async function channelV3Scopes(host: Native, room: string, u: User, chann
     }
     return d ? { page: p, scope: s, doc: d } : null
   }
-  const jv = await host.discoverTail(verifyJ, jhead?.tailHint ?? null)
+  const jhint = jhead?.tailHint ?? host.journalTails?.get(room + ':' + channelId) ?? null
+  const jv = jhead || jhint ? await host.discoverTail(verifyJ, jhint) : null
   if (jv) {
     const tail = BigInt(jv.page)
     if (tail <= 100000n)

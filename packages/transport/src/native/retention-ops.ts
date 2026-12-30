@@ -32,7 +32,7 @@ export async function inventoryScopes(host: Native, room: string, u: User): Prom
   const layout = await host.layout(room, u)
   const scopes = [...allScopes(room, layout)]
   for (const c of layout.channels) {
-    scopes.push(...(await channelV3Scopes(host, room, u, c.id)))
+    scopes.push(...(await channelV3Scopes(host, room, u, c.id, !!c.paged)))
   }
   return scopes
 }

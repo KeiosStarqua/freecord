@@ -4,7 +4,7 @@ import { canPost, defaults } from '@freecord/web/model'
 import { allScopes, check, cleanSpace, CREATE_ATTEMPTS, CREATE_CONCURRENCY, eq, isKey, now, pageChannel, sorted, str, validNick } from '../helpers.ts'
 import type { Native } from '../native.ts'
 import { channelV3Scopes, provisionChannelJournal } from './paging.ts'
-import type { Policy, Scope, Space, User } from '../types.ts'
+import type { Doc, Policy, Scope, Space, User } from '../types.ts'
 
 export function rooms(host: Native) {
   return Object.entries(host.users).map(([owner_key, u]) => ({ owner_key, name: u.name, contract_key: host.net.describe(scope(owner_key, 'guild')).id, self_member_id: pub(u.seed), owner: pub(u.seed) === owner_key }))
@@ -113,17 +113,43 @@ export async function saveLayout(host: Native, room: string, u: User, space: Spa
   // each paged channel's head hint so policy rotation/revocation still reaches
   // every existing page.
   const v3Scopes: Scope[] = []
-  for (const c of space.channels) v3Scopes.push(...(await channelV3Scopes(host, room, u, c.id)))
+  // New channels have no v3 contracts yet; only previously existing channels
+  // can own pages/journal segments (and removed ones still need revocation).
+  const lists = await Promise.all(
+    prior.channels.map((c) => channelV3Scopes(host, room, u, c.id, !!(space.channels.find((x) => x.id === c.id) || c).paged)),
+  )
+  for (const list of lists) v3Scopes.push(...list)
   const old = new Map<string, Scope>([...allScopes(room, prior), ...v3Scopes].map((s): [string, Scope] => [s.join('/'), s]))
   const active = [...allScopes(room, space), ...v3Scopes], seen = new Set(active.map((s) => s.join('/')))
-  for (const s of [...active, ...[...old.values()].filter((s) => !seen.has(s.join('/')))]) {
-    if (s[2] === 'guild') continue
-    if (!old.has(s.join('/'))) { await host.init(u, s, space, keys); continue }
-    const d = await host.read(s)
+  const newScopes = active.filter((s) => s[2] !== 'guild' && !old.has(s.join('/')))
+  // Creating a channel adds ~5 scope contracts; create up to 4 at a time like
+  // `create` so a layout save does not pay one network PUT timeout per scope.
+  const queue = [...newScopes]
+  let initFailure: any
+  await Promise.all(
+    Array.from({ length: Math.min(CREATE_CONCURRENCY, queue.length) }, async () => {
+      while (!initFailure && queue.length) {
+        const s = queue.shift()!
+        try {
+          await host.retrying(() => host.init(u, s, space, keys))
+        } catch (e) {
+          initFailure ??= e
+        }
+      }
+    }),
+  )
+  if (initFailure) throw initFailure
+  const existing = new Map<string, Scope>()
+  for (const s of active) if (old.has(s.join('/')) && s[2] !== 'guild') existing.set(s.join('/'), s)
+  for (const s of old.values()) if (!seen.has(s.join('/')) && s[2] !== 'guild') existing.set(s.join('/'), s)
+  const loaded = await Promise.all([...existing.values()].map(async (s) => [s, await host.read(s)] as const))
+  const changes: { s: Scope; d: Doc; p: Policy }[] = []
+  for (const [s, d] of loaded) {
     let p: Policy = host.makePolicy(u, s, space, keys, d)
     if (!seen.has(s.join('/'))) p = policy(u.seed, s, { v: d.p.v + 1, epoch: u.epoch, write: [], carry: d.rows.map((r) => r.sig) })
-    if (p.sig !== d.p.sig) await host.update(s, { p, rows: d.rows })
+    if (p.sig !== d.p.sig) changes.push({ s, d, p })
   }
+  for (const { s, d, p } of changes) await host.update(s, { p, rows: d.rows })
   for (const c of added) await host.provisionChannelJournal(room, u, space, c.id)
   const s = scope(room, 'guild'), d = await host.read(s)
   const gp = host.makePolicy(u, s, space, keys, d)

@@ -1482,6 +1482,7 @@ export class FreecordController {
     s.log = log
     const text = pack(s)
     this.fits(text)
+    this.modalProgress({ done: null, text: 'Saving changes on Freenet…' })
     try {
       await this.write('send', { text })
     } catch (e) {
