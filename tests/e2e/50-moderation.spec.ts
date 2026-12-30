@@ -21,21 +21,20 @@ await spec('moderation reports filter timeout', async (lab) => {
 
   // Owner sees the report, including who sent it and the note.
   await H.reload(kai);
-  await H.openManage(kai);
-  await H.clickModalAct(kai, 'reports');
+  await H.settingsAction(kai, 'reports');
   await H.poll(async () => (await H.modalTitle(kai)) === 'Member reports', 'reports dialog');
   const reports = await H.modal(kai).innerText();
   H.assertIncludes(reports, 'Mira');
   H.assertIncludes(reports, 'Spam test reason 9');
   assert.equal(await H.modal(kai).locator('[data-act="jump"]').count(), 1);
   await H.closeModal(kai);
+  await H.backToCommunity(kai);
 
-  // Admin message menu does not offer report; member manage menu hides admin entries.
+  // Admin message menu does not offer report; member sidebar hides admin entries and offers rules/leave.
   await H.openPostMenu(kai, target);
   assert.equal(await H.modal(kai).locator('[data-act="report"]').count(), 0);
   await H.closeModal(kai);
 
-  await H.openManage(mira);
   for (const act of [
     'reports',
     'moderation',
@@ -46,11 +45,10 @@ await spec('moderation reports filter timeout', async (lab) => {
     'change-channel',
     'requests',
   ]) {
-    assert.equal(await H.modal(mira).locator('[data-act="' + act + '"]').count(), 0, 'member sees ' + act);
+    assert.equal(await mira.locator('#side [data-act="' + act + '"]').count(), 0, 'member sees ' + act);
   }
-  assert.equal(await H.modal(mira).locator('[data-act="rules"]').count(), 1);
-  assert.equal(await H.modal(mira).locator('[data-act="leave"]').count(), 1);
-  await H.closeModal(mira);
+  assert.equal(await mira.locator('#side [data-act="rules"]').count(), 1);
+  assert.equal(await mira.locator('#side [data-act="leave"]').count(), 1);
   lab.step('member reports a message; owner sees report; admin actions hidden from member');
 
   // Owner hides the post: gone for everyone and after reload; report survives.
@@ -64,20 +62,20 @@ await spec('moderation reports filter timeout', async (lab) => {
   await H.waitNoChat(mira, target);
   await H.reload(kai);
   await H.waitNoChat(kai, target);
-  await H.openManage(kai);
-  await H.clickModalAct(kai, 'reports');
+  await H.settingsAction(kai, 'reports');
   H.assertIncludes(await H.modal(kai).innerText(), 'Spam test reason 9');
   await H.closeModal(kai);
+  await H.backToCommunity(kai);
   lab.step('owner hides a post for all members, persisted after reload');
 
   // Word filter blocks matching posts client-side with a notice.
-  await H.openManage(kai);
-  await H.clickModalAct(kai, 'roles');
+  await H.settingsAction(kai, 'roles');
   await H.poll(async () => (await H.modalTitle(kai)) === 'Roles & moderation', 'roles dialog');
   await H.clickModalAct(kai, 'filter');
   await H.poll(async () => (await H.modalTitle(kai)) === 'Filtered words', 'filter dialog');
   await kai.locator('[role="dialog"] [name="words"]').fill('forbiddenword');
   await H.submitAndClose(kai);
+  await H.backToCommunity(kai);
 
   await H.reload(mira);
   await mira.locator('#draft').fill('this has forbiddenword inside');

@@ -346,8 +346,6 @@ export const channelDialog = (props: {
   roles: { id: string; name: string }[]
 }): ReactNode => <ChannelForm {...props} />
 
-export const communityMenuForm = (items: string[][]): ReactNode => <IconList items={menuItems(items)} />
-
 export const memberProfileForm = ({
   memberId,
   status,

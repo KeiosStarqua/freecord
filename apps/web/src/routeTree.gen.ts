@@ -18,6 +18,7 @@ import { Route as DmRouteImport } from './routes/dm'
 import { Route as SessionRouteImport } from './routes/session'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as DmPeerRouteImport } from './routes/dm.$peer'
+import { Route as SettingsSectionRouteImport } from './routes/settings.$section'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +65,11 @@ const DmPeerRoute = DmPeerRouteImport.update({
   path: '/$peer',
   getParentRoute: () => DmRoute,
 } as any)
+const SettingsSectionRoute = SettingsSectionRouteImport.update({
+  id: '/$section',
+  path: '/$section',
+  getParentRoute: () => SettingsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -73,8 +79,9 @@ export interface FileRoutesByFullPath {
   '/discover': typeof DiscoverRoute
   '/dm': typeof DmRouteWithChildren
   '/session': typeof SessionRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/dm/$peer': typeof DmPeerRoute
+  '/settings/$section': typeof SettingsSectionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -84,8 +91,9 @@ export interface FileRoutesByTo {
   '/discover': typeof DiscoverRoute
   '/dm': typeof DmRouteWithChildren
   '/session': typeof SessionRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/dm/$peer': typeof DmPeerRoute
+  '/settings/$section': typeof SettingsSectionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -96,8 +104,9 @@ export interface FileRoutesById {
   '/discover': typeof DiscoverRoute
   '/dm': typeof DmRouteWithChildren
   '/session': typeof SessionRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/dm/$peer': typeof DmPeerRoute
+  '/settings/$section': typeof SettingsSectionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -111,6 +120,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/settings'
     | '/dm/$peer'
+    | '/settings/$section'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/settings'
     | '/dm/$peer'
+    | '/settings/$section'
   id:
     | '__root__'
     | '/'
@@ -133,6 +144,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/settings'
     | '/dm/$peer'
+    | '/settings/$section'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -143,7 +155,7 @@ export interface RootRouteChildren {
   DiscoverRoute: typeof DiscoverRoute
   DmRoute: typeof DmRouteWithChildren
   SessionRoute: typeof SessionRoute
-  SettingsRoute: typeof SettingsRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -211,6 +223,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DmPeerRouteImport
       parentRoute: typeof DmRoute
     }
+    '/settings/$section': {
+      id: '/settings/$section'
+      path: '/$section'
+      fullPath: '/settings/$section'
+      preLoaderRoute: typeof SettingsSectionRouteImport
+      parentRoute: typeof SettingsRoute
+    }
   }
 }
 
@@ -224,6 +243,18 @@ const DmRouteChildren: DmRouteChildren = {
 
 const DmRouteWithChildren = DmRoute._addFileChildren(DmRouteChildren)
 
+interface SettingsRouteChildren {
+  SettingsSectionRoute: typeof SettingsSectionRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsSectionRoute: SettingsSectionRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
@@ -232,7 +263,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiscoverRoute: DiscoverRoute,
   DmRoute: DmRouteWithChildren,
   SessionRoute: SessionRoute,
-  SettingsRoute: SettingsRoute,
+  SettingsRoute: SettingsRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

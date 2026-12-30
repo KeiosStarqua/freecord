@@ -12,6 +12,24 @@ export const SETTINGS_SECTIONS = [
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id']
 
+const SETTINGS_ACTIONS = [
+  { op: 'roles', label: 'Roles & moderation', icon: 'ShieldCheck' },
+  { op: 'stickers', label: 'Custom emoji', icon: 'SmilePlus' },
+  { op: 'requests', label: 'Member applications', icon: 'UserPlus' },
+  { op: 'reports', label: 'Member reports', icon: 'Flag' },
+  { op: 'moderation', label: 'Moderation queue', icon: 'EyeOff' },
+  { op: 'audit', label: 'Community changes', icon: 'History' },
+  { op: 'export', label: 'Export messages', icon: 'Download' },
+  { op: 'read-all', label: 'Mark all as read', icon: 'CheckCheck' },
+]
+
+const SETTINGS_TOOLS = [
+  { op: 'contracts', label: 'Contract instances', icon: 'Network' },
+  { op: 'directory', label: 'Find community by key', icon: 'Compass' },
+  { op: 'claim', label: 'Check application', icon: 'KeyRound' },
+  { op: 'game', label: 'Rock, paper, scissors', icon: 'Gamepad2' },
+]
+
 /** #side content for the Community settings page. */
 export function SettingsSide() {
   const c = useController()
@@ -51,6 +69,25 @@ export function SettingsSide() {
             )
           })}
         </nav>
+        {[
+          { label: 'Manage', items: SETTINGS_ACTIONS },
+          { label: 'Tools', items: SETTINGS_TOOLS },
+        ].map((group) => (
+          <nav key={group.label} aria-label={group.label} className="flex flex-col gap-2 border-t border-border pt-12">
+            <span className="px-12 pb-4 text-xs font-bold uppercase tracking-caps text-sub">{group.label}</span>
+            {group.items.map((item) => (
+              <button
+                key={item.op}
+                type="button"
+                {...bind(item.op)}
+                className="flex w-full items-center gap-10 rounded-2xl px-12 py-9 text-left text-md font-medium text-sub transition-colors hover:bg-surface hover:text-text"
+              >
+                <Icon name={item.icon} size={17} />
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        ))}
         <button
           type="button"
           {...bind('settings-back')}

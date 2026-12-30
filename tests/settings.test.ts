@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  parseSettingsSection,
   parseTags,
   sameSettings,
   settingsFromSpace,
@@ -65,6 +66,15 @@ test('validateCommunitySettings catches client-side errors before saving', () =>
   assert.ok(validateCommunitySettings({ ...ok, size: '999' }).size);
   assert.ok(validateCommunitySettings({ ...ok, size: '64001' }).size);
   assert.ok(validateCommunitySettings({ ...ok, size: '1000.5' }).size);
+});
+
+test('parseSettingsSection accepts only the four settings routes', () => {
+  assert.equal(parseSettingsSection('general'), 'general');
+  assert.equal(parseSettingsSection('discover'), 'discover');
+  assert.equal(parseSettingsSection('access'), 'access');
+  assert.equal(parseSettingsSection('history'), 'history');
+  assert.equal(parseSettingsSection('unknown'), null);
+  assert.equal(parseSettingsSection(undefined), null);
 });
 
 test('sameSettings ignores an unloaded preserve status and detects real edits', () => {

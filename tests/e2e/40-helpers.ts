@@ -98,9 +98,23 @@ export async function openSelfProfile(p: any) {
   await waitModalOpen(p);
 }
 
-export async function openManage(p: any) {
-  await p.locator('#side .hero[data-act="manage"]').click();
-  await waitModalOpen(p);
+export async function openSettings(p: any) {
+  if (!(await p.locator('#settings-page').count())) {
+    await p.locator('#side [data-act="settings"]').click();
+    await p.locator('#settings-page').waitFor();
+  }
+}
+
+export async function backToCommunity(p: any) {
+  if (await p.locator('#settings-page').count()) {
+    await p.locator('#side [data-act="settings-back"]').click();
+    await p.locator('#chat').waitFor();
+  }
+}
+
+export async function settingsAction(p: any, act: string) {
+  await openSettings(p);
+  await p.locator('#side [data-act="' + act + '"]').click();
 }
 
 export async function clickModalAct(p: any, act: string, id?: string) {

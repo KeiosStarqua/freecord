@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { CommunityAvatar } from '@freecord/ui/freecord/avatar'
 import { Icon } from '../../shared/Icon.tsx'
@@ -13,7 +13,6 @@ import {
   type CommunitySettingsForm,
   type PreserveStatus,
 } from './model.ts'
-import { SETTINGS_SECTIONS } from './SettingsSide.tsx'
 
 const FIELD =
   'w-full rounded-2xl border border-border bg-rail px-12 py-10 text-base font-normal text-text transition-colors hover:border-purple focus:border-accent focus:outline-none'
@@ -36,11 +35,7 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section
-      id={'settings-' + id}
-      aria-labelledby={'settings-' + id + '-title'}
-      className="scroll-mt-16 border-b border-border pb-28 last:border-b-0 last:pb-0"
-    >
+    <section id={'settings-' + id} aria-labelledby={'settings-' + id + '-title'}>
       <div className="mb-16">
         <h2 id={'settings-' + id + '-title'} className="text-xl font-semibold tracking-tight text-text">
           {title}
@@ -195,7 +190,7 @@ function PreserveDetails({ status }: { status: PreserveStatus }) {
 /** #chat content for the Community settings page. */
 export function SettingsMain() {
   const c = useController()
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const section = c.settingsSection
   const status = c.settingsPreserveStatus
   const statusLoading = c.settingsPreserveLoading || (!status && c.settings)
   const [form, setForm] = useState<CommunitySettingsForm>(() =>
@@ -209,32 +204,6 @@ export function SettingsMain() {
     if (!status || statusLoading) return
     setForm((prev) => (prev.preserve === null ? { ...prev, preserve: !!status.enabled } : prev))
   }, [status, statusLoading])
-
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    let frame = 0
-    const sync = () => {
-      frame = 0
-      const rootTop = el.getBoundingClientRect().top
-      let active: string = SETTINGS_SECTIONS[0].id
-      for (const s of SETTINGS_SECTIONS) {
-        const node = document.getElementById('settings-' + s.id)
-        if (node && node.getBoundingClientRect().top - rootTop <= 140) active = s.id
-      }
-      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) active = SETTINGS_SECTIONS[SETTINGS_SECTIONS.length - 1].id
-      if (active !== c.settingsSection) c.setSettingsSection(active)
-    }
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(sync)
-    }
-    sync()
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      el.removeEventListener('scroll', onScroll)
-      cancelAnimationFrame(frame)
-    }
-  }, [c])
 
   const space = c.m?.space
   const baseline = settingsFromSpace(space, c.m?.config?.max_message_size, status ? !!status.enabled : null)
@@ -267,7 +236,11 @@ export function SettingsMain() {
     if (Object.keys(found).length) {
       setErrors(found)
       const first = ['name', 'description', 'language', 'size'].find((k) => found[k])
-      if (first) document.getElementById('settings-' + first)?.focus()
+      if (first) {
+        const fieldSection = first === 'name' ? 'general' : first === 'size' ? 'access' : 'discover'
+        if (fieldSection !== section) c.openSettings(true, fieldSection)
+        requestAnimationFrame(() => document.getElementById('settings-' + first)?.focus())
+      }
       return
     }
     setSaving(true)
@@ -306,7 +279,7 @@ export function SettingsMain() {
   )
 
   return (
-    <div id="settings-page" ref={scrollRef} className="h-full overflow-y-auto">
+    <div id="settings-page" className="h-full overflow-y-auto">
       <form
         onSubmit={submit}
         noValidate
@@ -324,12 +297,13 @@ export function SettingsMain() {
         </div>
 
         <div className="flex flex-col gap-28">
+          {section === 'general' && (
           <Section
             id="general"
             title="General"
             description="How this community appears to members in the channel list and rules dialog."
           >
-            <Field label="Name" htmlFor="settings-name" error={errors.name} hint="Shown in the community menu and invites.">
+            <Field label="Name" htmlFor="settings-name" error={errors.name} hint="Shown on the community header and invites.">
               <input
                 id="settings-name"
                 name="name"
@@ -358,7 +332,9 @@ export function SettingsMain() {
               />
             </Field>
           </Section>
+          )}
 
+          {section === 'discover' && (
           <Section
             id="discover"
             title="Discover listing"
@@ -463,7 +439,9 @@ export function SettingsMain() {
               </div>
             </Field>
           </Section>
+          )}
 
+          {section === 'access' && (
           <Section
             id="access"
             title="Access & limits"
@@ -511,7 +489,9 @@ export function SettingsMain() {
               </div>
             </Field>
           </Section>
+          )}
 
+          {section === 'history' && (
           <Section
             id="history"
             title="History preservation"
@@ -549,6 +529,7 @@ export function SettingsMain() {
               </div>
             ) : null}
           </Section>
+          )}
         </div>
 
         <div className="flex-1" aria-hidden="true" />

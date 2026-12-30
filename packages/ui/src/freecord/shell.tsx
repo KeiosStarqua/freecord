@@ -237,6 +237,7 @@ export interface SideViewProps {
   name: string
   showBackup: boolean
   canSettings?: boolean
+  canModeration?: boolean
   dm: boolean
   dmSidebar: DmSidebarProps | null
   groups: SideGroup[]
@@ -247,7 +248,7 @@ export interface SideViewProps {
   self: { id: string; name: string; avatarIndex: number; status: string }
 }
 
-export function SideView({ name, showBackup, canSettings = false, dm, dmSidebar, groups, statusText, online, sessionMode, privateMode, self }: SideViewProps) {
+export function SideView({ name, showBackup, canSettings = false, canModeration = false, dm, dmSidebar, groups, statusText, online, sessionMode, privateMode, self }: SideViewProps) {
   const bind = useAct()
   const status = statusText || (online ? 'Freenet · ' + sessionMode : 'Disconnected')
   return (
@@ -258,29 +259,37 @@ export function SideView({ name, showBackup, canSettings = false, dm, dmSidebar,
         <IconButton act="prefs" icon="Settings" label="App preferences" />
       </div>
       <div className="navscroll">
-        <div className="relative">
-          <button className="hero" {...bind('manage')}>
-            <span>
-              {name} <Icon name="ChevronDown" size={18} />
-            </span>
-          </button>
-          {canSettings ? (
-            <button
-              type="button"
-              {...bind('settings')}
-              title="Community settings"
-              aria-label="Community settings"
-              className="absolute right-8 top-8 z-10 flex items-center gap-5 rounded-lg border border-border bg-side/90 px-8 py-5 text-sm font-medium text-body transition-colors hover:bg-surface hover:text-text"
-            >
+        {canSettings ? (
+          <button
+            className="hero relative"
+            {...bind('settings')}
+            title="Community settings"
+            aria-label="Community settings"
+          >
+            <span className="absolute right-8 top-8 z-10 flex w-auto items-center gap-5 rounded-lg border border-border bg-side/90 px-8 py-5 text-sm font-medium text-body">
               <Icon name="SlidersHorizontal" size={13} />
               Community settings
-            </button>
-          ) : null}
-        </div>
+            </span>
+            <span>
+              {name} <Icon name="SlidersHorizontal" size={17} />
+            </span>
+          </button>
+        ) : (
+          <div className="hero">
+            <span>{name}</span>
+          </div>
+        )}
         {showBackup ? <ActionButton act="backup" label="Save identity before closing" icon="KeyRound" className="wide" /> : null}
         <div className="shorts">
+          {!canSettings ? <ActionButton act="rules" label="Community rules" icon="BookOpen" className="" /> : null}
+          {!canSettings && canModeration ? (
+            <ActionButton act="moderation" label="Moderation queue" icon="EyeOff" className="" />
+          ) : null}
           <ActionButton act="invite" label="Invite people" icon="UserRoundPlus" className="" />
           <ActionButton act="events" label="Events" icon="CalendarDays" className="" />
+          {!canSettings ? (
+            <ActionButton act="leave" label="Leave community" icon="LogOut" className="danger" />
+          ) : null}
         </div>
         {dm ? (
           dmSidebar ? <DmSidebar {...dmSidebar} /> : null

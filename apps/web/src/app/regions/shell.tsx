@@ -57,6 +57,7 @@ export function SideRegion({ controller }: { controller: FreecordController }) {
       name={name}
       showBackup={!!controller.native}
       canSettings={!!m.admin}
+      canModeration={!!m.admin || !!m.space.deputies?.includes(m.self)}
       dm={false}
       dmSidebar={null}
       groups={groups}

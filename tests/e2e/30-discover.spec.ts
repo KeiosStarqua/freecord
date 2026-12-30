@@ -1,13 +1,13 @@
 import { spec, assert, click } from './harness.ts';
 
 async function openSettings(page) {
-  if (await page.locator('#settings-page').count()) {
-    await page.locator('#settings-page [name=openJoin]').waitFor();
-    return;
+  if (!(await page.locator('#settings-page').count())) {
+    await page.locator('#side [data-act="settings"]').click();
+    await page.locator('#settings-page').waitFor();
   }
-  await page.locator('#side [data-act="settings"]').click();
+  await page.locator('#side [data-act="settings-section"][data-id="discover"]').click();
   await page.locator('#settings-page [name=openJoin]').waitFor();
-  assert.equal(new URL(page.url()).pathname, '/settings');
+  assert.equal(new URL(page.url()).pathname, '/settings/discover');
 }
 
 async function saveSettings(page) {
@@ -31,7 +31,7 @@ await spec('Discover page and Public community toggle', async (lab) => {
   await openSettings(kai);
   await kai.reload();
   await kai.locator('#settings-page [name=openJoin]').waitFor();
-  assert.equal(new URL(kai.url()).pathname, '/settings');
+  assert.equal(new URL(kai.url()).pathname, '/settings/discover');
   await kai.locator('#settings-page [name=openJoin]').check();
   await kai.locator('#settings-page [name=category]').selectOption('tech');
   await kai.locator('#settings-page [name=description]').fill('A friendly public community for builders.');

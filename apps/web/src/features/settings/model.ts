@@ -1,6 +1,16 @@
 // Pure state/validation helpers for the Community settings page.
 // Every field comes from the owner-signed layout; default safely when missing.
 
+export const SETTINGS_SECTION_IDS = ['general', 'discover', 'access', 'history'] as const
+
+export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number]
+
+export function parseSettingsSection(value: unknown): SettingsSectionId | null {
+  return typeof value === 'string' && (SETTINGS_SECTION_IDS as readonly string[]).includes(value)
+    ? (value as SettingsSectionId)
+    : null
+}
+
 export interface PreserveStatus {
   room?: string
   enabled: boolean

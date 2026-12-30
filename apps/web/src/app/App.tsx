@@ -12,7 +12,7 @@ import { DebugRegion } from './regions/debug.tsx'
 import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
 import { DiscoverSide, DiscoverTop, DiscoverMain } from '../features/discover/index.ts'
-import { SettingsSide, SettingsTop, SettingsMain } from '../features/settings/index.ts'
+import { SettingsSide, SettingsTop, SettingsMain, parseSettingsSection } from '../features/settings/index.ts'
 import { ActionProvider, useAct } from '@freecord/ui/freecord/primitives'
 import { ComposerAddMenu } from '@freecord/ui/freecord/composer-menu'
 import { ChatComposer } from '@freecord/ui/freecord/chat'
@@ -64,20 +64,27 @@ function ActButton({
 
 function parseRoute(pathname: string): AppRoute {
   if (pathname === '/discover' || pathname === '/discover/')
-    return { home: false, peer: '', discover: true, settings: false }
-  if (pathname === '/settings' || pathname === '/settings/')
-    return { home: false, peer: '', discover: false, settings: true }
+    return { home: false, peer: '', discover: true, settings: false, settingsSection: '' }
+  const settingsMatch = pathname.match(/^\/settings(?:\/([^/]+))?\/?$/)
+  if (settingsMatch)
+    return {
+      home: false,
+      peer: '',
+      discover: false,
+      settings: true,
+      settingsSection: parseSettingsSection(settingsMatch[1]) || 'general',
+    }
   const match = pathname.match(/^\/dm(?:\/([^/]+))?\/?$/)
-  if (!match) return { home: false, peer: '', discover: false, settings: false }
+  if (!match) return { home: false, peer: '', discover: false, settings: false, settingsSection: '' }
   let peer = match[1] || ''
   try {
     peer = decodeURIComponent(peer)
   } catch {}
-  return { home: true, peer, discover: false, settings: false }
+  return { home: true, peer, discover: false, settings: false, settingsSection: '' }
 }
 
 function routePath(route: AppRoute): string {
-  if (route.settings) return '/settings'
+  if (route.settings) return '/settings/' + (parseSettingsSection(route.settingsSection) || 'general')
   if (route.discover) return '/discover'
   if (!route.home) return '/'
   return route.peer ? '/dm/' + encodeURIComponent(route.peer) : '/dm'
@@ -89,7 +96,12 @@ export function FreecordApp() {
   const route = parseRoute(pathname)
   const [controller] = useState(() => new FreecordController())
   const go = (target: AppRoute, replace = false) => {
-    if (target.settings) navigate({ to: '/settings', replace })
+    if (target.settings)
+      navigate({
+        to: '/settings/$section',
+        params: { section: parseSettingsSection(target.settingsSection) || 'general' },
+        replace,
+      })
     else if (target.discover) navigate({ to: '/discover', replace })
     else if (!target.home) navigate({ to: '/', replace })
     else if (target.peer) navigate({ to: '/dm/$peer', params: { peer: target.peer }, replace })
@@ -125,7 +137,14 @@ export function FreecordApp() {
       shellBooted.current = true
     }
     setShellRoute(path)
-  }, [route.home, route.peer, route.discover, route.settings])
+  }, [route.home, route.peer, route.discover, route.settings, route.settingsSection])
+
+  useEffect(() => {
+    if (!route.settings) return
+    const expected = routePath(route)
+    if (pathname === expected || pathname === expected + '/') return
+    navigate({ to: '/settings/$section', params: { section: route.settingsSection }, replace: true })
+  }, [pathname, route.home, route.peer, route.discover, route.settings, route.settingsSection])
 
   useEffect(() => {
     if (!isFreenetShell()) return
@@ -139,7 +158,7 @@ export function FreecordApp() {
 
   useEffect(() => {
     controller.applyRoute(route)
-  }, [controller, route.home, route.peer, route.discover, route.settings])
+  }, [controller, route.home, route.peer, route.discover, route.settings, route.settingsSection])
 
   useEffect(() => {
     controller.init().catch((e) => controller.error(e))
