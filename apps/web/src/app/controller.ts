@@ -202,6 +202,8 @@ export class FreecordController {
   gSending = false
   gBusy: Record<string, boolean> = {}
   gRead: Record<string, number> = {}
+  gReadSaved: Record<string, number> = {}
+  gReadBusy = new Set<string>()
   gLookupKey = ''
   gLookup: { key: string; loading: boolean; error: string; result: any } | null = null
   pendingInvite = ''
@@ -1023,6 +1025,10 @@ export class FreecordController {
         const prev = this.g
         this.gEtag = raw.tag || this.gEtag
         this.g = normalizeHome(raw)
+        for (const [peer, at] of Object.entries(this.g.read)) {
+          if (at > (this.gRead[peer] || 0)) this.gRead[peer] = at
+          if (at > (this.gReadSaved[peer] || 0)) this.gReadSaved[peer] = at
+        }
         this.gError = ''
         if (prev) {
           const latest = newIncomingMessages(prev, this.g).at(-1)
@@ -1270,13 +1276,29 @@ export class FreecordController {
   }
   markRead(peer: string): void {
     if (!peer) return
-    let at = Date.now()
     const conversation = conversationFor(this.g, peer)
-    if (conversation) for (const m of conversation.messages) at = Math.max(at, m.t + 1)
-    this.gRead[peer] = at
-    try {
-      if (this.storage) this.set('gread', this.gRead)
-    } catch {}
+    if (!conversation) return
+    let at = 0
+    for (const m of conversation.messages) if (m.dir === 'in') at = Math.max(at, m.t + 1)
+    if (!at) return
+    if (at > (this.gRead[peer] || 0)) {
+      this.gRead[peer] = at
+      try {
+        if (this.storage) this.set('gread', this.gRead)
+      } catch {}
+    }
+    this.persistRead(peer)
+  }
+  private persistRead(peer: string): void {
+    const at = this.gRead[peer] || 0
+    if (!at || at <= (this.gReadSaved[peer] || 0) || this.gReadBusy.has(peer)) return
+    this.gReadBusy.add(peer)
+    this.api('g-mark-read', { peer, at })
+      .then(() => {
+        if (at > (this.gReadSaved[peer] || 0)) this.gReadSaved[peer] = at
+      })
+      .catch(() => {})
+      .finally(() => this.gReadBusy.delete(peer))
   }
   setDmQuery(value: string): void {
     this.dmQuery = value

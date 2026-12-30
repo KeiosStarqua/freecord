@@ -25,6 +25,7 @@ import * as community from './native/community.ts'
 import * as snapshotOps from './native/snapshot.ts'
 import * as globalOps from './native/global.ts'
 import * as globalSnapshot from './native/global-snapshot.ts'
+import * as readOps from './native/read.ts'
 import * as mediaOps from './native/media.ts'
 import * as discoverOps from './native/discover-ops.ts'
 import * as dispatchOps from './native/dispatch.ts'
@@ -62,6 +63,7 @@ const CONCURRENT_OPS = new Set([
 
 function callLock(op: string, p: any): string | null {
   if (CONCURRENT_OPS.has(op)) return null
+  if (op === 'g-mark-read') return 'read_state'
   if (op.startsWith('g-')) return 'global'
   if (['create', 'accept', 'claim', 'join-public'].includes(op)) return 'state'
   if (op === 'discover-set' || op === 'apply') return p?.owner ? 'room:' + p.owner : 'state'
@@ -507,6 +509,12 @@ export class Native {
   }
   gSnapshot() {
     return globalSnapshot.gSnapshot(this)
+  }
+  gReadState() {
+    return readOps.gReadState(this)
+  }
+  gMarkRead(p: any = {}) {
+    return readOps.gMarkRead(this, p)
   }
   mediaClient() {
     return mediaOps.mediaClient(this)

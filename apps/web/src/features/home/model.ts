@@ -38,6 +38,7 @@ export interface HomeView {
   outgoing: string[]
   friends: HomeContact[]
   blocked: Set<string>
+  read: Record<string, number>
 }
 
 const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -158,7 +159,15 @@ export function normalizeHome(raw: unknown): HomeView {
   }
   conversations.sort((a, b) => b.t - a.t)
 
-  return { selfKey, selfShort, displayName, bio, contacts, conversations, incoming, outgoing, friends, blocked }
+  const read: Record<string, number> = {}
+  if (isObject(data.read)) {
+    for (const [peer, at] of Object.entries(data.read)) {
+      const key = keyOf(peer)
+      if (key && typeof at === 'number' && Number.isSafeInteger(at) && at > 0) read[key] = at
+    }
+  }
+
+  return { selfKey, selfShort, displayName, bio, contacts, conversations, incoming, outgoing, friends, blocked, read }
 }
 
 export function contactFor(view: HomeView | null | undefined, peer: string): HomeContact | undefined {

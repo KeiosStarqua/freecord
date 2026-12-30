@@ -38,6 +38,7 @@ export async function dispatch(host: Native, op: string, p: any): Promise<any> {
   if (op === 'rooms') return host.rooms()
   if (op === 'g-init') return host.gInit(p)
   if (op === 'g-snapshot') return host.gSnapshot()
+  if (op === 'g-mark-read') return host.gMarkRead(p)
   if (op === 'g-send') return host.gSend(p)
   if (op === 'g-contact') return host.gContact(p)
   if (op === 'g-profile') return host.gProfile(p)

@@ -128,7 +128,7 @@ async function ensureGlobal(host: Native, nick?: string): Promise<{ seed: string
     await host.net.create(ids, doc)
     host.cache.set(host.net.describe(ids).id, { doc, time: now(), kind: ids[2] })
   }
-  for (const kind of ['mailbox', 'contacts']) {
+  for (const kind of ['mailbox', 'contacts', 'read_state']) {
     const s = scope(owner, kind)
     if (await host.readAbsent(s)) continue
     const pol = policy(seed, s, { write: kind === 'mailbox' ? ['*'] : [] })

@@ -205,6 +205,11 @@ try {
   assert.equal(lmsgs[0].text, 'Cross-community hi');
   assert.equal(lmsgs[1].dir, 'in');
   assert.equal(lmsgs[1].text, 'Reply from right');
+  const readAt = Date.parse(rconv.messages[0].t) + 1;
+  await assert.rejects(() => g2('g-mark-read', { peer: 'bad', at: readAt }));
+  assert.equal((await g2('g-mark-read', { peer: g1Self, at: readAt })).at, readAt);
+  const readHome = await g2('g-snapshot');
+  assert.equal(readHome.read[g1Self], readAt);
   await g1('g-contact', { peer: g2Self, state: 'blocked' });
   await assert.rejects(() => g1('g-send', { to: g2Self, text: 'Nope' }));
   console.log('✓ Global identity, friend request/accept, cross-community DM and block');

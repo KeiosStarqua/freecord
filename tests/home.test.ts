@@ -48,3 +48,16 @@ test('newIncomingMessages detects only unseen incoming messages and ignores bloc
   )
   assert.equal(unreadCount(next.conversations[0], 1500), 1)
 })
+
+test('normalizeHome keeps valid read markers from g-snapshot', () => {
+  const view = normalizeHome({
+    ...snapshot([]),
+    read: {
+      'peer-a-0000000000': 1700000000000,
+      'bad key': 5,
+      'peer-b-0000000000': 'nope',
+      'peer-c-0000000000': -1,
+    },
+  })
+  assert.deepEqual(view.read, { 'peer-a-0000000000': 1700000000000 })
+})

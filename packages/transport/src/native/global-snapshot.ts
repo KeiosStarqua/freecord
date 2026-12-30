@@ -2,12 +2,18 @@ import type { Native } from '../native.ts'
 import type { Row, User } from '../types.ts'
 import { pub, scope } from '@freecord/crypto'
 import { isKey, mid, stamp } from '../helpers.ts'
+import { parseReadState } from './read.ts'
 
 export async function gSnapshot(host: Native): Promise<any> {
   const seed = host.globalKey(), self = pub(seed)
   await host.gEnsure()
   const cs = scope(self, 'contacts'), ms = scope(self, 'mailbox'), ids = scope(self, 'identity')
-  const [cd, md, idDoc] = await Promise.all([host.readAbsent(cs), host.readAbsent(ms), host.readAbsent(ids)])
+  const [cd, md, idDoc, rdoc] = await Promise.all([
+    host.readAbsent(cs),
+    host.readAbsent(ms),
+    host.readAbsent(ids),
+    host.readAbsent(scope(self, 'read_state')),
+  ])
   let profile = { display_name: 'Member', bio: '', created: 0 }
   const ir = idDoc?.rows
     .filter((r) => r.who === self && r.id === 'identity')
@@ -158,5 +164,6 @@ export async function gSnapshot(host: Native): Promise<any> {
     contacts,
     conversations,
     requests: { incoming: [...incoming].sort(), outgoing: [...outgoing].sort() },
+    read: parseReadState(self, rdoc),
   }
 }

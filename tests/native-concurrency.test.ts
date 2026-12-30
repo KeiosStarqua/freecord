@@ -124,7 +124,7 @@ test('concurrent gEnsure calls create the global contracts once', async () => {
   assert.deepEqual(a, b);
   assert.deepEqual(
     created.sort(),
-    ['contacts', 'identity', 'mailbox'].map((kind) => `freecord.v2/${pub(seed)}/${kind}/main`),
+    ['contacts', 'identity', 'mailbox', 'read_state'].map((kind) => `freecord.v2/${pub(seed)}/${kind}/main`),
   );
   assert.equal(host.gEnsureTask, null);
 });

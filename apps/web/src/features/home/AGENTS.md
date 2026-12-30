@@ -16,7 +16,7 @@ UI Home toàn cục giống Discord ở route `/dm` (Friends) và `/dm/$peer` (h
 
 ## Local Contracts
 
-- Chỉ dùng op `g-snapshot`, `g-send`, `g-contact`, `g-profile`, `g-lookup`; không đọc `room`/`m` cho dữ liệu Home.
+- Chỉ dùng op `g-snapshot`, `g-send`, `g-contact`, `g-profile`, `g-lookup`, `g-mark-read`; không đọc `room`/`m` cho dữ liệu Home. Dấu đã đọc DM lấy từ `g-snapshot.read` (contract `read_state` toàn cục, owner-only, một row `mark` mỗi peer) nên sống qua reload/container không có localStorage; controller gộp max với localStorage rồi gửi `g-mark-read` khi có tin đến mới (không ghi lặp mỗi poll).
 - `g-lookup` trả profile lồng trong `profile`; controller chuẩn hóa `display_name`/`bio` lên `result` và coi `profile` thiếu/rỗng là không tìm thấy. Add friend từ popup thành viên gửi `g-contact` rồi làm mới `g-snapshot` (popup hiện "Cancel friend request" khi mở lại).
 - Lỗi thao tác Home (`gActionError`/`gActionErrorTitle`) hiện thành banner riêng có tiêu đề, gợi ý khi người kia chưa mở Freecord, và nút dismiss (`g-dismiss-error`), không còn dải màu tím khó hiểu. Pending chia rõ `Incoming`/`Sent`; empty state có CTA `g-add` (mở tab Add Friend), tab active dùng `bg-tint`.
 - Mọi dữ liệu là không tin cậy: render qua React (không `dangerouslySetInnerHTML`), cắt chuỗi hiển thị, khóa phải khớp `^[A-Za-z0-9_-]{16,128}$`.

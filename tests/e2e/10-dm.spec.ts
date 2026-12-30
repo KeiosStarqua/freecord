@@ -129,6 +129,24 @@ await spec('global home friends and dm', async (lab) => {
   await kai.locator('#g-conversation').getByText('While in community').waitFor();
   lab.step('DM received inside a community appears on Home rail badge');
 
+  // Opening the conversation persists the read marker in the read_state
+  // contract, so it survives reload even when browser storage is empty.
+  await kai.locator('#top [data-act=g-friends]').click();
+  const miraRowAfterRead = kai.locator(`#dm-list-items [data-act=g-open][data-id="${miraId}"]`);
+  await miraRowAfterRead.waitFor();
+  assert.equal(await miraRowAfterRead.locator('b').count(), 0);
+  await kai.evaluate(() => localStorage.clear());
+  await kai.reload();
+  await kai.waitForFunction(
+    (id) => {
+      const row = document.querySelector(`#dm-list-items [data-act=g-open][data-id="${id}"]`);
+      return !!row && !row.querySelector('b');
+    },
+    miraId,
+    { timeout: 15000 },
+  );
+  lab.step('DM read marker survives reload with empty localStorage');
+
   // Home also works with zero communities.
   const { page: fresh } = await lab.fresh('home');
   await fresh.locator('#dm-search').waitFor();
