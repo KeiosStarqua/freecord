@@ -160,6 +160,7 @@ export class FreecordController {
   key = ''
   pref: Pref = { theme: 'dark', density: false, alerts: false }
   m: any = null
+  snapshots = new Map<string, { m: any; etag: string }>()
   rooms: any[] = []
   room = ''
   dest = 'general'
@@ -849,6 +850,7 @@ export class FreecordController {
         }
         this.room = ''
         this.m = null
+        this.snapshots.clear()
         this.etag = ''
         this.settings = false
         if (this.route.discover) {
@@ -902,16 +904,27 @@ export class FreecordController {
         this.settings = false
         this.gPeer = ''
         if (!keepSettings) this.goRoute({ home: false, peer: '', discover: false, settings: false })
+        const switching = !!this.room && target !== this.room
+        const cached = this.snapshots.get(target)
         this.room = target
-        this.etag = ''
         this.set('last', this.room)
-        this.m = null
         this.pendingPosts = []
         this.reset()
-        this.loading('Syncing messages and members…')
+        this.m = cached?.m ?? null
+        this.etag = cached?.etag ?? ''
         this.local = this.get('.' + this.room, { blocked: [], saved: [], mute: [], read: {} })
         this.dest = this.local.dest || 'general'
         this.draftValue = this.get(this.draftKey(), '')
+        // Switching communities must not look like a full app reload: render the
+        // cached snapshot immediately and sync in place when data is already held.
+        if (this.m || switching) {
+          this.splash = false
+          this.screen = this.m ? null : { kind: 'loading', text: 'Syncing messages and members…' }
+        } else {
+          this.loading('Syncing messages and members…')
+        }
+        this.update()
+        if (this.m) this.scheduleMediaHydration()
         await this.refresh(true)
       } else {
         this.home = false
@@ -988,6 +1001,7 @@ export class FreecordController {
         }
       }
       this.etag = raw.tag
+      this.snapshots.set(before, { m: this.m, etag: this.etag })
       if (this.m.space.v !== prev?.space.v) this.set('layout.' + this.room, this.m.space)
       if (this.isDM() ? !this.m.byKey.has(this.dest.slice(1)) : !this.m.space.channels.some((c: any) => c.id === this.dest))
         this.dest = 'general'
@@ -2352,7 +2366,12 @@ export class FreecordController {
     if (op === 'discover-hide') return this.confirmHideDiscover(id)
     if (op === 'unlock' && this.native) {
       if (this.native.vaultToken && !this.native.vaultSalt)
-        return this.native.openAutoVault(this.native.vaultToken).then(() => this.boot())
+        return this.native
+          .openAutoVault(this.native.vaultToken)
+          .then(() => {
+            this.snapshots.clear()
+            return this.boot()
+          })
       return this.dialog('Identity needs restore', identityNeedsRestore())
     }
     if (op === 'backup' && this.native) return this.showBackup()
@@ -2366,6 +2385,7 @@ export class FreecordController {
           this.modalProgress({ done: null, text: 'Looking for your vault on Freenet… this can take up to a minute.' }, 'Restoring…')
           await this.native.openAutoVault(vaultToken)
           this.modalProgress({ done: null, text: 'Opening your Freecord account…' }, 'Restoring…')
+          this.snapshots.clear()
           await this.boot(undefined, true)
         },
         'Restore',
@@ -2381,6 +2401,7 @@ export class FreecordController {
             const { vaultToken } = await deriveRecovery(v.phrase)
             await this.native.openAutoVault(vaultToken)
             this.modalProgress({ done: null, text: 'Opening your Freecord account…' }, 'Restoring…')
+            this.snapshots.clear()
             await this.boot(undefined, true)
             return
           }
@@ -2400,6 +2421,7 @@ export class FreecordController {
             } catch {
               this.native.users = merged
               await this.native.createAutoVault(vaultToken)
+              this.snapshots.clear()
               await this.boot()
               return
             }
@@ -2409,6 +2431,7 @@ export class FreecordController {
             this.native.users = merged
             await this.native.createAutoVault(vaultToken)
           }
+          this.snapshots.clear()
           await this.boot()
           if (legacy) await this.showBackup(phrase)
         },
@@ -2700,6 +2723,7 @@ export class FreecordController {
         leaveCommunityForm(),
         async () => {
           await this.api('leave')
+          this.snapshots.delete(this.room)
           await this.boot()
         },
         'Leave',
