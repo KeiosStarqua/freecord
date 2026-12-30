@@ -118,7 +118,7 @@ function FriendList({ g, onlineOnly }: { g: HomeView; onlineOnly: boolean }) {
       <Empty
         icon="Users"
         head="No one is online"
-        info="Online presence is not shared for global friends yet."
+        info="Friends who share online presence appear here while they're online."
       />
     ) : (
       <Empty

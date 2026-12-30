@@ -123,6 +123,7 @@ interface Pref {
   density: boolean
   alerts: boolean
   presence?: boolean
+  presenceFriends?: boolean
   private?: boolean
   debug?: boolean
 }
@@ -2586,16 +2587,20 @@ export class FreecordController {
         async (v: any) => {
           if (v.alerts && (!window.Notification || (await Notification.requestPermission()) !== 'granted'))
             throw Error('Allow notifications in the browser first.')
+          const hadFriendsPresence = !!this.pref.presenceFriends
           Object.assign(this.pref, {
             theme: v.theme,
             density: !!v.density,
             presence: !!v.presence,
+            presenceFriends: !!v.presenceFriends,
             alerts: !!v.alerts,
             private: !!v.private,
             debug: !!v.debug,
           })
           this.debugOpen = !!v.debug
           this.set('prefs', this.pref)
+          if (hadFriendsPresence && !this.pref.presenceFriends && (!this.native || this.native.vaultCtx))
+            this.api('g-presence', { status: 'Invisible' }).catch(() => {})
           this.heartbeat()
           this.apply()
         },
@@ -3125,6 +3130,8 @@ export class FreecordController {
   heartbeat(): void {
     if (this.m && this.pref.presence && !document.hidden && this.m.statuses.get(this.m.self)?.status !== 'Invisible')
       this.api('presence', { status: 'Online' }).catch((e: any) => this.error(e))
+    if (this.pref.presenceFriends && !document.hidden && (!this.native || this.native.vaultCtx))
+      this.api('g-presence', { status: 'Online' }).catch(() => {})
   }
   async init(): Promise<void> {
     if (this.initialized) return
@@ -3162,6 +3169,7 @@ export class FreecordController {
       if (this.canRefreshGlobal()) this.refreshGlobal(true).catch(() => {})
       if (this.discover) this.refreshDiscover(true).catch(() => {})
       if (this.m) this.refresh(true).catch((err: any) => this.error(err))
+      this.heartbeat()
     }
     this.onHashChange = () => {
       this.follow().catch((err: any) => this.error(err))

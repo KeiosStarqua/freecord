@@ -161,6 +161,7 @@ try {
   const g1Self = (await g1('g-init', { nick: 'Gia' })).self.key,
     g2Self = (await g2('g-init', { nick: 'Huy' })).self.key;
   assert.notEqual(g1Self, g2Self);
+  await g2('g-presence', { status: 'Online' });
   assert.equal((await g1('g-lookup', { key: g2Self })).profile.display_name, 'Huy');
   await g1('g-profile', { bio: 'hello' });
   await g1('g-contact', { peer: g2Self, state: 'requested', label: 'Huy' });
@@ -181,6 +182,8 @@ try {
   );
   assert.equal(friends.profile.display_name, 'Gia');
   assert.equal(friends.profile.bio, 'hello');
+  assert.equal(friends.contacts.find((x) => x.peer === g2Self)?.online, true);
+  assert.equal(friends.contacts.find((x) => x.peer === g1Self), undefined);
   assert.deepEqual(friends.requests, { incoming: [], outgoing: [] });
   await g1('g-send', { to: g2Self, text: 'Cross-community hi' });
   await g2('g-send', { to: g1Self, text: 'Reply from right' });

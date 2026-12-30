@@ -3,6 +3,7 @@ import type { Row, User } from '../types.ts'
 import { pub, scope } from '@freecord/crypto'
 import { isKey, mid, stamp } from '../helpers.ts'
 import { parseReadState } from './read.ts'
+import { presenceMap } from './presence-global.ts'
 
 export async function gSnapshot(host: Native): Promise<any> {
   const seed = host.globalKey(), self = pub(seed)
@@ -158,10 +159,14 @@ export async function gSnapshot(host: Native): Promise<any> {
     })
     .sort((a, b) => b._t - a._t || a.peer.localeCompare(b.peer))
     .map(({ _t, ...c }) => c)
+  const online = await presenceMap(
+    host,
+    contacts.filter((c) => c.state === 'friend').map((c) => c.peer),
+  )
   return {
     self: { key: self, short: self.slice(0, 8) },
     profile,
-    contacts,
+    contacts: contacts.map((c) => ({ ...c, online: online.get(c.peer) === true })),
     conversations,
     requests: { incoming: [...incoming].sort(), outgoing: [...outgoing].sort() },
     read: parseReadState(self, rdoc),

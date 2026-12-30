@@ -482,6 +482,7 @@ function PreferencesForm({
   theme,
   density,
   presence,
+  presenceFriends,
   alerts,
   private: hidePreviews,
   debug,
@@ -490,6 +491,7 @@ function PreferencesForm({
   theme: string
   density: boolean
   presence?: boolean
+  presenceFriends?: boolean
   alerts: boolean
   private?: boolean
   debug?: boolean
@@ -510,6 +512,7 @@ function PreferencesForm({
       />
       <CheckField label="Compact messages" name="density" checked={density} />
       <CheckField label="Share online status in the active community" name="presence" checked={presence} />
+      <CheckField label="Share online presence with friends" name="presenceFriends" checked={presenceFriends} />
       <CheckField label="Desktop alerts while in background" name="alerts" checked={alerts} />
       <CheckField label="Hide notification previews" name="private" checked={hidePreviews} />
       <div className="flex flex-col gap-2">
@@ -544,6 +547,7 @@ export const preferencesForm = (props: {
   theme: string
   density: boolean
   presence?: boolean
+  presenceFriends?: boolean
   alerts: boolean
   private?: boolean
   debug?: boolean

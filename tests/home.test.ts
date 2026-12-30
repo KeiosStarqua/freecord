@@ -49,6 +49,19 @@ test('newIncomingMessages detects only unseen incoming messages and ignores bloc
   assert.equal(unreadCount(next.conversations[0], 1500), 1)
 })
 
+test('normalizeHome exposes g-snapshot contact online presence', () => {
+  const view = normalizeHome(
+    snapshot([], [
+      { peer: 'peer-a-000000000000', state: 'friend', label: '', online: true },
+      { peer: 'peer-b-000000000000', state: 'friend', label: '', online: 'yes' },
+    ]),
+  )
+  assert.deepEqual(
+    view.contacts.map((c) => c.online),
+    [true, false],
+  )
+})
+
 test('normalizeHome keeps valid read markers from g-snapshot', () => {
   const view = normalizeHome({
     ...snapshot([]),
