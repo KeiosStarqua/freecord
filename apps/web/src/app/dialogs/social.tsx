@@ -536,6 +536,7 @@ function PreferencesForm({
           <DebugPanel info={debugInfo} />
         </div>
       ) : null}
+      <ActionButton act="about-page" label="About Freecord" icon="Info" />
       <ActionButton act="help" label="Keyboard & commands" icon="Keyboard" />
     </>
   )

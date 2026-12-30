@@ -20,7 +20,7 @@ Trang cài đặt cộng đồng riêng ở bốn route `/settings/general`, `/s
 - Submit client validate trước (`validateCommunitySettings` khớp `discoverMeta` phía controller: tên bắt buộc ≤48, mô tả ≤280 byte không control char, language `^[a-z]{2,8}$`, size 1000–64000) rồi gọi `saveCommunitySettings`: đổi preserve mới gọi `preserve-enable`/`preserve-disable`, dùng `manifest('Changed community settings', …)`, refresh rooms/Discover, reload `preserve-status`; lỗi lưu hiện ở `#settings-save-state[role=alert]`, không rời trang.
 - Preserve status đọc bất đồng bộ qua `preserveStatus()` (`preserve-status`), toggle preserve bị khoá tới khi có kết quả; mở settings không đăng ký delegate/prompt Background. Toggle dùng `<input type="checkbox">` thật (overlay opacity-0) để keyboard/Playwright `check()/uncheck()` hoạt động.
 - Không dùng localStorage cho state mới; mọi chuỗi người dùng render qua React text; icon dùng bộ nhúng hiện có (`@freecord/ui/freecord/icons`), không thêm dependency.
-- Tailwind utility trên token; không thêm luật vào `ui.css`. Save bar sticky trong `#settings-page` (không phải modal); trên mobile thêm padding đáy tránh badge build.
+- Tailwind utility trên token; không thêm luật vào `ui.css`. Save bar sticky trong `#settings-page` (không phải modal); trên mobile thêm padding đáy.
 
 ## Work Guidance
 

@@ -28,7 +28,9 @@ export function DebugRegion({ controller }: { controller: FreecordController }):
       ? 'Home'
       : controller.discover
         ? 'Discover'
-        : '' // controller.community is null on Home/Discover; header only needs route context then.
+        : controller.about
+          ? 'About'
+          : '' // controller.community is null on Home/Discover/About; header only needs route context then.
   const time = snapshotTime(info.capturedAt)
   return (
     <aside

@@ -211,6 +211,7 @@ Use [Phosphor Icons](https://phosphoricons.com/) (source: https://github.com/pho
 
 - `apps/web/AGENTS.md` — UI loopback, model chiếu dữ liệu, view, voice và vault
 - `apps/web/src/features/discover/AGENTS.md` — trang Discover, tab danh mục/tìm kiếm và thẻ cộng đồng Public
+- `apps/web/src/features/about/AGENTS.md` — trang About Freecord (`/about`), build number + Copy và peer/community details
 - `apps/web/src/features/home/AGENTS.md` — Home toàn cục (Friends, DM list, conversation)
 - `apps/desktop/AGENTS.md` — desktop Rune native: Freenet WebSocket, crypto port, view/state
 - `packages/crypto/AGENTS.md` — khóa, chữ ký, mã hóa và codec dùng chung

@@ -45,10 +45,12 @@ test('consumeIncomingUrl reads legacy invite hashes and strips bare gateway para
 test('shell hash keeps vault token and app route in one fragment', () => {
   assert.deepEqual(parseShellHash('#vault=k.abc'), { vault: '#vault=k.abc', route: '' })
   assert.deepEqual(parseShellHash('#vault=k.abc&r=/dm/uid'), { vault: '#vault=k.abc', route: '/dm/uid' })
+  assert.deepEqual(parseShellHash('#vault=k.abc&r=/about'), { vault: '#vault=k.abc', route: '/about' })
   assert.deepEqual(parseShellHash('#/discover'), { vault: '', route: '/discover' })
   assert.deepEqual(parseShellHash('#join=FC2.x'), { vault: '', route: '' })
   assert.equal(buildShellHash('#vault=k.abc', '/'), '#vault=k.abc')
   assert.equal(buildShellHash('#vault=k.abc', '/dm/uid'), '#vault=k.abc&r=/dm/uid')
+  assert.equal(buildShellHash('#vault=k.abc', '/about'), '#vault=k.abc&r=/about')
   assert.equal(buildShellHash('', '/discover'), '#/discover')
   assert.equal(buildShellHash('', '/'), '')
 })

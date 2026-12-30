@@ -15,9 +15,16 @@ export function RailRegion({ controller }: { controller: FreecordController }) {
   const rooms: RailRoom[] = controller.rooms.map((r: any) => ({
     key: r.owner_key,
     name: r.name,
-    chosen: !controller.home && !controller.discover && controller.room === r.owner_key,
+    chosen: !controller.home && !controller.discover && !controller.about && controller.room === r.owner_key,
   }))
-  return <RailView rooms={rooms} discover={!!controller.discover} homeUnread={controller.homeUnread()} />
+  return (
+    <RailView
+      rooms={rooms}
+      discover={!!controller.discover}
+      about={!!controller.about}
+      homeUnread={controller.homeUnread()}
+    />
+  )
 }
 
 function channelItem(c: FreecordController, ch: any): ChannelItemProps {

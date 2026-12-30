@@ -40,10 +40,12 @@ export interface RailRoom {
 export function RailView({
   rooms,
   discover = false,
+  about = false,
   homeUnread = 0,
 }: {
   rooms: RailRoom[]
   discover?: boolean
+  about?: boolean
   homeUnread?: number
 }) {
   const bind = useAct()
@@ -87,7 +89,13 @@ export function RailView({
         size={22}
       />
       <div className="spacer" />
-      <IconButton act="about" icon="Network" label="Peer details" className="peer" size={21} />
+      <IconButton
+        act="about-page"
+        icon="Info"
+        label="About Freecord"
+        className={`peer${about ? ' selected' : ''}`}
+        size={21}
+      />
     </>
   )
 }

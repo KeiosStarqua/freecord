@@ -155,6 +155,7 @@ export type AppRoute = {
   discover: boolean
   settings: boolean
   settingsSection: string
+  about: boolean
 }
 
 export class FreecordController {
@@ -189,6 +190,7 @@ export class FreecordController {
   home = false
   discover = false
   settings = false
+  about = false
   settingsSection: string = 'general'
   settingsPreserveStatus: PreserveStatus | null = null
   settingsPreserveLoading = false
@@ -200,7 +202,14 @@ export class FreecordController {
   discoverQuery = ''
   discoverJoining: Record<string, boolean> = {}
   discoverRefreshing: Promise<void> | null = null
-  route: AppRoute = { home: false, peer: '', discover: false, settings: false, settingsSection: '' }
+  route: AppRoute = {
+    home: false,
+    peer: '',
+    discover: false,
+    settings: false,
+    settingsSection: '',
+    about: false,
+  }
   navigateTo: ((route: AppRoute) => void) | null = null
   g: HomeView | null = null
   gEtag = ''
@@ -347,7 +356,7 @@ export class FreecordController {
     this.apply()
   }
   debugInfo() {
-    return buildDebugInfo(this.home || this.discover ? null : this.m, {
+    return buildDebugInfo(this.home || this.discover || this.about ? null : this.m, {
       build: typeof __FREECORD_VERSION__ === 'string' ? __FREECORD_VERSION__ : '',
       capturedAt: this.lastSnapshot ? new Date(this.lastSnapshot).toLocaleString() : '',
       activeChannel: this.m && !this.isDM() ? this.dest : '',
@@ -838,6 +847,7 @@ export class FreecordController {
   // strict: rethrow after resetting the screen so a calling dialog can show the error inline.
   async boot(to?: string, strict = false, keepHome = false): Promise<void> {
     const keepSettings = !!this.route.settings && !to && !keepHome
+    const keepAbout = !!this.route.about && !to && !keepHome
     this.revokeMediaUrls()
     if (!this.m) this.loading('Connecting to your Freenet peer…')
     try {
@@ -859,15 +869,46 @@ export class FreecordController {
         this.snapshots.clear()
         this.etag = ''
         this.settings = false
-        if (this.route.discover) {
+        if (this.route.about) {
           this.home = false
-          this.discover = true
+          this.discover = false
+          this.settings = false
+          this.about = true
           this.gPeer = ''
           this.draftValue = ''
           this.screen = null
           this.splash = false
           this.showSide = false
-          this.goRoute({ home: false, peer: '', discover: true, settings: false, settingsSection: '' })
+          this.showPeople = false
+          this.goRoute({
+            home: false,
+            peer: '',
+            discover: false,
+            settings: false,
+            settingsSection: '',
+            about: true,
+          })
+          this.titleState()
+          this.emit()
+          return
+        }
+        if (this.route.discover) {
+          this.home = false
+          this.discover = true
+          this.about = false
+          this.gPeer = ''
+          this.draftValue = ''
+          this.screen = null
+          this.splash = false
+          this.showSide = false
+          this.goRoute({
+            home: false,
+            peer: '',
+            discover: true,
+            settings: false,
+            settingsSection: '',
+            about: false,
+          })
           this.titleState()
           this.emit()
           await this.refreshDiscover(true)
@@ -875,12 +916,20 @@ export class FreecordController {
         }
         this.home = true
         this.discover = false
+        this.about = false
         if (!this.route.home) this.gPeer = ''
         this.draftValue = ''
         this.screen = null
         this.splash = false
         this.showSide = false
-        this.goRoute({ home: true, peer: this.gPeer, discover: false, settings: false, settingsSection: '' })
+        this.goRoute({
+          home: true,
+          peer: this.gPeer,
+          discover: false,
+          settings: false,
+          settingsSection: '',
+          about: false,
+        })
         this.titleState()
         this.emit()
         await this.refreshGlobal(true)
@@ -890,6 +939,7 @@ export class FreecordController {
         this.home = true
         this.discover = false
         this.settings = false
+        this.about = false
         this.splash = false
         this.screen = null
         this.showSide = false
@@ -908,8 +958,17 @@ export class FreecordController {
         this.home = false
         this.discover = false
         this.settings = false
+        if (!keepAbout) this.about = false
         this.gPeer = ''
-        if (!keepSettings) this.goRoute({ home: false, peer: '', discover: false, settings: false, settingsSection: '' })
+        if (!keepSettings && !keepAbout)
+          this.goRoute({
+            home: false,
+            peer: '',
+            discover: false,
+            settings: false,
+            settingsSection: '',
+            about: false,
+          })
         const switching = !!this.room && target !== this.room
         const cached = this.snapshots.get(target)
         this.room = target
@@ -936,17 +995,34 @@ export class FreecordController {
         this.home = false
         this.discover = false
         this.settings = false
+        if (!keepAbout) this.about = false
         this.gPeer = ''
-        if (!keepSettings) this.goRoute({ home: false, peer: '', discover: false, settings: false, settingsSection: '' })
+        if (!keepSettings && !keepAbout)
+          this.goRoute({
+            home: false,
+            peer: '',
+            discover: false,
+            settings: false,
+            settingsSection: '',
+            about: false,
+          })
         await this.refresh(true)
       }
       if (keepSettings && this.route.settings) {
         if (this.m?.admin) this.openSettings(false, this.route.settingsSection)
         else {
           this.settings = false
-          this.goRoute({ home: false, peer: '', discover: false, settings: false, settingsSection: '' })
+          this.goRoute({
+            home: false,
+            peer: '',
+            discover: false,
+            settings: false,
+            settingsSection: '',
+            about: false,
+          })
         }
       }
+      if (keepAbout && this.route.about) this.openAbout(false)
     } catch (e: any) {
       if (strict) {
         if (!this.m) this.welcome()
@@ -1113,7 +1189,8 @@ export class FreecordController {
       this.route.peer === target.peer &&
       this.route.discover === target.discover &&
       this.route.settings === target.settings &&
-      this.route.settingsSection === target.settingsSection
+      this.route.settingsSection === target.settingsSection &&
+      this.route.about === target.about
     this.route = target
     if (!same) this.navigateTo?.(target)
   }
@@ -1123,7 +1200,8 @@ export class FreecordController {
       target.peer === this.route.peer &&
       target.discover === this.route.discover &&
       target.settings === this.route.settings &&
-      target.settingsSection === this.route.settingsSection
+      target.settingsSection === this.route.settingsSection &&
+      target.about === this.route.about
     )
       return
     this.route = target
@@ -1131,8 +1209,13 @@ export class FreecordController {
       this.home = target.home
       this.discover = target.discover
       this.settings = target.settings
+      this.about = target.about
       if (target.settings) this.settingsSection = parseSettingsSection(target.settingsSection) || 'general'
       this.gPeer = target.peer
+      return
+    }
+    if (target.about) {
+      this.openAbout(false)
       return
     }
     if (target.settings) {
@@ -1156,10 +1239,11 @@ export class FreecordController {
       this.openHome(target.peer, false)
       return
     }
-    if (this.discover || this.home || this.settings) {
+    if (this.discover || this.home || this.settings || this.about) {
       this.discover = false
       this.home = false
       this.settings = false
+      this.about = false
       this.gPeer = ''
       this.showSide = false
       this.showPeople = false
@@ -1178,10 +1262,19 @@ export class FreecordController {
     this.home = true
     this.discover = false
     this.settings = false
+    this.about = false
     this.showSide = false
     this.showPeople = false
     this.gPeer = peer
-    if (sync) this.goRoute({ home: true, peer, discover: false, settings: false, settingsSection: '' })
+    if (sync)
+      this.goRoute({
+        home: true,
+        peer,
+        discover: false,
+        settings: false,
+        settingsSection: '',
+        about: false,
+      })
     this.gActionError = ''
     this.gActionErrorTitle = ''
     this.gDraft = peer && this.gDrafts[peer] ? this.gDrafts[peer] : ''
@@ -1200,10 +1293,19 @@ export class FreecordController {
     this.home = false
     this.discover = true
     this.settings = false
+    this.about = false
     this.gPeer = ''
     this.showSide = false
     this.showPeople = false
-    if (sync) this.goRoute({ home: false, peer: '', discover: true, settings: false, settingsSection: '' })
+    if (sync)
+      this.goRoute({
+        home: false,
+        peer: '',
+        discover: true,
+        settings: false,
+        settingsSection: '',
+        about: false,
+      })
     this.titleState()
     this.emit()
     if (!this.discoverLoaded) this.refreshDiscover(true).catch(() => {})
@@ -1227,12 +1329,21 @@ export class FreecordController {
       this.home = false
       this.discover = false
       this.settings = true
+      this.about = false
       this.gPeer = ''
       this.showSide = false
       this.showPeople = false
     }
     this.settingsSection = next
-    if (sync) this.goRoute({ home: false, peer: '', discover: false, settings: true, settingsSection: next })
+    if (sync)
+      this.goRoute({
+        home: false,
+        peer: '',
+        discover: false,
+        settings: true,
+        settingsSection: next,
+        about: false,
+      })
     this.titleState()
     this.emit()
     if (entering) this.loadSettingsPreserveStatus().catch(() => {})
@@ -1250,7 +1361,63 @@ export class FreecordController {
   closeSettings(sync = true): void {
     if (!this.settings && !this.route.settings) return
     this.settings = false
-    if (sync) this.goRoute({ home: false, peer: '', discover: false, settings: false, settingsSection: '' })
+    if (sync)
+      this.goRoute({
+        home: false,
+        peer: '',
+        discover: false,
+        settings: false,
+        settingsSection: '',
+        about: false,
+      })
+    this.titleState()
+    this.emit()
+  }
+  openAbout(sync = true): void {
+    if (this.record) {
+      this.record.cancelled = true
+      this.record.stop()
+    }
+    this.reset()
+    this.home = false
+    this.discover = false
+    this.settings = false
+    this.about = true
+    this.gPeer = ''
+    this.showSide = false
+    this.showPeople = false
+    if (sync)
+      this.goRoute({
+        home: false,
+        peer: '',
+        discover: false,
+        settings: false,
+        settingsSection: '',
+        about: true,
+      })
+    this.titleState()
+    this.emit()
+  }
+  closeAbout(sync = true): void {
+    if (!this.about && !this.route.about) return
+    this.about = false
+    if (!this.m) {
+      if (sync) this.openHome('')
+      else {
+        this.titleState()
+        this.emit()
+      }
+      return
+    }
+    if (sync)
+      this.goRoute({
+        home: false,
+        peer: '',
+        discover: false,
+        settings: false,
+        settingsSection: '',
+        about: false,
+      })
     this.titleState()
     this.emit()
   }
@@ -1713,6 +1880,10 @@ export class FreecordController {
     )
   }
   titleState(): void {
+    if (this.about) {
+      this.pageTitle = 'About · Freecord'
+      return
+    }
     if (this.settings) {
       const r = this.rooms.find((x: any) => x.owner_key === this.room)
       const name = this.m?.space.name || r?.name || 'Community'
@@ -1980,14 +2151,16 @@ export class FreecordController {
     this.jump = p.id
     this.selectDest(p.channel, p.root || '')
   }
-  async copy(t: string): Promise<void> {
+  async copy(t: string): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(t)
       this.notice('Copied')
+      return true
     } catch {
       this.dialog('Copy manually', copyManuallyForm(t))
       this.selectModalText = true
       this.emit()
+      return false
     }
   }
   async sendPost(extra: any, opts: { optimistic?: boolean } = {}): Promise<any> {
@@ -2318,6 +2491,8 @@ export class FreecordController {
     if (this.modal && !['reveal', 'copy-key'].includes(op)) this.closeModal()
     if (op === 'close') return
     if (op === 'settings-back' || op === 'settings-close') return this.closeSettings()
+    if (op === 'about-page') return this.openAbout()
+    if (op === 'about-back') return this.closeAbout()
     if (op === 'settings-section') {
       const section = parseSettingsSection(id)
       if (!section) return
@@ -2510,8 +2685,16 @@ export class FreecordController {
       this.home = false
       this.discover = false
       this.settings = false
+      this.about = false
       this.gPeer = ''
-      this.goRoute({ home: false, peer: '', discover: false, settings: false, settingsSection: '' })
+      this.goRoute({
+        home: false,
+        peer: '',
+        discover: false,
+        settings: false,
+        settingsSection: '',
+        about: false,
+      })
       if (id === this.room && this.m) return this.selectDest('general')
       return this.boot(id)
     }
@@ -3183,6 +3366,7 @@ export class FreecordController {
     }
     this.pendingInvite = this.readInviteUrl()
     const startOnDiscover = this.route.discover
+    const startOnAbout = this.route.about
     await this.boot(undefined, false, this.route.home || this.route.discover)
     // Ensure this user's global mailbox/identity exists even if Home is never opened (others may DM them).
     // Native clients without an identity yet must not create one before the vault exists.
@@ -3209,6 +3393,7 @@ export class FreecordController {
       this.handle('unlock').catch((err: any) => this.error(err))
 
     if (startOnDiscover && !this.screen) this.openDiscover(false)
+    if (startOnAbout && !this.screen) this.openAbout(false)
 
     let pendingPush: ReturnType<typeof setTimeout> | undefined
     const wake = () => {

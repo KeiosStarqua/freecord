@@ -13,13 +13,12 @@ import { VoiceRegion } from './regions/voice.tsx'
 import { HomeMain, HomeSide, HomeTop } from '../features/home/index.ts'
 import { DiscoverSide, DiscoverTop, DiscoverMain } from '../features/discover/index.ts'
 import { SettingsSide, SettingsTop, SettingsMain, parseSettingsSection } from '../features/settings/index.ts'
+import { AboutSide, AboutTop, AboutMain } from '../features/about/index.ts'
 import { ActionProvider, useAct } from '@freecord/ui/freecord/primitives'
 import { ComposerAddMenu } from '@freecord/ui/freecord/composer-menu'
 import { ChatComposer } from '@freecord/ui/freecord/chat'
 import { compatBanner } from '../compat.ts'
 import { FreecordController, type AppRoute } from './controller.ts'
-
-declare const __FREECORD_VERSION__: string
 
 function UpgradeBanner({ controller }: { controller: FreecordController }) {
   const banner = compatBanner(controller.compatStatus, controller.compatDismissed)
@@ -64,7 +63,7 @@ function ActButton({
 
 function parseRoute(pathname: string): AppRoute {
   if (pathname === '/discover' || pathname === '/discover/')
-    return { home: false, peer: '', discover: true, settings: false, settingsSection: '' }
+    return { home: false, peer: '', discover: true, settings: false, settingsSection: '', about: false }
   const settingsMatch = pathname.match(/^\/settings(?:\/([^/]+))?\/?$/)
   if (settingsMatch)
     return {
@@ -73,17 +72,22 @@ function parseRoute(pathname: string): AppRoute {
       discover: false,
       settings: true,
       settingsSection: parseSettingsSection(settingsMatch[1]) || 'general',
+      about: false,
     }
+  if (pathname === '/about' || pathname === '/about/')
+    return { home: false, peer: '', discover: false, settings: false, settingsSection: '', about: true }
   const match = pathname.match(/^\/dm(?:\/([^/]+))?\/?$/)
-  if (!match) return { home: false, peer: '', discover: false, settings: false, settingsSection: '' }
+  if (!match)
+    return { home: false, peer: '', discover: false, settings: false, settingsSection: '', about: false }
   let peer = match[1] || ''
   try {
     peer = decodeURIComponent(peer)
   } catch {}
-  return { home: true, peer, discover: false, settings: false, settingsSection: '' }
+  return { home: true, peer, discover: false, settings: false, settingsSection: '', about: false }
 }
 
 function routePath(route: AppRoute): string {
+  if (route.about) return '/about'
   if (route.settings) return '/settings/' + (parseSettingsSection(route.settingsSection) || 'general')
   if (route.discover) return '/discover'
   if (!route.home) return '/'
@@ -96,7 +100,8 @@ export function FreecordApp() {
   const route = parseRoute(pathname)
   const [controller] = useState(() => new FreecordController())
   const go = (target: AppRoute, replace = false) => {
-    if (target.settings)
+    if (target.about) navigate({ to: '/about', replace })
+    else if (target.settings)
       navigate({
         to: '/settings/$section',
         params: { section: parseSettingsSection(target.settingsSection) || 'general' },
@@ -137,7 +142,7 @@ export function FreecordApp() {
       shellBooted.current = true
     }
     setShellRoute(path)
-  }, [route.home, route.peer, route.discover, route.settings, route.settingsSection])
+  }, [route.home, route.peer, route.discover, route.settings, route.settingsSection, route.about])
 
   useEffect(() => {
     if (!route.settings) return
@@ -158,7 +163,7 @@ export function FreecordApp() {
 
   useEffect(() => {
     controller.applyRoute(route)
-  }, [controller, route.home, route.peer, route.discover, route.settings, route.settingsSection])
+  }, [controller, route.home, route.peer, route.discover, route.settings, route.settingsSection, route.about])
 
   useEffect(() => {
     controller.init().catch((e) => controller.error(e))
@@ -177,7 +182,7 @@ export function FreecordApp() {
     c.splash ? 'splash' : '',
     c.showSide ? 'show-side' : '',
     c.showPeople ? 'show-people' : '',
-    c.home || c.discover || c.settings || c.hidePeople ? 'hide-people' : '',
+    c.home || c.discover || c.settings || c.about || c.hidePeople ? 'hide-people' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -209,6 +214,8 @@ export function FreecordApp() {
             <DiscoverSide />
           ) : c.settings ? (
             <SettingsSide />
+          ) : c.about ? (
+            <AboutSide />
           ) : c.home ? (
             <HomeSide />
           ) : (
@@ -221,6 +228,8 @@ export function FreecordApp() {
               <DiscoverTop />
             ) : c.settings ? (
               <SettingsTop />
+            ) : c.about ? (
+              <AboutTop />
             ) : c.home ? (
               <HomeTop />
             ) : (
@@ -233,9 +242,9 @@ export function FreecordApp() {
           <div id="flow">
             <section
               id="chat"
-              aria-label={c.settings ? 'Community settings' : 'Conversation'}
+              aria-label={c.about ? 'About Freecord' : c.settings ? 'Community settings' : 'Conversation'}
               ref={chatRef}
-              className={c.home || c.discover || c.settings ? 'overflow-hidden p-0' : ''}
+              className={c.home || c.discover || c.settings || c.about ? 'overflow-hidden p-0' : ''}
             >
               {c.discover ? (
                 <DiscoverMain />
@@ -245,6 +254,8 @@ export function FreecordApp() {
                 ) : (
                   <ChatRegion controller={c} scrollRef={chatRef} />
                 )
+              ) : c.about ? (
+                <AboutMain />
               ) : c.home ? (
                 <HomeMain />
               ) : (
@@ -274,7 +285,7 @@ export function FreecordApp() {
             ) : null}
             {c.debugOpen && c.pref.debug && !c.splash ? <DebugRegion controller={c} /> : null}
           </div>
-          {c.home || c.discover || c.settings ? null : (
+          {c.home || c.discover || c.settings || c.about ? null : (
             <ChatComposer
               id="composer"
               writeId="write"
@@ -334,7 +345,7 @@ export function FreecordApp() {
           )}
         </main>
         <aside id="people">
-          {c.home || c.discover || c.settings ? null : <PeopleRegion controller={c} />}
+          {c.home || c.discover || c.settings || c.about ? null : <PeopleRegion controller={c} />}
         </aside>
         </div>
       </div>
@@ -350,22 +361,6 @@ export function FreecordApp() {
         }}
       />
       <Modal />
-      <div
-        title={`Build ${__FREECORD_VERSION__}`}
-        style={{
-          position: 'fixed',
-          right: 6,
-          bottom: 4,
-          zIndex: 60,
-          font: '10px ui-monospace, monospace',
-          color: 'var(--sub)',
-          opacity: 0.55,
-          pointerEvents: 'none',
-          userSelect: 'none',
-        }}
-      >
-        {__FREECORD_VERSION__}
-      </div>
       <div
         id="notice"
         role="status"
