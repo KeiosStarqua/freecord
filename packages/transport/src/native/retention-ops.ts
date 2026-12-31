@@ -1,13 +1,13 @@
 // Retention manifest operations and paged history loading on top of the
 // inventory of legacy plus deterministic v3 scopes.
-import { scope } from '@freecord/crypto'
-import { allScopes, channelKinds, check, mainKinds, NOT_FOUND, paged, sorted } from '../helpers.ts'
+import { policy, pub, row, scope } from '@freecord/crypto'
+import { allScopes, channelKinds, check, isKey, mainKinds, NOT_FOUND, now, paged, sorted } from '../helpers.ts'
 import { parsePage } from '../pagination.ts'
 import { snapshotManifest, verifyManifest, repairManifest } from '../retention.ts'
 import { PreserveDelegate } from '../preserve.ts'
 import { channelV3Scopes } from './paging.ts'
 import type { Native } from '../native.ts'
-import type { PreserveRoomState, Scope, User } from '../types.ts'
+import type { Doc, PreserveRoomState, Row, Scope, User } from '../types.ts'
 
 export function retentionBackend(host: Native) {
   return {
@@ -104,6 +104,95 @@ export async function preserveScopes(
 
 const MAX_DELEGATE_SCOPES = 256
 
+// The website container keeps no local store across reloads, so the opt-in
+// lives in the identity's owner-only `ext` scope as one signed record per room.
+// Backup manifests stay session-local because they can be large.
+const PRESERVE_TYPE = 'freecord.preserve.v1'
+const PRESERVE_PAYLOAD_MAX = 4096
+
+function preserveRowId(room: string): string {
+  return 'preserve-' + room
+}
+
+function parsePreserveRow(owner: string, room: string, r: Row): PreserveRoomState | null {
+  if (r.who !== owner || r.id !== preserveRowId(room) || r.op !== 'set') return null
+  try {
+    const env = JSON.parse(r.data)
+    if (!env || env.t !== PRESERVE_TYPE || env.s !== 1) return null
+    const p = env.p
+    if (!p || typeof p !== 'object' || typeof p.enabled !== 'boolean') return null
+    const channels =
+      p.channels === null
+        ? null
+        : Array.isArray(p.channels) && p.channels.every((x: unknown) => typeof x === 'string')
+          ? [...p.channels]
+          : null
+    const updated_at = Number.isSafeInteger(p.updated_at) && p.updated_at > 0 ? p.updated_at : null
+    const lc = p.last_check
+    const last_check =
+      lc && typeof lc === 'object' && !Array.isArray(lc) && Number.isSafeInteger(lc.at) && lc.at > 0 ? lc : null
+    return { enabled: p.enabled, channels, updated_at, last_check }
+  } catch {
+    return null
+  }
+}
+
+async function readPreserveRecords(host: Native): Promise<Record<string, PreserveRoomState>> {
+  const seed = host.vaultCtx?.seed ?? host.global?.seed
+  if (!seed) return {}
+  const owner = pub(seed)
+  let doc: Doc | null = null
+  try {
+    doc = await host.mailboxPeek(scope(owner, 'ext'))
+  } catch {
+    return {}
+  }
+  const out: Record<string, PreserveRoomState> = {}
+  for (const r of doc?.rows || []) {
+    if (r.who !== owner || r.op !== 'set' || !r.id.startsWith('preserve-')) continue
+    const room = r.id.slice('preserve-'.length)
+    if (!isKey(room)) continue
+    const st = parsePreserveRow(owner, room, r)
+    if (st?.enabled) out[room] = st
+  }
+  return out
+}
+
+async function hydratePreserve(host: Native): Promise<void> {
+  const records = await readPreserveRecords(host)
+  for (const [r, st] of Object.entries(records)) {
+    if (host.users?.[r] && !host.preserve?.[r]) host.preserve[r] = st
+  }
+}
+
+async function writePreserveRecord(host: Native, room: string, st: PreserveRoomState): Promise<void> {
+  const seed = host.globalKey(), owner = pub(seed), s = scope(owner, 'ext'), t = now()
+  let doc: Doc | null = null
+  try {
+    doc = await host.mailboxPeek(s)
+  } catch {}
+  if (!doc?.p || !Array.isArray(doc.rows)) doc = null
+  const pol = doc?.p ?? policy(seed, s, { write: [] })
+  let p: any = { enabled: !!st.enabled, channels: st.channels, updated_at: st.updated_at, last_check: st.last_check }
+  let data = JSON.stringify({ t: PRESERVE_TYPE, s: 1, p })
+  if (data.length > PRESERVE_PAYLOAD_MAX) {
+    p = { ...p, last_check: null }
+    data = JSON.stringify({ t: PRESERVE_TYPE, s: 1, p })
+  }
+  check(data.length <= PRESERVE_PAYLOAD_MAX, 'Preserve state is too large')
+  const id = preserveRowId(room)
+  const prior = doc?.rows.find((r) => r.who === owner && r.id === id)
+  const rev = prior ? Math.max(t, prior.rev + 1) : t
+  const entry = row({ seed }, s, pol, 'set', id, data, t, rev)
+  if (!doc) {
+    const next = { p: pol, rows: [entry] }
+    await host.net.create(s, next)
+    host.cache.set(host.net.describe(s).id, { doc: next, time: now(), kind: s[2] })
+    return
+  }
+  await host.update(s, { p: doc.p, rows: [entry] })
+}
+
 export function preserveClient(host: Native): PreserveDelegate | null {
   return host.preserveWasm ? (host.preserveDelegate ||= new PreserveDelegate(host.net, host.preserveWasm)) : null
 }
@@ -127,6 +216,7 @@ async function preserveDelegateState(
 // Best-effort union of enabled rooms' contract ids; the current room's selected
 // scopes are authoritative, other enabled rooms are read from their manifests.
 async function syncPreserveDelegate(host: Native, current?: { room: string; scopes: Scope[] }): Promise<void> {
+  await hydratePreserve(host)
   const ids = new Set<string>()
   for (const [r, st] of Object.entries(host.preserve || {}) as [string, PreserveRoomState][]) {
     if (!st?.enabled) continue
@@ -135,9 +225,18 @@ async function syncPreserveDelegate(host: Native, current?: { room: string; scop
       continue
     }
     const manifest = host.retention?.[r]
-    for (const item of manifest?.items || []) {
-      if (Array.isArray(item?.scope) && item.scope.length === 4) ids.add(host.net.describe(item.scope as Scope).id)
+    if (manifest) {
+      for (const item of manifest?.items || []) {
+        if (Array.isArray(item?.scope) && item.scope.length === 4) ids.add(host.net.describe(item.scope as Scope).id)
+      }
+      continue
     }
+    const u = host.users?.[r]
+    if (!u) continue
+    try {
+      const sel = await preserveScopes(host, r, u, st.channels ?? undefined)
+      for (const s of sel.scopes) ids.add(host.net.describe(s).id)
+    } catch {}
   }
   // shortcut: one delegate set is capped at 256 ids; larger rooms need a chunked protocol.
   const list = sorted([...ids]).slice(0, MAX_DELEGATE_SCOPES)
@@ -150,6 +249,7 @@ async function syncPreserveDelegate(host: Native, current?: { room: string; scop
 }
 
 export async function preserveStatus(host: Native, room: string, _u?: User) {
+  if (!host.preserve?.[room]) await hydratePreserve(host)
   const st = host.preserve?.[room]
   const active = !!st?.enabled
   const anyEnabled = Object.values(host.preserve || {}).some((x: any) => x?.enabled)
@@ -167,19 +267,23 @@ export async function preserveStatus(host: Native, room: string, _u?: User) {
 
 export async function preserveEnable(host: Native, room: string, u: User, channels?: unknown) {
   const sel = await preserveScopes(host, room, u, channels)
-  host.retention[room] = await snapshotManifest(host.retentionBackend(), room, sel.scopes, 2)
-  host.preserve[room] = {
+  const manifest = await snapshotManifest(host.retentionBackend(), room, sel.scopes, 2)
+  const state: PreserveRoomState = {
     enabled: true,
     channels: sel.channels,
     updated_at: Date.now(),
     last_check: null,
   }
+  await writePreserveRecord(host, room, state)
+  host.retention[room] = manifest
+  host.preserve[room] = state
   host.saveStore()
   await syncPreserveDelegate(host, { room, scopes: sel.scopes })
   return preserveStatus(host, room, u)
 }
 
 export async function preserveDisable(host: Native, room: string, u?: User) {
+  await writePreserveRecord(host, room, { enabled: false, channels: null, updated_at: null, last_check: null })
   delete host.preserve[room]
   delete host.retention[room]
   host.saveStore()
@@ -188,6 +292,7 @@ export async function preserveDisable(host: Native, room: string, u?: User) {
 }
 
 export async function preserveRefresh(host: Native, room: string, u: User) {
+  if (!host.preserve?.[room]) await hydratePreserve(host)
   const st = host.preserve?.[room]
   check(st?.enabled, 'Enable preservation first')
   const manifest = host.retention?.[room]
@@ -205,6 +310,7 @@ export async function preserveRefresh(host: Native, room: string, u: User) {
     skipped_changed: repaired.skipped_changed,
     failed: repaired.failed,
   }
+  await writePreserveRecord(host, room, st)
   host.saveStore()
   await syncPreserveDelegate(host, { room, scopes: sel.scopes })
   const status = await preserveStatus(host, room, u)

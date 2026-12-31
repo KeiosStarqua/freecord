@@ -17,7 +17,7 @@ const layout = () => ({
   ],
 })
 
-function makeHost(opts: { preserveWasm?: Uint8Array | null; store?: any } = {}) {
+function makeHost(opts: { preserveWasm?: Uint8Array | null; store?: any; data?: Map<string, Uint8Array> } = {}) {
   const saved: { value: any } = { value: opts.store ?? { [ROOM]: { seed: 'S'.repeat(43), nick: 'A' }, [ROOM2]: { seed: 'T'.repeat(43), nick: 'B' } } }
   const n = new Native({
     wasm: new Uint8Array(8),
@@ -29,7 +29,7 @@ function makeHost(opts: { preserveWasm?: Uint8Array | null; store?: any } = {}) 
   n.users[ROOM2] ||= { seed: 'T'.repeat(43), nick: 'B' }
   n.layout = async () => layout() as any
 
-  const data = new Map<string, Uint8Array>()
+  const data = opts.data ?? new Map<string, Uint8Array>()
   const ids = new Map<string, string>()
   let auto = true
   let next = 0
@@ -68,6 +68,20 @@ function makeHost(opts: { preserveWasm?: Uint8Array | null; store?: any } = {}) 
     },
     put: async (s: any, bytes: Uint8Array) => {
       data.set(keyOf(s), new Uint8Array(bytes))
+    },
+    create: async (s: any, doc: any) => {
+      data.set(keyOf(s), enc.encode(JSON.stringify(doc)))
+    },
+    update: async (s: any, delta: any) => {
+      const k = keyOf(s)
+      const cur = data.has(k) ? JSON.parse(new TextDecoder().decode(data.get(k)!)) : null
+      const rows = cur && Array.isArray(cur.rows) ? [...cur.rows] : []
+      for (const r of delta.rows || []) {
+        const i = rows.findIndex((x: any) => x.who === r.who && x.id === r.id)
+        if (i >= 0) rows[i] = r
+        else rows.push(r)
+      }
+      data.set(k, enc.encode(JSON.stringify({ p: delta.p || cur?.p, rows })))
     },
     read: async () => {
       throw Error('contract not found')
@@ -324,4 +338,31 @@ test('PreserveDelegate speaks the get/set/clear JSON protocol and registers once
   await assert.rejects(() => d.setScopes([]), /Preserve delegate refused: size/)
   replies.push({ ok: true, scopes: 'bad' })
   await assert.rejects(() => d.getScopes(), /invalid reply/)
+})
+
+test('preserve opt-in survives reload with an empty local store and keeps delegate ids', async () => {
+  const h = makeHost()
+  await h.n.preserveEnable(ROOM, h.n.users[ROOM], ['dev'])
+  assert.ok(h.saved.value.global?.seed, 'global identity seed persisted')
+  const savedGlobal = h.saved.value.global
+  const users = { [ROOM]: { seed: 'S'.repeat(43), nick: 'A' }, [ROOM2]: { seed: 'T'.repeat(43), nick: 'B' }, global: savedGlobal }
+
+  // Website container reload: fresh in-memory store, node contracts still there.
+  const h2 = makeHost({ data: h.data, store: structuredClone(users) })
+  const status = await h2.n.preserveStatus(ROOM)
+  assert.equal(status.enabled, true)
+  assert.deepEqual(status.channels, ['dev'])
+  assert.equal(h2.n.preserve[ROOM].enabled, true)
+  assert.equal(h2.n.retention[ROOM], undefined)
+
+  // Enabling another room re-registers both rooms from persisted state.
+  await h2.n.preserveEnable(ROOM2, h2.n.users[ROOM2], ['general'])
+  assert.ok(h2.delegateScopes().includes(h2.idFor(scope(ROOM, 'chat', 'dev'))))
+  assert.ok(h2.delegateScopes().includes(h2.idFor(scope(ROOM2, 'chat', 'general'))))
+
+  // Disabling persists as well.
+  await h2.n.preserveDisable(ROOM)
+  const h3 = makeHost({ data: h.data, store: structuredClone(users) })
+  const off = await h3.n.preserveStatus(ROOM)
+  assert.equal(off.enabled, false)
 })
